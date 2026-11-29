@@ -465,14 +465,14 @@ private:
     void paintWhatsNew(juce::Graphics& g, juce::Rectangle<int> area, const Theme& t) const {
         struct Bullet { const char* title; const char* detail; };
         static constexpr Bullet kItems[] = {
-            {"B3 Organ & Low-CPU Convolution / DSP Engine",
+            {"Doo-B Organ & Low-CPU Convolution / DSP Engine",
              "91-tonewheel B3 & Dual Leslie 122 in a walnut console - now with non-uniform IR convolution and fast-math DSP for much lower CPU."},
             {"Snapshots Rail & Permanent Top Setlist Bar",
              "Stationary far-right Snapshots Rail for instant 0 ms mix/mute/split recall with zero VST reloads, plus a permanent Top Setlist Bar."},
             {"Stage Essentials: IEM Click, Backup Keys & Reset Audio",
              "Built-in IEM-only Click Track & count-in, global Backup Keyboard Remap (channel/transpose/CC), and 1-second Reset Audio recovery."},
             {"Hardened Real-Time Engine & Hybrid CPU Tuning",
-             "Lock-free RT audio path, hybrid P/E-core affinity, improved Stage Remote, plus onboard BLEEP-216 analog and CoplanDX FM synths."},
+             "Lock-free RT audio path, hybrid P/E-core affinity, improved Stage Remote, plus onboard Hairspray analog, Poloshirt FM and HotelBar e-piano synths."},
         };
 
         int y = area.getY();

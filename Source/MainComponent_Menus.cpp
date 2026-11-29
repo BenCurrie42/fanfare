@@ -88,7 +88,7 @@ void MainComponent::showAboutDialog() {
 
       footerLabel.setText("No virtual patch cords. No node graphs. Just pure "
                           "stage-tested horsepower.\n"
-                          "CoplanDX engine: msfa (Apache 2.0, (c) 2012 Google "
+                          "Poloshirt engine: msfa (Apache 2.0, (c) 2012 Google "
                           "Inc.) as used in Dexed (GPL v3). See NOTICE.md.",
                           juce::dontSendNotification);
       footerLabel.setFont(juce::FontOptions(12.0f, juce::Font::italic));
@@ -327,20 +327,22 @@ void MainComponent::showScanResultsDialog(
   juce::String msg = "Plugin Scan Complete!\n\n";
   msg += "Total Available Plugins (VST3 / AU): " +
          juce::String(engine.getNumAvailablePlugins()) + "\n";
-#else
-  juce::String msg = "VST3 Scan Complete!\n\n";
-  msg += "Total Available VST3s: " +
-         juce::String(engine.getNumAvailablePlugins()) + "\n";
-#endif
   msg += "Newly Added: " + juce::String(results.newPlugins.size()) + "\n";
   if (!results.missingPlugins.empty()) {
     msg += "Removed (no longer on disk): " +
            juce::String(results.missingPlugins.size()) + "\n";
   }
-#if JUCE_MAC
   msg += "\nNext step: Click any Strip Slot (1, 2, or 3) to load a VST3 or AU "
          "instrument!";
 #else
+  juce::String msg = "VST3 Scan Complete!\n\n";
+  msg += "Total Available VST3s: " +
+         juce::String(engine.getNumAvailablePlugins()) + "\n";
+  msg += "Newly Added: " + juce::String(results.newPlugins.size()) + "\n";
+  if (!results.missingPlugins.empty()) {
+    msg += "Removed (no longer on disk): " +
+           juce::String(results.missingPlugins.size()) + "\n";
+  }
   msg += "\nNext step: Click any Strip Slot (1, 2, or 3) to load a VST3 "
          "instrument!";
 #endif

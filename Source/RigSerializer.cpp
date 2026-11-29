@@ -90,6 +90,8 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
             ps.fmState = v.getProperty("fmState", juce::var());
             ps.isB3 = (bool)v.getProperty("isB3", false);
             ps.b3State = v.getProperty("b3State", juce::var());
+            ps.isEp = (bool)v.getProperty("isEp", false);
+            ps.epState = v.getProperty("epState", juce::var());
         }
         return ps;
     };
@@ -165,6 +167,10 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
                             slot.sampler.slots[sIdx].endRatio = (float)slo.getProperty("endRatio", 1.0);
                             slot.sampler.slots[sIdx].isLooping = slo.getProperty("isLooping", false);
                             slot.sampler.slots[sIdx].volumeCC = slo.getProperty("volumeCC", -1);
+                            slot.sampler.slots[sIdx].attackSec = (float)slo.getProperty("attackSec", 0.005);
+                            slot.sampler.slots[sIdx].decaySec = (float)slo.getProperty("decaySec", 0.25);
+                            slot.sampler.slots[sIdx].sustainLevel = (float)slo.getProperty("sustainLevel", 1.0);
+                            slot.sampler.slots[sIdx].releaseSec = (float)slo.getProperty("releaseSec", 0.15);
                         }
                     }
                 }
@@ -354,6 +360,9 @@ juce::var RigSerializer::songToVar(const Song& song) {
         o->setProperty("isB3", ps.isB3);
         if (ps.b3State.isObject())
             o->setProperty("b3State", ps.b3State);
+        o->setProperty("isEp", ps.isEp);
+        if (ps.epState.isObject())
+            o->setProperty("epState", ps.epState);
         return juce::var(o);
     };
 
@@ -435,6 +444,10 @@ juce::var RigSerializer::songToVar(const Song& song) {
             slo->setProperty("endRatio", (double)s.sampler.slots[idx].endRatio);
             slo->setProperty("isLooping", s.sampler.slots[idx].isLooping);
             slo->setProperty("volumeCC", s.sampler.slots[idx].volumeCC);
+            slo->setProperty("attackSec", (double)s.sampler.slots[idx].attackSec);
+            slo->setProperty("decaySec", (double)s.sampler.slots[idx].decaySec);
+            slo->setProperty("sustainLevel", (double)s.sampler.slots[idx].sustainLevel);
+            slo->setProperty("releaseSec", (double)s.sampler.slots[idx].releaseSec);
             samplerSlots.add(juce::var(slo));
         }
         samplerObj->setProperty("slots", samplerSlots);
@@ -487,7 +500,7 @@ juce::var RigSerializer::songToVar(const Song& song) {
 
         juce::Array<juce::var> chainNodes;
         for (const auto& ps : s.chain) {
-            if (ps.path.isNotEmpty() || ps.isMidiOut || ps.isSynth || ps.isFm || ps.isB3)
+            if (ps.path.isNotEmpty() || ps.isMidiOut || ps.isSynth || ps.isFm || ps.isB3 || ps.isEp)
                 chainNodes.add(writePluginState(ps));
             else
                 chainNodes.add(juce::var());
@@ -566,7 +579,7 @@ juce::var RigSerializer::songToVar(const Song& song) {
     return juce::var(rig);
 }
 
-juce::String RigSerializer::serializeStrip(const SongSlot& slot) {
+juce::var RigSerializer::serializeStripVar(const SongSlot& slot) {
     auto writePluginState = [](const PluginState& ps) {
         auto* o = new juce::DynamicObject();
         o->setProperty("name", ps.name);
@@ -591,6 +604,9 @@ juce::String RigSerializer::serializeStrip(const SongSlot& slot) {
         o->setProperty("isB3", ps.isB3);
         if (ps.b3State.isObject())
             o->setProperty("b3State", ps.b3State);
+        o->setProperty("isEp", ps.isEp);
+        if (ps.epState.isObject())
+            o->setProperty("epState", ps.epState);
         return juce::var(o);
     };
 
@@ -652,6 +668,10 @@ juce::String RigSerializer::serializeStrip(const SongSlot& slot) {
             slo->setProperty("endRatio", (double)slot.sampler.slots[idx].endRatio);
             slo->setProperty("isLooping", slot.sampler.slots[idx].isLooping);
             slo->setProperty("volumeCC", slot.sampler.slots[idx].volumeCC);
+            slo->setProperty("attackSec", (double)slot.sampler.slots[idx].attackSec);
+            slo->setProperty("decaySec", (double)slot.sampler.slots[idx].decaySec);
+            slo->setProperty("sustainLevel", (double)slot.sampler.slots[idx].sustainLevel);
+            slo->setProperty("releaseSec", (double)slot.sampler.slots[idx].releaseSec);
             samplerSlots.add(juce::var(slo));
         }
         samplerObj->setProperty("slots", samplerSlots);
@@ -711,19 +731,32 @@ juce::String RigSerializer::serializeStrip(const SongSlot& slot) {
     }
     st->setProperty("chain", chainNodes);
 
-    return juce::JSON::toString(juce::var(st));
+    return juce::var(st);
 }
 
-bool RigSerializer::readStripFromFile(const juce::File& file, SongSlot& outSlot) {
-    if (!file.existsAsFile())
-        return false;
+juce::String RigSerializer::serializeStrip(const SongSlot& slot) {
+    return juce::JSON::toString(serializeStripVar(slot));
+}
 
-    juce::String text = file.loadFileAsString();
-    auto parsed = juce::JSON::parse(text);
-    if (!parsed.isObject())
-        return false;
+juce::String RigSerializer::serializeMultiStrip(const std::vector<SongSlot>& slots,
+                                                const juce::String& multiName) {
+    if (slots.size() == 1)
+        return serializeStrip(slots[0]);
+    auto* root = new juce::DynamicObject();
+    root->setProperty("stripFormat", 2);
+    root->setProperty("multiStrip", true);
+    if (multiName.isNotEmpty())
+        root->setProperty("name", multiName);
+    juce::Array<juce::var> arr;
+    for (const auto& s : slots)
+        arr.add(serializeStripVar(s));
+    root->setProperty("strips", arr);
+    return juce::JSON::toString(juce::var(root));
+}
 
-    const auto& cv = parsed;
+bool RigSerializer::parseStripVar(const juce::var& cv, SongSlot& outSlot) {
+    if (!cv.isObject())
+        return false;
 
     outSlot.name = cv.getProperty("name", "Strip").toString();
     outSlot.iconIndex = cv.getProperty("iconIndex", 0);
@@ -784,6 +817,10 @@ bool RigSerializer::readStripFromFile(const juce::File& file, SongSlot& outSlot)
                     outSlot.sampler.slots[sIdx].endRatio = (float)slo.getProperty("endRatio", 1.0);
                     outSlot.sampler.slots[sIdx].isLooping = slo.getProperty("isLooping", false);
                     outSlot.sampler.slots[sIdx].volumeCC = slo.getProperty("volumeCC", -1);
+                    outSlot.sampler.slots[sIdx].attackSec = (float)slo.getProperty("attackSec", 0.005);
+                    outSlot.sampler.slots[sIdx].decaySec = (float)slo.getProperty("decaySec", 0.25);
+                    outSlot.sampler.slots[sIdx].sustainLevel = (float)slo.getProperty("sustainLevel", 1.0);
+                    outSlot.sampler.slots[sIdx].releaseSec = (float)slo.getProperty("releaseSec", 0.15);
                 }
             }
         }
@@ -869,11 +906,47 @@ bool RigSerializer::readStripFromFile(const juce::File& file, SongSlot& outSlot)
                 ps.fmState = pv.getProperty("fmState", juce::var());
                 ps.isB3 = (bool)pv.getProperty("isB3", false);
                 ps.b3State = pv.getProperty("b3State", juce::var());
+                ps.isEp = (bool)pv.getProperty("isEp", false);
+                ps.epState = pv.getProperty("epState", juce::var());
             }
             outSlot.chain.push_back(ps);
         }
     }
 
+    return true;
+}
+
+bool RigSerializer::readStripFromFile(const juce::File& file, SongSlot& outSlot) {
+    std::vector<SongSlot> list;
+    if (!readStripsFromFile(file, list) || list.empty())
+        return false;
+    outSlot = std::move(list[0]);
+    return true;
+}
+
+bool RigSerializer::readStripsFromFile(const juce::File& file, std::vector<SongSlot>& outSlots) {
+    outSlots.clear();
+    if (!file.existsAsFile())
+        return false;
+
+    juce::String text = file.loadFileAsString();
+    auto parsed = juce::JSON::parse(text);
+    if (!parsed.isObject())
+        return false;
+
+    if (auto* arr = parsed.getProperty("strips", juce::var()).getArray()) {
+        for (int i = 0; i < arr->size(); ++i) {
+            SongSlot s;
+            if (parseStripVar(arr->getReference(i), s))
+                outSlots.push_back(std::move(s));
+        }
+        return !outSlots.empty();
+    }
+
+    SongSlot single;
+    if (!parseStripVar(parsed, single))
+        return false;
+    outSlots.push_back(std::move(single));
     return true;
 }
 

@@ -12,6 +12,13 @@
 #include <psapi.h>
 #pragma comment(lib, "dbghelp.lib")
 #pragma comment(lib, "psapi.lib")
+#elif defined(__APPLE__)
+#include <csignal>
+#include <execinfo.h>
+#include <fcntl.h>
+#include <mach/mach.h>
+#include <sys/sysctl.h>
+#include <unistd.h>
 #endif
 
 inline std::atomic<uint32_t> g_audioThreadId{0};
@@ -43,6 +50,30 @@ inline ProcessMemoryStats getMemoryStats() {
     stats.totalSystemRamBytes = (size_t)memInfo.ullTotalPhys;
     stats.freeSystemRamBytes = (size_t)memInfo.ullAvailPhys;
     stats.systemRamLoadPercent = (int)memInfo.dwMemoryLoad;
+  }
+#elif defined(__APPLE__)
+  mach_task_basic_info_data_t taskInfo{};
+  mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+  if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO,
+                reinterpret_cast<task_info_t>(&taskInfo), &count) == KERN_SUCCESS) {
+    stats.workingSetBytes = (size_t)taskInfo.resident_size;
+    stats.privateCommitBytes = (size_t)taskInfo.resident_size;
+  }
+  uint64_t totalMem = 0;
+  size_t len = sizeof(totalMem);
+  if (sysctlbyname("hw.memsize", &totalMem, &len, nullptr, 0) == 0 && totalMem > 0) {
+    stats.totalSystemRamBytes = (size_t)totalMem;
+    vm_size_t pageSize = 4096;
+    host_page_size(mach_host_self(), &pageSize);
+    vm_statistics64_data_t vmStats{};
+    mach_msg_type_number_t vmCount = HOST_VM_INFO64_COUNT;
+    if (host_statistics64(mach_host_self(), HOST_VM_INFO64,
+                          reinterpret_cast<host_info64_t>(&vmStats), &vmCount) == KERN_SUCCESS) {
+      const uint64_t freeBytes = (uint64_t)(vmStats.free_count + vmStats.inactive_count) * (uint64_t)pageSize;
+      stats.freeSystemRamBytes = (size_t)freeBytes;
+      const uint64_t usedBytes = totalMem > freeBytes ? (totalMem - freeBytes) : 0;
+      stats.systemRamLoadPercent = (int)((usedBytes * 100ULL) / totalMem);
+    }
   }
 #endif
   return stats;
@@ -599,6 +630,58 @@ inline void setupCrashHandlers() {
     ::ExitProcess(1);
   });
 }
+#elif defined(__APPLE__)
+inline char g_macCrashLogPath[1024] = {0};
+
+inline void fanfarePosixSignalHandler(int sig) {
+  if (g_macCrashLogPath[0] != '\0') {
+    int fd = ::open(g_macCrashLogPath, O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd >= 0) {
+      const char *sigName = "UNKNOWN";
+      switch (sig) {
+        case SIGSEGV: sigName = "SIGSEGV (Segmentation Fault)"; break;
+        case SIGBUS:  sigName = "SIGBUS (Bus Error)"; break;
+        case SIGABRT: sigName = "SIGABRT (Abort)"; break;
+        case SIGILL:  sigName = "SIGILL (Illegal Instruction)"; break;
+        case SIGFPE:  sigName = "SIGFPE (Floating Point Exception)"; break;
+        default: break;
+      }
+      const char hdr[] = "\n=== FANFARE MACOS CRASH REPORT ===\nSignal: ";
+      (void)::write(fd, hdr, sizeof(hdr) - 1);
+      (void)::write(fd, sigName, std::strlen(sigName));
+      const char btHdr[] = "\nBacktrace:\n";
+      (void)::write(fd, btHdr, sizeof(btHdr) - 1);
+      void *frames[64];
+      int n = ::backtrace(frames, 64);
+      ::backtrace_symbols_fd(frames, n, fd);
+      const char ftr[] = "=== END CRASH REPORT ===\n";
+      (void)::write(fd, ftr, sizeof(ftr) - 1);
+      ::close(fd);
+    }
+  }
+  // Re-raise with default handler so macOS CrashReporter still captures a full .ips report.
+  ::raise(sig);
+}
+
+inline void setupCrashHandlers() {
+  auto crashFile = FanfareLog::getLogFile().getSiblingFile("OpenRig_crash.txt");
+  crashFile.getParentDirectory().createDirectory();
+  auto utf8 = crashFile.getFullPathName().toRawUTF8();
+  std::strncpy(g_macCrashLogPath, utf8, sizeof(g_macCrashLogPath) - 1);
+  g_macCrashLogPath[sizeof(g_macCrashLogPath) - 1] = '\0';
+
+  struct sigaction sa{};
+  sa.sa_handler = fanfarePosixSignalHandler;
+  sigemptyset(&sa.sa_mask);
+  sa.sa_flags = SA_RESETHAND;
+  for (int sig : {SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGFPE})
+    ::sigaction(sig, &sa, nullptr);
+
+  ::std::set_terminate([]() {
+    fanfarePosixSignalHandler(SIGABRT);
+    std::_Exit(1);
+  });
+}
 #endif
 
 namespace FanfareLog {
@@ -607,7 +690,7 @@ namespace FanfareLog {
   using ::amplitudeToLogScale;
   using ::safeExecutePluginCall;
   using ::crashHandler;
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
   using ::setupCrashHandlers;
 #endif
 }

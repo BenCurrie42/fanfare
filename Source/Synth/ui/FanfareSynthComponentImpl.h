@@ -215,6 +215,13 @@ public:
       area.removeFromLeft(kSectionGap);
     }
 
+    if (eqCheekSection != nullptr) {
+      const int eqW =
+          juce::jlimit(96, 122, (int)(area.getWidth() * 0.095f));
+      eqCheekSection->setBounds(area.removeFromRight(eqW));
+      area.removeFromRight(kSectionGap);
+    }
+
     const int tierGap = kSectionGap;
     const int availH = juce::jmax(40, area.getHeight() - tierGap);
     const int tier1H = (int)std::lround((float)availH * 0.57f);
@@ -250,6 +257,8 @@ private:
       ownedSections.add(sec);
       if (spec.tier == 0)
         controlCheekSection = sec;
+      else if (spec.tier == 3)
+        eqCheekSection = sec;
       else if (spec.tier == 1)
         tier1Sections.push_back(sec);
       else
@@ -797,6 +806,7 @@ private:
 
   juce::OwnedArray<FanfareSynth::Ui::SynthSectionComponent> ownedSections;
   FanfareSynth::Ui::SynthSectionComponent *controlCheekSection = nullptr;
+  FanfareSynth::Ui::SynthSectionComponent *eqCheekSection = nullptr;
   std::vector<FanfareSynth::Ui::SynthSectionComponent *> tier1Sections;
   std::vector<FanfareSynth::Ui::SynthSectionComponent *> tier2Sections;
   std::vector<juce::Point<float>> flowMarks;

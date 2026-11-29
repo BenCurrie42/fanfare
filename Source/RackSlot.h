@@ -18,6 +18,7 @@
 #include "FanfareSynthProcessor.h"
 #include "Synth/Fm/FmSynthProcessor.h"
 #include "Synth/B3/B3OrganProcessor.h"
+#include "Synth/EP/EpPianoProcessor.h"
 #include <atomic>
 #include <map>
 #include <memory>
@@ -50,6 +51,7 @@ public:
       chainSynths[i].prepare(sampleRate, maxBlockSize);
       chainFms[i].prepare(sampleRate, maxBlockSize);
       chainB3s[i].prepare(sampleRate, maxBlockSize);
+      chainEps[i].prepare(sampleRate, maxBlockSize);
     }
     mp3Player.prepare(sampleRate, maxBlockSize);
 
@@ -90,6 +92,12 @@ public:
   }
   const B3OrganProcessor& getB3Organ(int chainIdx = 0) const {
     return chainB3s[juce::jlimit(0, 2, chainIdx)];
+  }
+  EpPianoProcessor& getEpPiano(int chainIdx = 0) {
+    return chainEps[juce::jlimit(0, 2, chainIdx)];
+  }
+  const EpPianoProcessor& getEpPiano(int chainIdx = 0) const {
+    return chainEps[juce::jlimit(0, 2, chainIdx)];
   }
 
   // Per-plugin-chain-slot settings for instrument stacking (note range, level, enable, MIDI channel)
@@ -146,6 +154,7 @@ public:
     clearChainSlotSynth(i);
     clearChainSlotFm(i);
     clearChainSlotB3(i);
+    clearChainSlotEp(i);
     invalidateCachedCCParams(i);
     chainIsInstrument[i].store(false);
     // Ensure no plugin occupies this slot (mutually exclusive), swapping out under pluginLock.
@@ -189,7 +198,8 @@ public:
     for (int i = 0; i < 3; ++i)
       if (chainIsSynth[i].load() || chainSynths[i].enabled.load() ||
           chainIsFm[i].load() || chainFms[i].enabled.load() ||
-          chainIsB3[i].load() || chainB3s[i].enabled.load())
+          chainIsB3[i].load() || chainB3s[i].enabled.load() ||
+          chainIsEp[i].load() || chainEps[i].enabled.load())
         return true;
     return false;
   }
@@ -207,6 +217,7 @@ public:
       clearChainSlotMidiOut(i);
       clearChainSlotSynth(i);
       clearChainSlotB3(i);
+      clearChainSlotEp(i);
       std::unique_ptr<juce::AudioPluginInstance> oldPlugin;
       {
         juce::SpinLock::ScopedLockType sl(pluginLock);
@@ -232,7 +243,7 @@ public:
       chainFms[i].enabled.store(false);
       pendingChainFmReset[i].store(true, std::memory_order_release);
       if (getPluginInstance(i) == nullptr && !chainIsSynth[i].load() &&
-          !chainIsB3[i].load())
+          !chainIsB3[i].load() && !chainIsEp[i].load())
         chainIsInstrument[i].store(false);
     }
   }
@@ -252,6 +263,7 @@ public:
       clearChainSlotMidiOut(i);
       clearChainSlotSynth(i);
       clearChainSlotFm(i);
+      clearChainSlotEp(i);
       std::unique_ptr<juce::AudioPluginInstance> oldPlugin;
       {
         juce::SpinLock::ScopedLockType sl(pluginLock);
@@ -282,11 +294,59 @@ public:
       chainIsB3[i].store(false);
       chainB3s[i].enabled.store(false);
       pendingChainB3Reset[i].store(true, std::memory_order_release);
-      if (getPluginInstance(i) == nullptr && !chainIsSynth[i].load() && !chainIsFm[i].load())
+      if (getPluginInstance(i) == nullptr && !chainIsSynth[i].load() &&
+          !chainIsFm[i].load() && !chainIsEp[i].load())
         chainIsInstrument[i].store(false);
     }
   }
   void clearChainSlotB3(int i) { setChainSlotB3(i, false); }
+
+  // --- Chain-slot Built-in E-piano (HotelBar) configuration ---
+  bool isChainSlotEp(int i) const {
+    return (i >= 0 && i < 3) ? chainIsEp[i].load() : false;
+  }
+
+  void setChainSlotEp(int i, bool active, const juce::var &state = juce::var()) {
+    if (i < 0 || i >= 3)
+      return;
+    invalidateCachedCCParams(i);
+    if (active) {
+      clearChainSlotMidiOut(i);
+      clearChainSlotSynth(i);
+      clearChainSlotFm(i);
+      clearChainSlotB3(i);
+      std::unique_ptr<juce::AudioPluginInstance> oldPlugin;
+      {
+        juce::SpinLock::ScopedLockType sl(pluginLock);
+        if (i < (int)pluginChain.size())
+          oldPlugin = std::move(pluginChain[i]);
+      }
+      if (oldPlugin) {
+        if (onBeforePluginDestroyed)
+          onBeforePluginDestroyed(oldPlugin.get());
+        FanfareLog::safeExecutePluginCall([&]() {
+          oldPlugin->releaseResources();
+          oldPlugin.reset();
+        }, "setChainSlotEp releaseResources/reset");
+      }
+      if (state.isObject())
+        chainEps[i].applyState(state);
+      pendingChainEpReset[i].store(false, std::memory_order_release);
+      chainEps[i].enabled.store(true);
+      chainIsEp[i].store(true);
+      chainIsInstrument[i].store(true);
+      for (int cc : {1, 7, 11, 16, 64, 74, 75})
+        allowCC(cc);
+    } else {
+      chainIsEp[i].store(false);
+      chainEps[i].enabled.store(false);
+      pendingChainEpReset[i].store(true, std::memory_order_release);
+      if (getPluginInstance(i) == nullptr && !chainIsSynth[i].load() &&
+          !chainIsFm[i].load() && !chainIsB3[i].load())
+        chainIsInstrument[i].store(false);
+    }
+  }
+  void clearChainSlotEp(int i) { setChainSlotEp(i, false); }
 
   int getFirstSynthChainSlot() const {
     for (int i = 0; i < 3; ++i)
@@ -307,6 +367,7 @@ public:
       clearChainSlotMidiOut(i);
       clearChainSlotFm(i);
       clearChainSlotB3(i);
+      clearChainSlotEp(i);
       std::unique_ptr<juce::AudioPluginInstance> oldPlugin;
       {
         juce::SpinLock::ScopedLockType sl(pluginLock);
@@ -331,7 +392,8 @@ public:
       chainIsSynth[i].store(false);
       chainSynths[i].enabled.store(false);
       pendingChainSynthReset[i].store(true, std::memory_order_release);
-      if (getPluginInstance(i) == nullptr && !chainIsFm[i].load())
+      if (getPluginInstance(i) == nullptr && !chainIsFm[i].load() &&
+          !chainIsEp[i].load())
         chainIsInstrument[i].store(false);
     }
   }
@@ -354,6 +416,7 @@ public:
         chainSynths[i].reset();
         chainFms[i].reset();
         chainB3s[i].reset();
+        chainEps[i].reset();
       }
     }
     for (int i = 0; i < 3; ++i) {
@@ -366,6 +429,9 @@ public:
       if (pendingChainB3Reset[i].exchange(false, std::memory_order_acq_rel) &&
           !chainIsB3[i].load())
         chainB3s[i].reset();
+      if (pendingChainEpReset[i].exchange(false, std::memory_order_acq_rel) &&
+          !chainIsEp[i].load())
+        chainEps[i].reset();
     }
 
     if (bypassed.load()) {
@@ -489,6 +555,22 @@ public:
         }
       }
       chainB3s[0].processBlock(slotBuffer, synthMidiScratch);
+    }
+    if (!chainIsEp[0].load() && chainEps[0].enabled.load()) {
+      synthMidiScratch.clear();
+      int lo = lowNote.load();
+      int hi = highNote.load();
+      for (const auto meta : midiMessages) {
+        auto msg = meta.getMessage();
+        if (msg.isNoteOnOrOff()) {
+          int n = msg.getNoteNumber();
+          if (n >= lo && n <= hi)
+            synthMidiScratch.addEvent(msg, meta.samplePosition);
+        } else {
+          synthMidiScratch.addEvent(msg, meta.samplePosition);
+        }
+      }
+      chainEps[0].processBlock(slotBuffer, synthMidiScratch);
     }
 
     // Harmonizer with redirection support: generated harmony notes go to harmonyScratch
@@ -741,6 +823,66 @@ public:
           continue;
         }
 
+        if (i < 3 && chainIsEp[i].load()) {
+          if (i == drainSlot.load() && !chainEps[i].enabled.load())
+            drainSlot.store(-1);
+          if (chainEps[i].enabled.load() &&
+              (chainSettings[i].enabled.load() || i == drainSlot.load())) {
+            auto plugStartTime = juce::Time::getHighResolutionTicks();
+            int numCh = juce::jmax(2, slotBuffer.getNumChannels());
+            int numSamp = slotBuffer.getNumSamples();
+            if (scratchBuffer.getNumChannels() != numCh ||
+                scratchBuffer.getNumSamples() != numSamp)
+              scratchBuffer.setSize(numCh, numSamp, false, false, true);
+            scratchBuffer.clear(0, numSamp);
+
+            filterMidiForLayer(i, midiMessages, filteredMidiScratch);
+            float instGain = chainSettings[i].level.load();
+
+            if (i == enablePanicSlot.load()) {
+              enablePanicSlot.store(-1);
+              chainEps[i].requestPanic();
+            }
+            if (i == drainSlot.load() && !drainPanicSent.exchange(true))
+              chainEps[i].requestPanic();
+
+            chainEps[i].processBlock(scratchBuffer, filteredMidiScratch);
+            scratchBuffer.applyGain(instGain);
+
+            if (i == drainSlot.load()) {
+              scratchBuffer.applyGain(drainGain.load());
+              float step = (float)numSamp /
+                           (float)(0.08 * juce::jmax(8000.0, lastSampleRate));
+              float g = drainGain.load() - step;
+              if (g <= 0.0f) {
+                drainGain.store(0.0f);
+                drainSlot.store(-1);
+              } else {
+                drainGain.store(g);
+              }
+            }
+
+            for (int ch = 0; ch < slotBuffer.getNumChannels(); ++ch) {
+              if (ch < scratchBuffer.getNumChannels())
+                slotBuffer.addFrom(ch, 0, scratchBuffer, ch, 0, numSamp);
+            }
+
+            auto plugElapsed =
+                juce::Time::getHighResolutionTicks() - plugStartTime;
+            double plugElapsedSecs =
+                (double)plugElapsed /
+                juce::Time::getHighResolutionTicksPerSecond();
+            float plugLoad = (totalBlockSecs > 0.0)
+                                 ? (float)(plugElapsedSecs / totalBlockSecs)
+                                 : 0.0f;
+            chainCpuUsage[i].store(0.92f * chainCpuUsage[i].load() +
+                                   0.08f * plugLoad);
+          } else {
+            chainCpuUsage[i].store(0.92f * chainCpuUsage[i].load());
+          }
+          continue;
+        }
+
         if (i >= (int)pluginChain.size())
           continue;
 
@@ -760,7 +902,8 @@ public:
               // wide as the plugin asked for; only the stereo pair is summed
               // into the strip below.
               int numCh = juce::jmax(slotBuffer.getNumChannels(),
-                                     plugin->getTotalNumOutputChannels());
+                                     juce::jmax(plugin->getTotalNumInputChannels(),
+                                                plugin->getTotalNumOutputChannels()));
               int numSamp = slotBuffer.getNumSamples();
               if (scratchBuffer.getNumChannels() != numCh || scratchBuffer.getNumSamples() != numSamp)
                 scratchBuffer.setSize(numCh, numSamp, false, false, true);
@@ -830,9 +973,35 @@ public:
               } else {
                 if (i == enablePanicSlot.load())
                   enablePanicSlot.store(-1);
-                bool callOk = FanfareLog::safeExecutePluginCall([&]() {
-                  plugin->processBlock(slotBuffer, midiMessages);
-                }, "processBlock (slot effect)", i);
+                const int slotCh = slotBuffer.getNumChannels();
+                const int reqCh = juce::jmax(slotCh,
+                                             juce::jmax(plugin->getTotalNumInputChannels(),
+                                                        plugin->getTotalNumOutputChannels()));
+                const int numSamp = slotBuffer.getNumSamples();
+                bool callOk = false;
+                if (reqCh > slotCh) {
+                  // Effect exposes extra buses (e.g. 4-in/2-out sidechain like Supercharger GT):
+                  // process in a wide scratch buffer with zeroed sidechain channels so it never
+                  // reads/writes out of bounds on the 2-ch slotBuffer!
+                  if (scratchBuffer.getNumChannels() < reqCh || scratchBuffer.getNumSamples() != numSamp)
+                    scratchBuffer.setSize(reqCh, numSamp, false, false, true);
+                  juce::AudioBuffer<float> fxView(scratchBuffer.getArrayOfWritePointers(), reqCh, numSamp);
+                  for (int ch = 0; ch < slotCh; ++ch)
+                    fxView.copyFrom(ch, 0, slotBuffer, ch, 0, numSamp);
+                  for (int ch = slotCh; ch < reqCh; ++ch)
+                    fxView.clear(ch, 0, numSamp);
+                  callOk = FanfareLog::safeExecutePluginCall([&]() {
+                    plugin->processBlock(fxView, midiMessages);
+                  }, "processBlock (slot effect wide)", i);
+                  if (callOk) {
+                    for (int ch = 0; ch < slotCh; ++ch)
+                      slotBuffer.copyFrom(ch, 0, fxView, ch, 0, numSamp);
+                  }
+                } else {
+                  callOk = FanfareLog::safeExecutePluginCall([&]() {
+                    plugin->processBlock(slotBuffer, midiMessages);
+                  }, "processBlock (slot effect)", i);
+                }
                 if (!callOk) {
                   slotBuffer.clear();
                   int errs = consecutivePluginErrors.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -1161,7 +1330,50 @@ public:
   int getLowNote() const { return lowNote.load(); }
   int getHighNote() const { return highNote.load(); }
   bool isNoteInRange(int noteNum) const {
+    bool anyLayerOccupied = false;
+    for (int c = 0; c < 3; ++c) {
+      const bool occ = chainIsInstrument[c].load(std::memory_order_relaxed) ||
+                       chainIsSynth[c].load(std::memory_order_relaxed) ||
+                       chainIsFm[c].load(std::memory_order_relaxed) ||
+                       chainIsB3[c].load(std::memory_order_relaxed) ||
+                       chainIsEp[c].load(std::memory_order_relaxed) ||
+                       chainMidiOut[c].isMidiOut.load(std::memory_order_relaxed);
+      if (occ) {
+        anyLayerOccupied = true;
+        if (chainSettings[c].enabled.load(std::memory_order_relaxed) &&
+            noteNum >= chainSettings[c].lowNote.load(std::memory_order_relaxed) &&
+            noteNum <= chainSettings[c].highNote.load(std::memory_order_relaxed)) {
+          return true;
+        }
+      }
+    }
+    if (anyLayerOccupied && !sampler.enabled.load(std::memory_order_relaxed))
+      return false;
     return noteNum >= lowNote.load() && noteNum <= highNote.load();
+  }
+
+  void syncStripNoteRangeFromLayers() {
+    int minLow = 127;
+    int maxHigh = 0;
+    bool anyActive = false;
+    for (int c = 0; c < 3; ++c) {
+      const bool occ = chainIsInstrument[c].load(std::memory_order_relaxed) ||
+                       chainIsSynth[c].load(std::memory_order_relaxed) ||
+                       chainIsFm[c].load(std::memory_order_relaxed) ||
+                       chainIsB3[c].load(std::memory_order_relaxed) ||
+                       chainIsEp[c].load(std::memory_order_relaxed) ||
+                       chainMidiOut[c].isMidiOut.load(std::memory_order_relaxed);
+      if (occ && chainSettings[c].enabled.load(std::memory_order_relaxed)) {
+        minLow = juce::jmin(minLow, chainSettings[c].lowNote.load(std::memory_order_relaxed));
+        maxHigh = juce::jmax(maxHigh, chainSettings[c].highNote.load(std::memory_order_relaxed));
+        anyActive = true;
+      }
+    }
+    if (!anyActive || minLow > maxHigh) {
+      setNoteRange(0, 127);
+    } else {
+      setNoteRange(minLow, maxHigh);
+    }
   }
 
   // Transpose (in octaves, -4..+4). Applied to note-on/off after range check.
@@ -1237,6 +1449,7 @@ public:
     clearChainSlotSynth(chainIndex);
     clearChainSlotFm(chainIndex);
     clearChainSlotB3(chainIndex);
+    clearChainSlotEp(chainIndex);
     midiTraceLogged.store(false); // re-arm the one-shot MIDI trace
     invalidateCachedCCParams(chainIndex);
 
@@ -1257,11 +1470,12 @@ public:
     }
 
     if (oldPlugin) {
-      if (onBeforePluginDestroyed)
-        onBeforePluginDestroyed(oldPlugin.get());
       if (deferredReap != nullptr) {
+        // Caller is responsible for closing any editor & destroying outside audio/callback locks.
         deferredReap->push_back(std::move(oldPlugin));
       } else {
+        if (onBeforePluginDestroyed)
+          onBeforePluginDestroyed(oldPlugin.get());
         FanfareLog::safeExecutePluginCall([&]() {
           oldPlugin->releaseResources();
           oldPlugin.reset();
@@ -1296,6 +1510,7 @@ public:
       clearChainSlotSynth(i);
       clearChainSlotFm(i);
       clearChainSlotB3(i);
+      clearChainSlotEp(i);
       chainSettings[i].midiChannel.store(0);
     }
   }
@@ -1341,11 +1556,12 @@ public:
       if ((chainIsSynth[i].load() && chainSynths[i].enabled.load()) ||
           (chainIsFm[i].load() && chainFms[i].enabled.load()) ||
           (chainIsB3[i].load() && chainB3s[i].enabled.load()) ||
+          (chainIsEp[i].load() && chainEps[i].enabled.load()) ||
           chainMidiOut[i].isMidiOut.load())
         return true;
     }
     if (chainSynths[0].enabled.load() || chainFms[0].enabled.load() || chainB3s[0].enabled.load() ||
-        sampler.enabled.load())
+        chainEps[0].enabled.load() || sampler.enabled.load())
       return true;
     juce::SpinLock::ScopedTryLockType pcl(pluginLock);
     if (!pcl.isLocked())
@@ -1361,19 +1577,25 @@ public:
     if (chainIndex >= 0 && chainIndex < 3 && chainIsSynth[chainIndex].load()) {
       const auto &sy = chainSynths[chainIndex];
       const juce::String pName = sy.getCurrentPresetName();
-      return (sy.enabled.load() ? "SYN: " : "SYN (OFF): ") +
+      return (sy.enabled.load() ? "HAIRSPRAY: " : "HAIRSPRAY (OFF): ") +
              (pName.isNotEmpty() ? pName : "Init Patch");
     }
     if (chainIndex >= 0 && chainIndex < 3 && chainIsFm[chainIndex].load()) {
       const auto &fm = chainFms[chainIndex];
       const juce::String pName = fm.getCurrentPresetName();
-      return (fm.enabled.load() ? "DX: " : "DX (OFF): ") +
+      return (fm.enabled.load() ? "POLOSHIRT: " : "POLOSHIRT (OFF): ") +
              (pName.isNotEmpty() ? pName : "INIT VOICE");
     }
     if (chainIndex >= 0 && chainIndex < 3 && chainIsB3[chainIndex].load()) {
       const auto &b3 = chainB3s[chainIndex];
       const juce::String pName = b3.getCurrentPresetName();
-      return (b3.enabled.load() ? "B3: " : "B3 (OFF): ") +
+      return (b3.enabled.load() ? "DOO-B: " : "DOO-B (OFF): ") +
+             (pName.isNotEmpty() ? pName : "INIT");
+    }
+    if (chainIndex >= 0 && chainIndex < 3 && chainIsEp[chainIndex].load()) {
+      const auto &ep = chainEps[chainIndex];
+      const juce::String pName = ep.getCurrentPresetName();
+      return (ep.enabled.load() ? "HOTELBAR: " : "HOTELBAR (OFF): ") +
              (pName.isNotEmpty() ? pName : "INIT");
     }
     juce::SpinLock::ScopedLockType pcl(pluginLock);
@@ -1412,7 +1634,8 @@ public:
     }
     for (int i = 0; i < 3; ++i) {
       if ((chainMidiOut[i].isMidiOut.load() || chainIsSynth[i].load() ||
-           chainIsFm[i].load() || chainIsB3[i].load()) && i >= sz)
+           chainIsFm[i].load() || chainIsB3[i].load() ||
+           chainIsEp[i].load()) && i >= sz)
         sz = i + 1;
     }
     return sz;
@@ -1877,6 +2100,7 @@ private:
   std::atomic<bool> pendingChainSynthReset[3]{false, false, false};
   std::atomic<bool> pendingChainFmReset[3]{false, false, false};
   std::atomic<bool> pendingChainB3Reset[3]{false, false, false};
+  std::atomic<bool> pendingChainEpReset[3]{false, false, false};
   std::atomic<bool> midiTraceLogged{false}; // one-shot MIDI flow trace
   std::atomic<bool> fadersLinked{true}; // Faders move together by default
 
@@ -1973,8 +2197,10 @@ private:
   std::atomic<bool> chainIsSynth[3]{false, false, false};
   FmSynthProcessor chainFms[3];
   B3OrganProcessor chainB3s[3];
+  EpPianoProcessor chainEps[3];
   std::atomic<bool> chainIsFm[3]{false, false, false};
   std::atomic<bool> chainIsB3[3]{false, false, false};
+  std::atomic<bool> chainIsEp[3]{false, false, false};
   juce::MidiBuffer synthMidiScratch; // note-range-filtered MIDI for the synth
 
   FanfareDSP::ChannelStripProcessor strip;

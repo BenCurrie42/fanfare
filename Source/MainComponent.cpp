@@ -503,13 +503,32 @@ void MainComponent::StripRulerBar::paint(juce::Graphics &g) {
 
   const int viewX = owner->rackViewport.getViewPositionX();
   const int viewRight = viewX + owner->rackViewport.getWidth();
-  int x = 8;
 
-  auto drawChip = [&](RackSlotComponent *c, int idx, const juce::String &label) {
-    if (c == nullptr || !c->isVisible())
-      return;
-    const int cw = 26;
-    auto box = juce::Rectangle<int>(x, 3, cw, getHeight() - 6);
+  struct Chip { RackSlotComponent *comp; int idx; juce::String label; };
+  std::vector<Chip> chips;
+  chips.reserve((size_t)owner->rackSlotComponents.size());
+  for (int i = 1; i < owner->rackSlotComponents.size(); ++i) {
+    if (auto *c = owner->rackSlotComponents[i]; c != nullptr && c->isVisible())
+      chips.push_back({c, i, juce::String(i)});
+  }
+  if (owner->rackSlotComponents.size() > 0) {
+    if (auto *c = owner->rackSlotComponents[0]; c != nullptr && c->isVisible())
+      chips.push_back({c, 0, "M"});
+  }
+  if (chips.empty())
+    return;
+
+  const int pad = 6;
+  const int gap = 3;
+  const int n = (int)chips.size();
+  const int availW = juce::jmax(1, getWidth() - pad * 2 - gap * (n - 1));
+
+  for (int k = 0; k < n; ++k) {
+    const int x0 = pad + (int)std::round((double)k * availW / n) + k * gap;
+    const int x1 = pad + (int)std::round((double)(k + 1) * availW / n) + k * gap;
+    auto box = juce::Rectangle<int>(x0, 3, juce::jmax(14, x1 - x0), getHeight() - 6);
+    auto *c = chips[(size_t)k].comp;
+    const int idx = chips[(size_t)k].idx;
     const bool isCur = (idx == owner->focusedStripIndex);
     const bool isVis = (c->getRight() > viewX && c->getX() < viewRight);
 
@@ -528,41 +547,45 @@ void MainComponent::StripRulerBar::paint(juce::Graphics &g) {
       g.setColour(isVis ? t.text : t.textFaint);
       g.setFont(BoutiqueLookAndFeel::monoFont(10.5f, false));
     }
-    g.drawText(label, box, juce::Justification::centred, false);
-    x += cw + 3;
-  };
-
-  for (int i = 1; i < owner->rackSlotComponents.size(); ++i)
-    drawChip(owner->rackSlotComponents[i], i, juce::String(i));
-  if (owner->rackSlotComponents.size() > 0)
-    drawChip(owner->rackSlotComponents[0], 0, "M");
+    g.drawText(chips[(size_t)k].label, box, juce::Justification::centred, false);
+  }
 }
 
 void MainComponent::StripRulerBar::mouseDown(const juce::MouseEvent &e) {
   if (owner == nullptr)
     return;
-  int x = 8;
-  auto hitChip = [&](RackSlotComponent *c, int idx) -> bool {
-    if (c == nullptr || !c->isVisible())
-      return false;
-    const int cw = 26;
-    auto box = juce::Rectangle<int>(x, 0, cw, getHeight());
-    x += cw + 3;
+
+  struct Chip { RackSlotComponent *comp; int idx; };
+  std::vector<Chip> chips;
+  chips.reserve((size_t)owner->rackSlotComponents.size());
+  for (int i = 1; i < owner->rackSlotComponents.size(); ++i) {
+    if (auto *c = owner->rackSlotComponents[i]; c != nullptr && c->isVisible())
+      chips.push_back({c, i});
+  }
+  if (owner->rackSlotComponents.size() > 0) {
+    if (auto *c = owner->rackSlotComponents[0]; c != nullptr && c->isVisible())
+      chips.push_back({c, 0});
+  }
+  if (chips.empty())
+    return;
+
+  const int pad = 6;
+  const int gap = 3;
+  const int n = (int)chips.size();
+  const int availW = juce::jmax(1, getWidth() - pad * 2 - gap * (n - 1));
+
+  for (int k = 0; k < n; ++k) {
+    const int x0 = pad + (int)std::round((double)k * availW / n) + k * gap;
+    const int x1 = pad + (int)std::round((double)(k + 1) * availW / n) + k * gap;
+    auto box = juce::Rectangle<int>(x0, 0, juce::jmax(14, x1 - x0), getHeight());
     if (box.contains(e.getPosition())) {
+      const int idx = chips[(size_t)k].idx;
       owner->setFocusedStrip((owner->focusedStripIndex == idx) ? -1 : idx);
       if (owner->focusedStripIndex >= 0)
-        owner->ensureStripVisibleInRack(c);
-      return true;
-    }
-    return false;
-  };
-
-  for (int i = 1; i < owner->rackSlotComponents.size(); ++i) {
-    if (hitChip(owner->rackSlotComponents[i], i))
+        owner->ensureStripVisibleInRack(chips[(size_t)k].comp);
       return;
+    }
   }
-  if (owner->rackSlotComponents.size() > 0)
-    hitChip(owner->rackSlotComponents[0], 0);
 }
 
 void MainComponent::logAudioGlitch(double actualMs, double expectedMs,
@@ -983,6 +1006,13 @@ void MainComponent::checkAndRecoverAudioDevice() {
   }
 
   const juce::int64 nowMs = (juce::int64)juce::Time::getMillisecondCounter();
+#if JUCE_MAC
+  // Give CoreAudio + macOS TCC permission prompt time to settle on startup
+  // so auto-recovery never re-opens the device and triggers duplicate mic dialogs.
+  static const juce::int64 kAppStartMs = (juce::int64)juce::Time::getMillisecondCounter();
+  if (nowMs - kAppStartMs < 6000)
+    return;
+#endif
   if (!inAudioRecoveryMode) {
     inAudioRecoveryMode = true;
     audioRecoveryAttemptCount = 0;
@@ -1013,7 +1043,17 @@ void MainComponent::checkAndRecoverAudioDevice() {
     deviceManager.setCurrentAudioDeviceType(desiredAudioDeviceType, true);
   }
 
-  juce::String err = deviceManager.setAudioDeviceSetup(desiredAudioSetup, true);
+  auto recoverySetup = desiredAudioSetup;
+#if JUCE_MAC
+  // Never repeatedly trigger macOS Microphone permission dialogs during recovery
+  // if audio input permission hasn't been granted; recover output-only instead.
+  if (!juce::RuntimePermissions::isGranted(juce::RuntimePermissions::recordAudio)) {
+    recoverySetup.inputDeviceName.clear();
+    recoverySetup.inputChannels.clear();
+    recoverySetup.useDefaultInputChannels = false;
+  }
+#endif
+  juce::String err = deviceManager.setAudioDeviceSetup(recoverySetup, true);
   auto *newDev = deviceManager.getCurrentAudioDevice();
   if (err.isEmpty() && newDev != nullptr && newDev->isOpen() &&
       newDev->isPlaying()) {
@@ -1870,13 +1910,20 @@ void MainComponent::resized() {
     iemFxBtns[i].setBounds(iRow);
   }
 
-  // 4. Master Faders (leaving 16px on each bus's right side for its stereo
+  // 4. Master WAV Recorder row at bottom of Master section
+  auto recRow = ma.removeFromBottom(24);
+  masterRecBtn.setBounds(recRow.removeFromLeft(recRow.getWidth() / 2).reduced(2, 1));
+  masterWavBtn.setBounds(recRow.reduced(2, 1));
+
+  // 5. Master Faders (leaving 16px on each bus's right side for its stereo
   // segmented meter)
   ma.removeFromTop(4);
   auto fohFaderCol = ma.removeFromLeft(ma.getWidth() / 2);
   auto iemFaderCol = ma;
   masterFohSlider.setBounds(fohFaderCol.withTrimmedRight(16).reduced(6, 2));
   masterIemSlider.setBounds(iemFaderCol.withTrimmedRight(16).reduced(6, 2));
+  if (wavRecorderOverlay != nullptr)
+    wavRecorderOverlay->updateForHostBounds(getLocalBounds());
 
   // Channel Strips (horizontal rack in center) + pinned Aux Returns on right
   int numMain = rackSlotComponents.size();
@@ -2088,7 +2135,8 @@ void MainComponent::updateStripCollapseStates() {
     for (int c = 0; c < 3; ++c) {
       if (slot->getPluginInstance(c) != nullptr ||
           slot->isChainSlotMidiOut(c) || slot->isChainSlotSynth(c) ||
-          slot->isChainSlotFm(c) || slot->isChainSlotB3(c)) {
+          slot->isChainSlotFm(c) || slot->isChainSlotB3(c) ||
+          slot->isChainSlotEp(c)) {
         hasPlugins = true;
         break;
       }
@@ -2378,6 +2426,20 @@ void MainComponent::timerCallback() {
   // Update master meters & analog VU meters
   masterVuMeterL.setLevel(engine.getFohPeakL());
   masterVuMeterR.setLevel(engine.getFohPeakR());
+
+  // Update Main WAV Recorder button status
+  {
+    auto &rec = engine.getMasterWavRecorder();
+    if (rec.isRecording()) {
+      const int sec = juce::jmax(0, (int)rec.getRecordedSeconds());
+      masterRecBtn.setButtonText(juce::String(sec / 60) + ":" +
+                                 juce::String(sec % 60).paddedLeft('0', 2));
+      masterRecBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xFFD92B2B));
+    } else {
+      masterRecBtn.setButtonText("REC");
+      masterRecBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xFF6E2020));
+    }
+  }
 
   float decay = 0.85f;
   masterFohL = std::max(FanfareLog::amplitudeToLogScale(engine.getFohPeakL()),

@@ -42,6 +42,10 @@ public:
     std::atomic<float> endRatio{1.0f};
     std::atomic<bool> isLooping{false};
     std::atomic<int> volumeCC{-1};
+    std::atomic<float> attackSec{0.005f};
+    std::atomic<float> decaySec{0.25f};
+    std::atomic<float> sustainLevel{1.0f};
+    std::atomic<float> releaseSec{0.15f};
     
     double sourceSampleRate = 0.0;
     int length = 0;
@@ -78,26 +82,44 @@ public:
             lgain = noteVelocity * s->volume.load();
             rgain = lgain;
             
-            if (s->params.attack > 0.0001) {
+            const float atk = juce::jlimit(0.0005f, 5.0f, s->attackSec.load());
+            const float dec = juce::jlimit(0.005f, 5.0f, s->decaySec.load());
+            const float sus = juce::jlimit(0.0f, 1.0f, s->sustainLevel.load());
+            const float rel = juce::jlimit(0.005f, 8.0f, s->releaseSec.load());
+
+            sustainTarget = sus;
+            if (atk > 0.001f) {
                 envelopeLevel = 0.0f;
-                envelopeAttackStep = 1.0f / (float)std::max(1.0, s->params.attack * sr);
-                isAttacking = true;
+                envelopeAttackStep = 1.0f / (float)std::max(1.0, (double)atk * sr);
+                envStage = EnvStage::Attack;
             } else {
                 envelopeLevel = 1.0f;
                 envelopeAttackStep = 1.0f;
-                isAttacking = false;
+                envStage = (sus < 0.999f) ? EnvStage::Decay : EnvStage::Sustain;
             }
-            envelopeReleaseCoeff = 1.0f - (float)std::exp(-1.0f / (std::max(0.001, s->params.release) * sr));
-            isReleasing = false;
+            envelopeDecayCoeff = 1.0f - (float)std::exp(-1.0 / (std::max(0.002, (double)dec * 0.35) * sr));
+            envelopeReleaseCoeff = 1.0f - (float)std::exp(-1.0 / (std::max(0.002, (double)rel * 0.35) * sr));
+            isOneShotNote = !s->isLooping.load();
         }
     }
     
     void stopNote(float /*velocity*/, bool allowTailOff) override {
-        if (allowTailOff) {
-            isReleasing = true;
-        } else {
+        if (!allowTailOff) {
+            envStage = EnvStage::Idle;
             clearCurrentNote();
+            return;
         }
+        // True One-Shot mode: ignore key release so the sample plays to its end.
+        // Loop mode: enter ADSR Release so the looped tail fades out cleanly.
+        if (isOneShotNote)
+            return;
+        if (auto* s = dynamic_cast<CustomSamplerSound*>(getCurrentlyPlayingSound().get())) {
+            double sr = getSampleRate();
+            if (sr <= 0.0) sr = 44100.0;
+            const float rel = juce::jlimit(0.005f, 8.0f, s->releaseSec.load());
+            envelopeReleaseCoeff = 1.0f - (float)std::exp(-1.0 / (std::max(0.002, (double)rel * 0.35) * sr));
+        }
+        envStage = EnvStage::Release;
     }
     
     void pitchWheelMoved(int /*newPitchWheelValue*/) override {}
@@ -118,16 +140,18 @@ public:
         const int startSampleInt = juce::jlimit(0, juce::jmax(0, safeLen - 2), (int)(safeStartRatio * (float)(safeLen - 1)));
         const int endSample = juce::jlimit(startSampleInt + 1, safeLen, (int)(safeEndRatio * (float)safeLen));
         const int loopLen = juce::jmax(1, endSample - startSampleInt);
-        const int loopXfade = (sound->isLooping.load() && !isReleasing) ? juce::jmin(128, loopLen / 4) : 0;
+        const bool looping = sound->isLooping.load();
+        const int loopXfade = looping ? juce::jmin(128, loopLen / 4) : 0;
         const float targetGain = noteVelocity * sound->volume.load();
         
         while (--numSamples >= 0) {
             if (sourceSamplePosition >= (double)endSample || sourceSamplePosition >= (double)safeLen) {
-                if (sound->isLooping.load() && !isReleasing) {
+                if (looping) {
                     const double span = (double)loopLen;
                     sourceSamplePosition -= std::floor((sourceSamplePosition - (double)startSampleInt) / span) * span;
                     sourceSamplePosition = juce::jlimit((double)startSampleInt, (double)(safeLen - 1), sourceSamplePosition);
                 } else {
+                    envStage = EnvStage::Idle;
                     clearCurrentNote();
                     break;
                 }
@@ -170,19 +194,39 @@ public:
             outL *= currentGain;
             outR *= currentGain;
             
-            if (isAttacking && !isReleasing) {
-                envelopeLevel += envelopeAttackStep;
-                if (envelopeLevel >= 1.0f) {
-                    envelopeLevel = 1.0f;
-                    isAttacking = false;
-                }
-            } else if (isReleasing) {
-                envelopeLevel -= envelopeReleaseCoeff;
-                if (envelopeLevel <= 0.0f) {
-                    clearCurrentNote();
+            switch (envStage) {
+                case EnvStage::Attack:
+                    envelopeLevel += envelopeAttackStep;
+                    if (envelopeLevel >= 1.0f) {
+                        envelopeLevel = 1.0f;
+                        envStage = (looping && sustainTarget < 0.999f) ? EnvStage::Decay : EnvStage::Sustain;
+                    }
                     break;
-                }
+                case EnvStage::Decay:
+                    envelopeLevel += envelopeDecayCoeff * (sustainTarget - envelopeLevel);
+                    if (std::abs(envelopeLevel - sustainTarget) < 0.0005f) {
+                        envelopeLevel = sustainTarget;
+                        envStage = EnvStage::Sustain;
+                    }
+                    break;
+                case EnvStage::Sustain:
+                    break;
+                case EnvStage::Release:
+                    envelopeLevel -= envelopeReleaseCoeff * envelopeLevel;
+                    if (envelopeLevel <= 0.0004f) {
+                        envelopeLevel = 0.0f;
+                        envStage = EnvStage::Idle;
+                        clearCurrentNote();
+                        numSamples = 0;
+                    }
+                    break;
+                case EnvStage::Idle:
+                    clearCurrentNote();
+                    numSamples = 0;
+                    break;
             }
+            if (envStage == EnvStage::Idle)
+                break;
             
             if (outputBuffer.getNumChannels() > 1) {
                 outputBuffer.addSample(0, startSample, outL);
@@ -197,15 +241,18 @@ public:
     }
     
 private:
+    enum class EnvStage { Idle, Attack, Decay, Sustain, Release };
     double sourceSamplePosition = 0.0;
     double pitchRatio = 1.0;
     float noteVelocity = 1.0f;
     float lgain = 0.0f, rgain = 0.0f;
     float envelopeLevel = 1.0f;
+    float sustainTarget = 1.0f;
     float envelopeAttackStep = 0.01f;
+    float envelopeDecayCoeff = 0.001f;
     float envelopeReleaseCoeff = 0.001f;
-    bool isAttacking = false;
-    bool isReleasing = false;
+    EnvStage envStage = EnvStage::Idle;
+    bool isOneShotNote = true;
 };
 
 class SamplerProcessor {
@@ -269,6 +316,10 @@ public:
         float endRatio = 1.0f;
         bool isLooping = false;
         int volumeCC = -1;
+        float attackSec = 0.005f;
+        float decaySec = 0.25f;
+        float sustainLevel = 1.0f;
+        float releaseSec = 0.15f;
     };
     
     void setSlotConfig(int slotIdx, const SlotConfig& config) {
@@ -349,6 +400,10 @@ private:
         sound->endRatio.store(config.endRatio);
         sound->isLooping.store(config.isLooping);
         sound->volumeCC.store(config.volumeCC);
+        sound->attackSec.store(juce::jlimit(0.0005f, 5.0f, config.attackSec));
+        sound->decaySec.store(juce::jlimit(0.005f, 5.0f, config.decaySec));
+        sound->sustainLevel.store(juce::jlimit(0.0f, 1.0f, config.sustainLevel));
+        sound->releaseSec.store(juce::jlimit(0.005f, 8.0f, config.releaseSec));
         sound->midiNotesRange = buildKeysMask(config.keyLow, config.keyHigh);
     }
 

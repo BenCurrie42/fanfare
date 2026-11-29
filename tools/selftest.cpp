@@ -863,12 +863,23 @@ int main(int argc, char** argv) {
     juce::ScopedJuceInitialiser_GUI gui;
     auto* mm = juce::MessageManager::getInstance();
     int exitCode = 0;
-    std::thread worker([&] {
-        exitCode = runSelftestBody(argc, argv, run);
-        mm->stopDispatchLoop();
-    });
+    struct SelftestWorker : juce::Thread {
+        int argc;
+        char** argv;
+        std::atomic<bool>& runFlag;
+        juce::MessageManager* msgMgr;
+        int& outCode;
+        SelftestWorker(int c, char** v, std::atomic<bool>& r, juce::MessageManager* m, int& ec)
+            : juce::Thread("selftest-worker", 8 * 1024 * 1024),
+              argc(c), argv(v), runFlag(r), msgMgr(m), outCode(ec) {}
+        void run() override {
+            outCode = runSelftestBody(argc, argv, runFlag);
+            msgMgr->stopDispatchLoop();
+        }
+    } worker(argc, argv, run, mm, exitCode);
+    worker.startThread();
     mm->runDispatchLoop();
-    worker.join();
+    worker.stopThread(5000);
     return exitCode;
 #else
     std::atomic<bool> ready{false};

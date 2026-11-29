@@ -1,0 +1,30 @@
+{
+  "presetName": "Harmonica1",
+  "state": {
+    "version": 2,
+    "enabled": true,
+    "presetName": "Harmonica1",
+    "presetProvenance": "USER",
+    "presetCategory": "User Presets",
+    "presetDirty": false,
+    "mode": 0,
+    "volume": 0.800000011920929,
+    "patch": "Y2MJLmNjYwAPAB4AAQEAAFEABQAHY2MJKGNjYwAPAAAAAQEAADYABgAEY2MJKGNjYwAPAAAAAQEAAE0AAQAHMmMJQGNjYwAPAAAAAQEDAGEAAQAHY2NjY2NjYwAnAAAAAAAAAAAAAQAHY2NjY2NjYwAnAAAAAAAAAAAAAQAHY2JjYzIyMjIGBwAhFAcWAAACGEhhcm1vbmljYTE/AAAAAAAA",
+    "fx": {
+      "choMode": 0.0,
+      "choRate": 0.649999976158142,
+      "choDepth": 0.449999988079071,
+      "choMix": 0.300000011920929,
+      "dlyTime": 0.340000003576279,
+      "dlyFb": 0.280000001192093,
+      "dlyDamp": 0.419999986886978,
+      "dlyMix": 0.0,
+      "revType": 2.0,
+      "revSize": 0.560000002384186,
+      "revDamp": 0.400000005960464,
+      "revMix": 0.209999993443489
+    },
+    "ccMap": {
+    }
+  }
+}

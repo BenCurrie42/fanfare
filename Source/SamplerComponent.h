@@ -51,11 +51,15 @@ public:
         volCcBtn.onClick = [this] { showCcMenu(); };
         addAndMakeVisible(volCcBtn);
 
-        loopBtn.setButtonText("LOOP");
+        loopBtn.setButtonText("1-SHOT");
         loopBtn.setClickingTogglesState(true);
-        loopBtn.setTooltip("Enable sample looping");
-        Fanfare::setButtonRole(loopBtn, Fanfare::ButtonRole::Foh);
-        loopBtn.onClick = [this] { updateConfig(); };
+        loopBtn.setTooltip("Toggle between ONE-SHOT (plays full sample) and LOOP (loops between start/end with ADSR)");
+        Fanfare::setButtonRole(loopBtn, Fanfare::ButtonRole::Standard);
+        loopBtn.onClick = [this] {
+            updateLoopBtnVisual();
+            updateConfig();
+            if (onRowSelected) onRowSelected();
+        };
         addAndMakeVisible(loopBtn);
 
         pitchSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
@@ -140,7 +144,7 @@ public:
         dropButton.setBounds(bounds.removeFromLeft((int)(w * 0.28f)).reduced(2));
         volSlider.setBounds(bounds.removeFromLeft((int)(w * 0.10f)).reduced(2));
         volCcBtn.setBounds(bounds.removeFromLeft(48).reduced(2));
-        loopBtn.setBounds(bounds.removeFromLeft(44).reduced(2));
+        loopBtn.setBounds(bounds.removeFromLeft(52).reduced(2));
         pitchSlider.setBounds(bounds.removeFromLeft((int)(w * 0.10f)).reduced(2));
         rootSlider.setBounds(bounds.removeFromLeft((int)(w * 0.10f)).reduced(2));
         rangeLoEditor.setBounds(bounds.removeFromLeft(42).reduced(2));
@@ -205,6 +209,7 @@ public:
         rangeHiEditor.setText(noteToText(cfg.keyHigh), juce::dontSendNotification);
 
         loopBtn.setToggleState(cfg.isLooping, juce::dontSendNotification);
+        updateLoopBtnVisual();
         if (cfg.volumeCC >= 0) {
             volCcBtn.setButtonText("CC: " + juce::String(cfg.volumeCC));
             Fanfare::setButtonRole(volCcBtn, Fanfare::ButtonRole::Primary);
@@ -243,6 +248,13 @@ private:
         slotRef.getSampler().setSlotConfig(idx, cfg);
         updateUI();
         if (onRowSelected) onRowSelected();
+    }
+
+    void updateLoopBtnVisual() {
+        const bool isLoop = loopBtn.getToggleState();
+        loopBtn.setButtonText(isLoop ? "LOOP" : "1-SHOT");
+        Fanfare::setButtonRole(loopBtn, isLoop ? Fanfare::ButtonRole::Primary : Fanfare::ButtonRole::Standard);
+        loopBtn.repaint();
     }
 
     void updateConfig() {
@@ -432,6 +444,8 @@ public:
         styleHeader(learnHeader, "LRN");
         styleHeader(fileHeader, "SAMPLE AUDIO FILE", juce::Justification::centredLeft);
         styleHeader(volHeader, "VOL");
+        styleHeader(ccHeader, "CC");
+        styleHeader(modeHeader, "MODE");
         styleHeader(pitchHeader, "PITCH");
         styleHeader(rootHeader, "ROOT");
         styleHeader(rangeHeader, "KEY MAP RANGE");
@@ -457,13 +471,47 @@ public:
 
         addAndMakeVisible(spliceEditor);
 
+        // Selected-pad ADSR Envelope strip (right of waveform splice editor)
+        adsrHeader.setText("PAD 1 ENVELOPE (ADSR)", juce::dontSendNotification);
+        adsrHeader.setFont(BoutiqueLookAndFeel::condensedFont(11.5f, 0.06f));
+        adsrHeader.setColour(juce::Label::textColourId, ThemeManager::get(Theme::Role::accent));
+        adsrHeader.setJustificationType(juce::Justification::centredLeft);
+        addAndMakeVisible(adsrHeader);
+
+        auto initAdsrKnob = [this](juce::Slider& sl, juce::Label& lbl, const juce::String& title,
+                                   double lo, double hi, double skew, bool isPct) {
+            lbl.setText(title, juce::dontSendNotification);
+            lbl.setFont(BoutiqueLookAndFeel::condensedFont(10.5f, 0.06f));
+            lbl.setColour(juce::Label::textColourId, ThemeManager::get(Theme::Role::engrave));
+            lbl.setJustificationType(juce::Justification::centred);
+            addAndMakeVisible(lbl);
+
+            sl.setSliderStyle(juce::Slider::LinearVertical);
+            sl.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 48, 15);
+            sl.setRange(lo, hi, 0.001);
+            if (skew > 0.0) sl.setSkewFactor(skew);
+            sl.textFromValueFunction = [isPct](double v) {
+                if (isPct) return juce::String((int)std::round(v * 100.0)) + "%";
+                if (v < 1.0) return juce::String((int)std::round(v * 1000.0)) + "ms";
+                return juce::String(v, 2) + "s";
+            };
+            sl.onValueChange = [this] { pushAdsrToSelectedPad(); };
+            addAndMakeVisible(sl);
+        };
+        initAdsrKnob(atkSlider, atkLabel, "ATK", 0.001, 5.0, 0.35, false);
+        initAdsrKnob(decSlider, decLabel, "DEC", 0.005, 5.0, 0.35, false);
+        initAdsrKnob(susSlider, susLabel, "SUS", 0.0, 1.0, 1.0, true);
+        initAdsrKnob(relSlider, relLabel, "REL", 0.005, 8.0, 0.35, false);
+
         selectRow(0);
     }
 
     void paint(juce::Graphics& g) override {
         Fanfare::ModalFrame::paintOverlayScrimAndPanel(
             g, getLocalBounds(), getLocalBounds(),
-            "SAMPLE PLAYBACK (8 ONE-SHOT PADS) // " + slotRef.getName().toUpperCase(), 48);
+            "SAMPLE PLAYBACK (8 PADS // 1-SHOT & LOOP) // " + slotRef.getName().toUpperCase(), 48);
+        if (!adsrBounds.isEmpty())
+            Fanfare::ModalFrame::paintRecessedWell(g, adsrBounds.toFloat(), 4.0f);
     }
 
     void resized() override {
@@ -483,16 +531,35 @@ public:
         headerArea.removeFromRight(27);
 
         int w = headerArea.getWidth();
-        fileHeader.setBounds(headerArea.removeFromLeft((int)(w * 0.35f)));
-        volHeader.setBounds(headerArea.removeFromLeft((int)(w * 0.12f)));
-        pitchHeader.setBounds(headerArea.removeFromLeft((int)(w * 0.12f)));
-        rootHeader.setBounds(headerArea.removeFromLeft((int)(w * 0.12f)));
+        fileHeader.setBounds(headerArea.removeFromLeft((int)(w * 0.28f)));
+        volHeader.setBounds(headerArea.removeFromLeft((int)(w * 0.10f)));
+        ccHeader.setBounds(headerArea.removeFromLeft(48));
+        modeHeader.setBounds(headerArea.removeFromLeft(52));
+        pitchHeader.setBounds(headerArea.removeFromLeft((int)(w * 0.10f)));
+        rootHeader.setBounds(headerArea.removeFromLeft((int)(w * 0.10f)));
         rangeHeader.setBounds(headerArea);
 
         bounds.removeFromTop(2);
 
-        auto editorArea = bounds.removeFromBottom(120);
+        auto editorArea = bounds.removeFromBottom(142);
+        const int adsrW = juce::jlimit(220, 290, (int)(editorArea.getWidth() * 0.36f));
+        auto adsrArea = editorArea.removeFromRight(adsrW);
+        editorArea.removeFromRight(8);
         spliceEditor.setBounds(editorArea);
+
+        adsrBounds = adsrArea;
+        auto adsrInner = adsrArea.reduced(8, 5);
+        adsrHeader.setBounds(adsrInner.removeFromTop(16));
+        adsrInner.removeFromTop(2);
+        const int kw = adsrInner.getWidth() / 4;
+        auto placeKnob = [&](juce::Rectangle<int> cell, juce::Label& lbl, juce::Slider& sl) {
+            lbl.setBounds(cell.removeFromTop(14));
+            sl.setBounds(cell.reduced(1));
+        };
+        placeKnob(adsrInner.removeFromLeft(kw), atkLabel, atkSlider);
+        placeKnob(adsrInner.removeFromLeft(kw), decLabel, decSlider);
+        placeKnob(adsrInner.removeFromLeft(kw), susLabel, susSlider);
+        placeKnob(adsrInner, relLabel, relSlider);
 
         bounds.removeFromBottom(10);
 
@@ -514,6 +581,24 @@ public:
         } else {
             spliceEditor.setFile(juce::File(), 0.0f, 1.0f);
         }
+
+        adsrHeader.setText("PAD " + juce::String(idx + 1) + (cfg.isLooping ? " ADSR (LOOP)" : " ADSR (1-SHOT)"),
+                           juce::dontSendNotification);
+        atkSlider.setValue(cfg.attackSec, juce::dontSendNotification);
+        decSlider.setValue(cfg.decaySec, juce::dontSendNotification);
+        susSlider.setValue(cfg.sustainLevel, juce::dontSendNotification);
+        relSlider.setValue(cfg.releaseSec, juce::dontSendNotification);
+    }
+
+    void pushAdsrToSelectedPad() {
+        if (selectedRowIndex < 0 || selectedRowIndex >= 8)
+            return;
+        auto cfg = slotRef.getSampler().getSlotConfig(selectedRowIndex);
+        cfg.attackSec = (float)atkSlider.getValue();
+        cfg.decaySec = (float)decSlider.getValue();
+        cfg.sustainLevel = (float)susSlider.getValue();
+        cfg.releaseSec = (float)relSlider.getValue();
+        slotRef.getSampler().setSlotConfig(selectedRowIndex, cfg);
     }
 
     void handleMidiNote(int noteNum) {
@@ -550,10 +635,14 @@ private:
     juce::TextButton closeBtn{"CLOSE"};
     juce::TextButton helpBtn{"Help"};
 
-    juce::Label learnHeader, fileHeader, volHeader, pitchHeader, rootHeader, rangeHeader;
+    juce::Label learnHeader, fileHeader, volHeader, ccHeader, modeHeader, pitchHeader, rootHeader, rangeHeader;
 
     juce::OwnedArray<SamplerSlotRow> rows;
     WaveformSpliceEditor spliceEditor;
+    juce::Rectangle<int> adsrBounds;
+    juce::Label adsrHeader;
+    juce::Label atkLabel, decLabel, susLabel, relLabel;
+    juce::Slider atkSlider, decSlider, susSlider, relSlider;
 
     int selectedRowIndex = 0;
     int learningSlotIndex = -1;

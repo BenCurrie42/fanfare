@@ -164,7 +164,7 @@ public:
 
   // ---- Presets ----
   juce::String getCurrentPresetName() const { return presetName; }
-  juce::String getCurrentPresetProvenance() const { return "B3"; }
+  juce::String getCurrentPresetProvenance() const { return "Doo-B"; }
   juce::String getCurrentPresetCategory() const { return "Organ"; }
   int getCurrentPresetIndex() const { return currentPresetIndex; }
   bool isPresetDirty() const { return presetDirty.load(); }
@@ -193,7 +193,7 @@ public:
       PresetEntry e;
       e.name = n;
       e.category = "Factory";
-      e.provenance = "B3";
+      e.provenance = "Doo-B";
       catalog.push_back(e);
     }
     syncCatalogIndex();

@@ -335,7 +335,7 @@ public:
     auto titleBox = b.removeFromLeft(128);
     auto titleLine = titleBox.removeFromTop(19);
     const juce::String title =
-        "BLEEP-216  [S" + juce::String(chainSlotIndex + 1) + "]";
+        "HAIRSPRAY  [S" + juce::String(chainSlotIndex + 1) + "]";
     g.setFont(BoutiqueLookAndFeel::condensedFont(16.0f, 0.05f));
     g.setColour(ThemeManager::get(Theme::Role::text).withAlpha(0.30f));
     g.drawFittedText(title, titleLine.expanded(1, 1),

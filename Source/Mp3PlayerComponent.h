@@ -1025,22 +1025,35 @@ public:
 
         area.removeFromRight(8);
 
-        // Bottom Playlist Action Buttons Row (13 buttons)
-        auto btnRow = area.removeFromBottom(26);
-        int bw = btnRow.getWidth() / 13;
-        addFilesBtn.setBounds(btnRow.removeFromLeft(bw).reduced(2));
-        addFolderBtn.setBounds(btnRow.removeFromLeft(bw).reduced(2));
-        moveUpBtn.setBounds(btnRow.removeFromLeft(bw - 4).reduced(2));
-        moveDownBtn.setBounds(btnRow.removeFromLeft(bw - 4).reduced(2));
-        smartArrangeBtn.setBounds(btnRow.removeFromLeft(bw + 12).reduced(2));
-        grabYoutubeBtn.setBounds(btnRow.removeFromLeft(bw + 8).reduced(2));
-        loadToDeckABtn.setBounds(btnRow.removeFromLeft(bw).reduced(2));
-        loadToDeckBBtn.setBounds(btnRow.removeFromLeft(bw).reduced(2));
-        removeBtn.setBounds(btnRow.removeFromLeft(bw - 8).reduced(2));
-        clearBtn.setBounds(btnRow.removeFromLeft(bw - 8).reduced(2));
-        savePlaylistBtn.setBounds(btnRow.removeFromLeft(bw - 4).reduced(2));
-        loadPlaylistBtn.setBounds(btnRow.removeFromLeft(bw - 4).reduced(2));
-        exportBtn.setBounds(btnRow.reduced(2));
+        // Bottom Playlist Action Buttons — 2 spacious rows instead of 13 crammed into 1
+        auto btnRow2 = area.removeFromBottom(28);
+        area.removeFromBottom(3);
+        auto btnRow1 = area.removeFromBottom(28);
+
+        // Row 1 (6 buttons): Add / Grab / Smart Arrange / Load Decks
+        {
+            const int n1 = 6;
+            const int w1 = btnRow1.getWidth() / n1;
+            addFilesBtn.setBounds(btnRow1.removeFromLeft(w1).reduced(2, 1));
+            addFolderBtn.setBounds(btnRow1.removeFromLeft(w1).reduced(2, 1));
+            grabYoutubeBtn.setBounds(btnRow1.removeFromLeft(w1).reduced(2, 1));
+            smartArrangeBtn.setBounds(btnRow1.removeFromLeft(w1).reduced(2, 1));
+            loadToDeckABtn.setBounds(btnRow1.removeFromLeft(w1).reduced(2, 1));
+            loadToDeckBBtn.setBounds(btnRow1.reduced(2, 1));
+        }
+
+        // Row 2 (7 buttons): Reorder / Remove / Clear / Playlist Save-Load-Export
+        {
+            const int n2 = 7;
+            const int w2 = btnRow2.getWidth() / n2;
+            moveUpBtn.setBounds(btnRow2.removeFromLeft(w2).reduced(2, 1));
+            moveDownBtn.setBounds(btnRow2.removeFromLeft(w2).reduced(2, 1));
+            removeBtn.setBounds(btnRow2.removeFromLeft(w2).reduced(2, 1));
+            clearBtn.setBounds(btnRow2.removeFromLeft(w2).reduced(2, 1));
+            savePlaylistBtn.setBounds(btnRow2.removeFromLeft(w2).reduced(2, 1));
+            loadPlaylistBtn.setBounds(btnRow2.removeFromLeft(w2).reduced(2, 1));
+            exportBtn.setBounds(btnRow2.reduced(2, 1));
+        }
 
         area.removeFromBottom(8);
 

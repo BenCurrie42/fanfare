@@ -208,6 +208,20 @@ inline const std::vector<SectionLayoutSpec> &getJunoLayoutSpecs() {
              {ParamId::revType, WidgetKind::SwitchNoLabel, "", 1.0f},
          },
          26}}},
+
+      // ===== TIER 3: RIGHT CHEEK — 3-BAND SWEEPABLE-MID EQ ===================
+      {SecEq,
+       "3-BAND EQ",
+       3,
+       1.0f,
+       {{ParamId::eqHigh, WidgetKind::Knob, "HIGH", 1.0f},
+        {ParamId::eqMid, WidgetKind::Knob, "MID", 1.0f},
+        {ParamId::eqMidFreq, WidgetKind::Knob, "MID FRQ", 1.0f},
+        {ParamId::eqLow, WidgetKind::Knob, "LOW", 1.0f}},
+       {{{
+             {ParamId::eqOn, WidgetKind::SwitchNoLabel, "", 1.0f},
+         },
+         26}}},
   };
   return specs;
 }
@@ -302,6 +316,11 @@ inline bool isParamEffectivelyActive(int paramIdx,
   case ParamId::revSize:
   case ParamId::revDamp:
     return proc.getParam(ParamId::revMix) > 0.002f;
+  case ParamId::eqLow:
+  case ParamId::eqMid:
+  case ParamId::eqMidFreq:
+  case ParamId::eqHigh:
+    return proc.getParam(ParamId::eqOn) > 0.5f;
   default:
     return true;
   }

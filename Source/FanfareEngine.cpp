@@ -482,7 +482,9 @@ void FanfareEngine::prepareToPlay(int samplesPerBlockExpected, double sampleRate
     // Stereo buses (multi-out VST3 instruments render into RackSlot::scratchBuffer and sum stereo into slotBuffer)
     fohBus.setSize(2, samplesPerBlockExpected);
     iemBus.setSize(2, samplesPerBlockExpected);
+    masterFxScratch.setSize(8, samplesPerBlockExpected);
     iemClick.prepare(sampleRate);
+    masterWavRecorder.prepare(sampleRate);
 
     // Initialize per-slot stereo scratch buffers
     scratchBuffers.resize(slots.size() + auxReturns.size());
@@ -572,7 +574,7 @@ juce::String normalizeVst3StemForMatch(const juce::String &leafName) {
 }
 } // namespace
 
-void FanfareEngine::scanForPlugins()
+void FanfareEngine::scanForPlugins() 
 {
     const auto vstDirs = FanfareConstants::getVst3SearchDirectories();
     bool hasAnyVstDir = false;
@@ -921,6 +923,10 @@ void FanfareEngine::loadPluginList()
         slo->setProperty("endRatio", (double)cfg.endRatio);
         slo->setProperty("isLooping", cfg.isLooping);
         slo->setProperty("volumeCC", cfg.volumeCC);
+        slo->setProperty("attackSec", (double)cfg.attackSec);
+        slo->setProperty("decaySec", (double)cfg.decaySec);
+        slo->setProperty("sustainLevel", (double)cfg.sustainLevel);
+        slo->setProperty("releaseSec", (double)cfg.releaseSec);
         samplerSlots.add(juce::var(slo));
       }
       sampObj->setProperty("slots", samplerSlots);
@@ -1016,6 +1022,12 @@ void FanfareEngine::loadPluginList()
           auto* pObj = new juce::DynamicObject();
           pObj->setProperty("isB3", true);
           pObj->setProperty("b3State", s->getB3Organ(pIdx).getState());
+          writeChainMeta(pObj, s->getChainSlotSettings(pIdx));
+          chainNodes.add(juce::var(pObj));
+        } else if (pIdx < 3 && s->isChainSlotEp(pIdx)) {
+          auto* pObj = new juce::DynamicObject();
+          pObj->setProperty("isEp", true);
+          pObj->setProperty("epState", s->getEpPiano(pIdx).getState());
           writeChainMeta(pObj, s->getChainSlotSettings(pIdx));
           chainNodes.add(juce::var(pObj));
         } else if (pIdx < 3 && s->isChainSlotMidiOut(pIdx)) {
@@ -1305,6 +1317,10 @@ void FanfareEngine::applyRig(const juce::var &rig)
                 cfg.endRatio = (float)slo.getProperty("endRatio", 1.0f);
                 cfg.isLooping = (bool)slo.getProperty("isLooping", false);
                 cfg.volumeCC = (int)slo.getProperty("volumeCC", -1);
+                cfg.attackSec = (float)slo.getProperty("attackSec", 0.005);
+                cfg.decaySec = (float)slo.getProperty("decaySec", 0.25);
+                cfg.sustainLevel = (float)slo.getProperty("sustainLevel", 1.0);
+                cfg.releaseSec = (float)slo.getProperty("releaseSec", 0.15);
                 sampler.setSlotConfig(sIdx, cfg);
               }
             }
@@ -1404,6 +1420,7 @@ void FanfareEngine::applyRig(const juce::var &rig)
             s->clearChainSlotSynth(c);
             s->clearChainSlotFm(c);
             s->clearChainSlotB3(c);
+            s->clearChainSlotEp(c);
           }
         }
         bool anyChainSynthRestored = false;
@@ -1416,6 +1433,7 @@ void FanfareEngine::applyRig(const juce::var &rig)
               bool isSy = pv.getProperty("isSynth", false);
               bool isFm = pv.getProperty("isFm", false);
               bool isB3 = pv.getProperty("isB3", false);
+              bool isEp = pv.getProperty("isEp", false);
               if (isSy && p < 3) {
                 s->setChainSlotSynth(p, true, pv.getProperty("synthState", juce::var()));
                 anyChainSynthRestored = true;
@@ -1424,6 +1442,8 @@ void FanfareEngine::applyRig(const juce::var &rig)
               } else if (isB3 && p < 3) {
                 s->setChainSlotB3(p, true, pv.getProperty("b3State", juce::var()));
                 restoreB3ExtPluginsForSlot(s);
+              } else if (isEp && p < 3) {
+                s->setChainSlotEp(p, true, pv.getProperty("epState", juce::var()));
               } else if (isMo && moDev.isNotEmpty()) {
                 // MIDI OUT destination: open the device and bind this chain slot.
                 int devIdx = getOrCreateMidiOutput(moDev);
@@ -1819,6 +1839,10 @@ Fanfare::SongSlot FanfareEngine::exportSlot(int slotIdx)
       songSlot.sampler.slots[idx].endRatio = cfg.endRatio;
       songSlot.sampler.slots[idx].isLooping = cfg.isLooping;
       songSlot.sampler.slots[idx].volumeCC = cfg.volumeCC;
+      songSlot.sampler.slots[idx].attackSec = cfg.attackSec;
+      songSlot.sampler.slots[idx].decaySec = cfg.decaySec;
+      songSlot.sampler.slots[idx].sustainLevel = cfg.sustainLevel;
+      songSlot.sampler.slots[idx].releaseSec = cfg.releaseSec;
     }
 
     auto& synthExport = s->getSynth();
@@ -1895,6 +1919,9 @@ Fanfare::SongSlot FanfareEngine::exportSlot(int slotIdx)
       ps.isB3 = s->isChainSlotB3(pIdx);
       if (ps.isB3)
         ps.b3State = s->getB3Organ(pIdx).getState();
+      ps.isEp = s->isChainSlotEp(pIdx);
+      if (ps.isEp)
+        ps.epState = s->getEpPiano(pIdx).getState();
       songSlot.chain.push_back(ps);
     }
 
@@ -1967,6 +1994,10 @@ void FanfareEngine::importSlot(int slotIdx, const Fanfare::SongSlot& songSlot)
       cfg.endRatio = songSlot.sampler.slots[idx].endRatio;
       cfg.isLooping = songSlot.sampler.slots[idx].isLooping;
       cfg.volumeCC = songSlot.sampler.slots[idx].volumeCC;
+      cfg.attackSec = songSlot.sampler.slots[idx].attackSec;
+      cfg.decaySec = songSlot.sampler.slots[idx].decaySec;
+      cfg.sustainLevel = songSlot.sampler.slots[idx].sustainLevel;
+      cfg.releaseSec = songSlot.sampler.slots[idx].releaseSec;
       samplerLive.setSlotConfig(idx, cfg);
     }
 
@@ -2027,6 +2058,8 @@ void FanfareEngine::importSlot(int slotIdx, const Fanfare::SongSlot& songSlot)
       } else if (p < 3 && songSlot.chain[p].isB3) {
         s->setChainSlotB3(p, true, songSlot.chain[p].b3State);
         restoreB3ExtPluginsForSlot(s);
+      } else if (p < 3 && songSlot.chain[p].isEp) {
+        s->setChainSlotEp(p, true, songSlot.chain[p].epState);
       } else if (songSlot.chain[p].isMidiOut && songSlot.chain[p].midiOutDevice.isNotEmpty()) {
         // MIDI OUT destination takes over this chain slot.
         const auto& ps = songSlot.chain[p];
@@ -2105,16 +2138,72 @@ void FanfareEngine::saveStripToFile(int slotIdx, const juce::File& file)
       SaveHistory::recordSave(file);
   }
 
-  
+void FanfareEngine::saveMultiStripToFile(const std::vector<int>& slotIndices, const juce::File& file)
+{
+    if (slotIndices.empty())
+      return;
+    if (slotIndices.size() == 1) {
+      saveStripToFile(slotIndices[0], file);
+      return;
+    }
 
-bool FanfareEngine::loadStripFromFile(int slotIdx, const juce::File& file) 
+    SaveHistory::recordSave(file);
+    std::vector<Fanfare::SongSlot> exported;
+    exported.reserve(slotIndices.size());
+
+    auto findInGroup = [&](int rawIdx) -> int {
+      for (int k = 0; k < (int)slotIndices.size(); ++k)
+        if (slotIndices[(size_t)k] == rawIdx)
+          return k;
+      return -1;
+    };
+
+    for (int idx : slotIndices) {
+      auto s = exportSlot(idx);
+      // Remap internal cross-strip links to relative offsets (1000 + k)
+      const int relOut = findInGroup(s.outputTarget);
+      if (relOut >= 0)
+        s.outputTarget = 1000 + relOut;
+      const int relHarm = findInGroup(s.harmonizer.harmonyTargetSlot);
+      if (relHarm >= 0)
+        s.harmonizer.harmonyTargetSlot = 1000 + relHarm;
+      exported.push_back(std::move(s));
+    }
+
+    auto json = Fanfare::RigSerializer::serializeMultiStrip(exported, file.getFileNameWithoutExtension());
+    if (Fanfare::RigSerializer::save(file, json))
+      SaveHistory::recordSave(file);
+  }
+
+bool FanfareEngine::loadStripFromFile(int slotIdx, const juce::File& file, int* outLoadedCount) 
 {
     SaveHistory::snapshotBeforeLoadAsync(file);
-    Fanfare::SongSlot songSlot;
-    if (!Fanfare::RigSerializer::readStripFromFile(file, songSlot))
+    std::vector<Fanfare::SongSlot> loadedSlots;
+    if (!Fanfare::RigSerializer::readStripsFromFile(file, loadedSlots) || loadedSlots.empty())
       return false;
-    importSlot(slotIdx, songSlot);
-    return true;
+
+    const int n = (int)loadedSlots.size();
+    int loaded = 0;
+    for (int k = 0; k < n; ++k) {
+      const int dstIdx = slotIdx + k;
+      if (dstIdx < 0 || dstIdx >= (int)slots.size())
+        break;
+      auto& s = loadedSlots[(size_t)k];
+      // Resolve relative multi-strip links (1000 + offset -> slotIdx + offset)
+      if (s.outputTarget >= 1000 && s.outputTarget < 1000 + n) {
+        const int mapped = slotIdx + (s.outputTarget - 1000);
+        s.outputTarget = (mapped > dstIdx && mapped < (int)slots.size()) ? mapped : -1;
+      }
+      if (s.harmonizer.harmonyTargetSlot >= 1000 && s.harmonizer.harmonyTargetSlot < 1000 + n) {
+        const int mapped = slotIdx + (s.harmonizer.harmonyTargetSlot - 1000);
+        s.harmonizer.harmonyTargetSlot = (mapped >= 0 && mapped < (int)slots.size()) ? mapped : -1;
+      }
+      importSlot(dstIdx, s);
+      ++loaded;
+    }
+    if (outLoadedCount != nullptr)
+      *outLoadedCount = loaded;
+    return loaded > 0;
   }
 
   
@@ -2490,7 +2579,7 @@ juce::AudioPluginFormat *FanfareEngine::findFormatForPath(const juce::String &pa
         return formatManager.getFormat(i);
     }
     return findVst3Format();
-}
+  }
 
 juce::String FanfareEngine::resolveWindowsVst3PathFromList(
     const juce::String &rawPath,
@@ -2529,6 +2618,7 @@ juce::String FanfareEngine::resolveWindowsVst3PathFromList(
         addCandidate(p.path);
     }
 
+    // Pass 1: exact case-insensitive leaf bundle name match (unique only).
     juce::String exactMatch;
     int exactCount = 0;
     for (const auto &cand : candidates) {
@@ -2542,6 +2632,7 @@ juce::String FanfareEngine::resolveWindowsVst3PathFromList(
     if (exactCount > 1)
       return rawPath;
 
+    // Pass 2: stem-normalized match (strips Windows-only suffixes like "(VST3 64bit)").
     const juce::String wantedStem = normalizeVst3StemForMatch(leaf);
     if (wantedStem.isEmpty())
       return rawPath;
@@ -2556,7 +2647,7 @@ juce::String FanfareEngine::resolveWindowsVst3PathFromList(
     if (stemCount == 1)
       return stemMatch;
     return rawPath;
-}
+  }
 
 juce::String FanfareEngine::resolvePluginPathForCurrentPlatform(const juce::String &rawPath) const
 {
@@ -2569,6 +2660,7 @@ juce::String FanfareEngine::resolvePluginPathForCurrentPlatform(const juce::Stri
       juce::ScopedLock sl(lock);
       snapshot = availablePlugins;
     }
+    // Filter knownPlugins to entries that actually exist on disk on this host.
     std::vector<PluginInfo> installed;
     installed.reserve(snapshot.size());
     for (const auto &p : snapshot) {
@@ -2583,7 +2675,7 @@ juce::String FanfareEngine::resolvePluginPathForCurrentPlatform(const juce::Stri
       return remapped;
     }
     return rawPath;
-}
+  }
 
   
 
@@ -3118,7 +3210,7 @@ bool FanfareEngine::findPrimaryPluginDescription(const juce::String &rawPath,
     const juce::String normPath = normalizePath(pluginPath);
     if (Fanfare::isPathPoisoned(normPath)) {
       outError = "Plugin quarantined after prior fault: " +
-                 juce::File(pluginPath).getFileName();
+                 pluginPath;
       return nullptr;
     }
 
@@ -3219,15 +3311,29 @@ bool FanfareEngine::findPrimaryPluginDescription(const juce::String &rawPath,
         slotVec[realIdx]->setEstimatedRamBytes(ramAfter - ramBefore);
       }
 
-      // CRITICAL: Lock while swapping the actual instance in the rack
+      // CRITICAL: Only swap the pointer under callbackLock; close editor and
+      // destroy the old plugin AFTER releasing callbackLock to avoid CoreAudio/AppKit deadlock!
+      std::vector<std::unique_ptr<juce::AudioPluginInstance>> displaced;
       {
         juce::ScopedLock sl(lock);
-        slotVec[realIdx]->clearChainSlotMidiOut(chainIndex); // plugin replaces midi-out/synth/fm
+        slotVec[realIdx]->clearChainSlotMidiOut(chainIndex);
         slotVec[realIdx]->clearChainSlotSynth(chainIndex);
         slotVec[realIdx]->clearChainSlotFm(chainIndex);
-        slotVec[realIdx]->setPluginInChain(chainIndex, std::move(instance));
+        slotVec[realIdx]->clearChainSlotB3(chainIndex);
+        slotVec[realIdx]->clearChainSlotEp(chainIndex);
+        slotVec[realIdx]->setPluginInChain(chainIndex, std::move(instance), &displaced);
         if (chainIndex == 0)
           slotVec[realIdx]->setName(slotVec[realIdx]->getPluginName(0));
+      }
+      for (auto &oldPlug : displaced) {
+        if (oldPlug) {
+          if (onBeforePluginDestroyed)
+            onBeforePluginDestroyed(oldPlug.get());
+          FanfareLog::safeExecutePluginCall([&]() {
+            oldPlug->releaseResources();
+            oldPlug.reset();
+          }, "replaced plugin releaseResources/reset");
+        }
       }
 
       callback(true, "");

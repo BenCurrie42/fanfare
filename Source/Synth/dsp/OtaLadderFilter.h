@@ -65,7 +65,7 @@ struct OtaLadderFilter {
 
     // Separate input saturation from feedback loop saturation so loud DCO/Sub
     // levels never compress the feedback loop gain or choke filter resonance.
-    const double xIn = fastTanh((x + 1e-7) * 0.75) * (1.0 / 0.75) * bassComp;
+    const double xIn = fastTanh((x + 1e-7) * 0.90) * (1.0 / 0.90) * bassComp;
     const double fb = fastTanh(sigma * 1.15) * (1.0 / 1.15);
     const double linearU = (xIn - resK * fb) / (1.0 + resK * G4);
     const double u = fastTanh(linearU * 0.35) * (1.0 / 0.35);

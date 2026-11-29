@@ -181,6 +181,9 @@ public:
     auto &cs = slot.getChainSlotSettings(idx);
     cs.lowNote.store(lowNote);
     cs.highNote.store(highNote);
+    slot.syncStripNoteRangeFromLayers();
+    if (learnedLow != learnedHigh)
+      learning = false;
     repaint();
   }
 
@@ -265,6 +268,7 @@ private:
     auto &cs = slot.getChainSlotSettings(idx);
     cs.lowNote.store(actualLow);
     cs.highNote.store(actualHigh);
+    slot.syncStripNoteRangeFromLayers();
     repaint();
   }
 };
@@ -714,9 +718,9 @@ RackSlotComponent::RackSlotComponent(RackSlot &s, int index, juce::LookAndFeel &
   };
 
   addAndMakeVisible(noteRangeButton);
-  noteRangeButton.setButtonText("KEY");
+  noteRangeButton.setButtonText("RANGE");
   Fanfare::setButtonRole(noteRangeButton, Fanfare::ButtonRole::Standard);
-  noteRangeButton.setTooltip("KEY: Per-socket note ranges/splits and strip transpose. Lights amber when this strip is range-limited or transposed.");
+  noteRangeButton.setTooltip("RANGE: Per-socket note ranges/splits and strip transpose. Lights amber when this strip is range-limited or transposed.");
   noteRangeButton.onClick = [this] {
     if (onShowNoteRangeDialog)
       onShowNoteRangeDialog();
@@ -761,7 +765,7 @@ RackSlotComponent::RackSlotComponent(RackSlot &s, int index, juce::LookAndFeel &
   addAndMakeVisible(synthButton);
   synthButton.setButtonText("SYN");
   Fanfare::setButtonRole(synthButton, Fanfare::ButtonRole::Standard);
-  synthButton.setTooltip("Open the built-in BLEEP-216 synth (pads / leads / basses)");
+  synthButton.setTooltip("Open the built-in Hairspray synth (pads / leads / basses)");
   synthButton.onClick = [this] {
     if (onShowSynth)
       onShowSynth();
@@ -896,7 +900,8 @@ bool RackSlotComponent::isUnusedEmptyStrip() const {
     return false;
   for (int i = 0; i < 3; ++i) {
     if (slot.getPluginInstance(i) != nullptr || slot.isChainSlotMidiOut(i) ||
-        slot.isChainSlotSynth(i) || slot.isChainSlotFm(i) || slot.isChainSlotB3(i))
+        slot.isChainSlotSynth(i) || slot.isChainSlotFm(i) || slot.isChainSlotB3(i) ||
+        slot.isChainSlotEp(i))
       return false;
   }
   const auto n = slot.getName().trim();
@@ -1124,7 +1129,8 @@ void RackSlotComponent::timerCallback() {
       slotBtns[i].setButtonText(name.isEmpty() ? ("SLOT " + juce::String(i + 1)) : name);
       stateChanged = true;
     }
-    bool isSynth = slot.isChainSlotSynth(i) || slot.isChainSlotFm(i) || slot.isChainSlotB3(i);
+    bool isSynth = slot.isChainSlotSynth(i) || slot.isChainSlotFm(i) ||
+                   slot.isChainSlotB3(i) || slot.isChainSlotEp(i);
     bool hasPlugin = slot.getPluginInstance(i) != nullptr || isMidiOut || isSynth;
     if (hasPlugin)
       anyPlugin = true;
@@ -1800,12 +1806,13 @@ void RackSlotComponent::resized() {
   noteRangeButton.setVisible(!isReturn);
   noteRangeLabel.setVisible(!isReturn);
   customizeButton.setVisible(!isReturn && !isMonitorIn);
-  arpButton.setVisible(!isReturn && !isMonitorIn && !studio);
-  samplerButton.setVisible(!isReturn && !isMonitorIn && !studio);
+  arpButton.setVisible(!isReturn && !isMonitorIn);
+  samplerButton.setVisible(!isReturn && !isMonitorIn);
+  mp3Button.setVisible(!isReturn && !isMonitorIn);
   synthButton.setVisible(!isReturn && !isMonitorIn && !studio);
   saveStripBtn.setVisible(!isReturn && !studio);
   loadStripBtn.setVisible(!isReturn && !studio);
-  stripMenuBtn.setVisible(!isReturn && studio);
+  stripMenuBtn.setVisible(false);
   iemOffsetKnob.setVisible(isAccordion);
   linkButton.setVisible(false);
   iemSlider.setVisible(false);
@@ -1885,19 +1892,23 @@ void RackSlotComponent::resized() {
     fohRoutingBtn.setBounds(buttonArea.removeFromTop(btnHeight).reduced(3, 1));
     iemRoutingBtn.setBounds(buttonArea.removeFromTop(btnHeight).reduced(3, 1));
 
-    auto ctrlRow = bounds.removeFromBottom(20);
     if (!isReturn) {
       if (isMonitorIn) {
-        int colWidth = ctrlRow.getWidth() / 3;
-        ccButton.setBounds(ctrlRow.removeFromLeft(colWidth).reduced(2, 1));
-        noteRangeButton.setBounds(ctrlRow.removeFromLeft(colWidth).reduced(1, 1));
-        stripMenuBtn.setBounds(ctrlRow.reduced(2, 1));
+        auto ctrlRow1 = bounds.removeFromBottom(20);
+        int colWidth = ctrlRow1.getWidth() / 2;
+        ccButton.setBounds(ctrlRow1.removeFromLeft(colWidth).reduced(2, 1));
+        noteRangeButton.setBounds(ctrlRow1.reduced(2, 1));
       } else {
-        int colWidth = ctrlRow.getWidth() / 4;
-        ccButton.setBounds(ctrlRow.removeFromLeft(colWidth).reduced(2, 1));
-        customizeButton.setBounds(ctrlRow.removeFromLeft(colWidth).reduced(1, 1));
-        noteRangeButton.setBounds(ctrlRow.removeFromLeft(colWidth).reduced(1, 1));
-        stripMenuBtn.setBounds(ctrlRow.reduced(2, 1));
+        auto ctrlRow2 = bounds.removeFromBottom(20);
+        auto ctrlRow1 = bounds.removeFromBottom(20);
+        int w1 = ctrlRow1.getWidth() / 3;
+        ccButton.setBounds(ctrlRow1.removeFromLeft(w1).reduced(2, 1));
+        customizeButton.setBounds(ctrlRow1.removeFromLeft(w1).reduced(1, 1));
+        noteRangeButton.setBounds(ctrlRow1.reduced(2, 1));
+        int w2 = ctrlRow2.getWidth() / 3;
+        arpButton.setBounds(ctrlRow2.removeFromLeft(w2).reduced(2, 1));
+        samplerButton.setBounds(ctrlRow2.removeFromLeft(w2).reduced(1, 1));
+        mp3Button.setBounds(ctrlRow2.reduced(2, 1));
       }
     }
     bounds.removeFromBottom(3);
@@ -1907,16 +1918,18 @@ void RackSlotComponent::resized() {
 
     // 5. Inline Layers Stack (LAYERS · 1–3)
     if (!isReturn && !isMonitorIn) {
-      const int stackH = isFocused ? 228 : 88;
-      studioStackBounds = inner.removeFromBottom(juce::jmin(stackH, juce::jmax(88, inner.getHeight() - 80)));
+      const int stackH = isFocused ? 246 : 104;
+      studioStackBounds = inner.removeFromBottom(juce::jmin(stackH, juce::jmax(104, inner.getHeight() - 80)));
       auto sb = studioStackBounds.reduced(4, 3);
       sb.removeFromTop(14); // "LAYERS · 1–3" header
       for (int i = 0; i < 3; ++i) {
-        studioLayerRowBounds[i] = sb.removeFromTop(22);
+        studioLayerRowBounds[i] = sb.removeFromTop(26);
+        if (i < 2)
+          sb.removeFromTop(2);
         auto r = studioLayerRowBounds[i];
-        studioLayerEnableBounds[i] = r.removeFromRight(16).reduced(0, 3);
+        studioLayerEnableBounds[i] = r.removeFromRight(18).reduced(0, 3);
         r.removeFromRight(2);
-        studioLayerEditBounds[i] = r.removeFromRight(18).reduced(0, 3);
+        studioLayerEditBounds[i] = r.removeFromRight(22).reduced(0, 3);
       }
       if (isFocused) {
         sb.removeFromTop(4);
@@ -2274,13 +2287,13 @@ void RackSlotComponent::mouseDown(const juce::MouseEvent &e) {
       if (!empty && studioLayerEnableBounds[i].contains(pos)) {
         auto &cs = slot.getChainSlotSettings(i);
         cs.enabled.store(!cs.enabled.load());
+        slot.syncStripNoteRangeFromLayers();
         repaint();
         return;
       }
       selectedLayer = i;
       syncFocusedLayerControls();
-      if (onFocusRequested) onFocusRequested();
-      if (empty && onShowPluginMenu) onShowPluginMenu(i);
+      if (onShowPluginMenu) onShowPluginMenu(i);
       return;
     }
   }
@@ -2301,6 +2314,7 @@ void RackSlotComponent::mouseDrag(const juce::MouseEvent &e) {
       cs.lowNote.store(juce::jmin(note, cs.highNote.load()));
     else
       cs.highNote.store(juce::jmax(note, cs.lowNote.load()));
+    slot.syncStripNoteRangeFromLayers();
     repaint();
   }
 }
@@ -2446,15 +2460,17 @@ void RackSlotComponent::showStripActionsMenu() {
     menu.addSectionHeader("Performance");
     menu.addItem(3, "MIDI effects (Arp / Harmonizer)...");
     menu.addItem(4, "8-pad sampler...");
-    menu.addItem(5, "BLEEP-216 synth...");
-    menu.addItem(12, "CoplanDX synth...");
-    menu.addItem(13, "Fanfare B3 organ...");
+    menu.addItem(5, "Hairspray synth...");
+    menu.addItem(12, "Poloshirt synth...");
+    menu.addItem(13, "Doo-B organ...");
+    menu.addItem(14, "HotelBar e-piano...");
     if (kMp3DecksEnabled)
       menu.addItem(6, "MP3 playlist deck...");
     menu.addSeparator();
   }
   menu.addSectionHeader("Strip");
   menu.addItem(8, "Save strip preset...");
+  menu.addItem(15, "Save multi-strip preset...");
   menu.addItem(9, "Load strip preset...");
   menu.addSeparator();
   menu.addItem(10, "Rename strip...");
@@ -2475,11 +2491,13 @@ void RackSlotComponent::showStripActionsMenu() {
           case 6: if (safe->onShowMp3Player) safe->onShowMp3Player(); break;
           case 7: if (safe->onShowCCDialog) safe->onShowCCDialog(0); break;
           case 8: if (safe->onSaveStrip) safe->onSaveStrip(); break;
+          case 15: if (safe->onSaveMultiStrip) safe->onSaveMultiStrip(); break;
           case 9: safe->showLoadStripMenu(); break;
           case 10: safe->showRenameDialog(); break;
           case 11: safe->showColorPalette(); break;
           case 12: if (safe->onShowFm) safe->onShowFm(); break;
           case 13: if (safe->onShowB3) safe->onShowB3(); break;
+          case 14: if (safe->onShowEp) safe->onShowEp(); break;
           default: break;
         }
       });
@@ -2546,7 +2564,8 @@ void RackSlotComponent::showPluginConfigMenu(int chainIndex) {
       !slot.isChainSlotMidiOut(chainIndex) &&
       !slot.isChainSlotSynth(chainIndex) &&
       !slot.isChainSlotFm(chainIndex) &&
-      !slot.isChainSlotB3(chainIndex))
+      !slot.isChainSlotB3(chainIndex) &&
+      !slot.isChainSlotEp(chainIndex))
     return;
 
   auto *comp = new PluginStackConfigComp(slot, chainIndex);
@@ -2555,9 +2574,14 @@ void RackSlotComponent::showPluginConfigMenu(int chainIndex) {
     mainComp->setActiveMidiNoteLearner(comp);
   }
 
+  const auto anchorBounds =
+      (ThemeManager::isStudio() && !studioLayerRowBounds[chainIndex].isEmpty())
+          ? localAreaToGlobal(studioLayerRowBounds[chainIndex])
+          : slotBtns[chainIndex].getScreenBounds();
+
   juce::CallOutBox::launchAsynchronously(
       std::unique_ptr<juce::Component>(comp),
-      slotBtns[chainIndex].getScreenBounds(), nullptr);
+      anchorBounds, nullptr);
 }
 
 void RackSlotComponent::SlotBtnMouseListener::mouseDown(const juce::MouseEvent &e) {
@@ -2660,7 +2684,8 @@ juce::String RackSlotComponent::getActiveNoteRangeString() const {
 
   for (int i = 0; i < 3; ++i) {
     bool isInst = slot.isChainSlotMidiOut(i) || slot.isChainSlotSynth(i) ||
-                  slot.isChainSlotFm(i) || slot.isChainSlotB3(i);
+                  slot.isChainSlotFm(i) || slot.isChainSlotB3(i) ||
+                  slot.isChainSlotEp(i);
     if (auto *p = slot.getPluginInstance(i))
       isInst = isInst || p->getPluginDescription().isInstrument;
     if (isInst && slot.getChainSlotSettings(i).enabled.load()) {

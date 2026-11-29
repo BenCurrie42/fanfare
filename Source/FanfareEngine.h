@@ -9,6 +9,7 @@
 #include "RigSerializer.h"
 #include "SaveHistory.h"
 #include "IemClickTrack.h"
+#include "MasterWavRecorder.h"
 #include <JuceHeader.h>
 #include "FanfareConstants.h"
 #include <algorithm>
@@ -277,6 +278,10 @@ void processAudio(const float *const *inputData, int numInputs,
             if (slot->isChainSlotB3(c) ||
                 (c == 0 && slot->getB3Organ(0).enabled.load(std::memory_order_relaxed))) {
               slot->getB3Organ(c).requestPanic();
+            }
+            if (slot->isChainSlotEp(c) ||
+                (c == 0 && slot->getEpPiano(0).enabled.load(std::memory_order_relaxed))) {
+              slot->getEpPiano(c).requestPanic();
             }
           }
         }
@@ -643,14 +648,38 @@ void processAudio(const float *const *inputData, int numInputs,
     {
       juce::SpinLock::ScopedTryLockType mfl(masterFxLock);
       if (mfl.isLocked()) {
+        auto runMasterFx = [&](juce::AudioPluginInstance &plug, juce::AudioBuffer<float> &busView, const char *ctx) -> bool {
+          const int busCh = busView.getNumChannels();
+          const int reqCh = juce::jmax(busCh, juce::jmax(plug.getTotalNumInputChannels(),
+                                                         plug.getTotalNumOutputChannels()));
+          if (reqCh > busCh) {
+            if (masterFxScratch.getNumChannels() < reqCh || masterFxScratch.getNumSamples() < numSamples)
+              masterFxScratch.setSize(reqCh, numSamples, false, false, true);
+            juce::AudioBuffer<float> wideView(masterFxScratch.getArrayOfWritePointers(), reqCh, numSamples);
+            for (int ch = 0; ch < busCh; ++ch)
+              wideView.copyFrom(ch, 0, busView, ch, 0, numSamples);
+            for (int ch = busCh; ch < reqCh; ++ch)
+              wideView.clear(ch, 0, numSamples);
+            bool ok = FanfareLog::safeExecutePluginCall([&]() {
+              plug.processBlock(wideView, emptyMidiBuf);
+            }, ctx, -1);
+            if (ok) {
+              for (int ch = 0; ch < busCh; ++ch)
+                busView.copyFrom(ch, 0, wideView, ch, 0, numSamples);
+            }
+            return ok;
+          }
+          return FanfareLog::safeExecutePluginCall([&]() {
+            plug.processBlock(busView, emptyMidiBuf);
+          }, ctx, -1);
+        };
+
         juce::AudioBuffer<float> fohView(fohBus.getArrayOfWritePointers(),
                                          fohBus.getNumChannels(), numSamples);
         for (size_t idx = 0; idx < fohPluginChain.size(); ++idx) {
           auto &plugin = fohPluginChain[idx];
           if (plugin && (idx >= 3 || !fohFxBypassed[idx].load(std::memory_order_relaxed))) {
-            bool ok = FanfareLog::safeExecutePluginCall([&]() {
-              plugin->processBlock(fohView, emptyMidiBuf);
-            }, "fohBus processBlock", -1);
+            bool ok = runMasterFx(*plugin, fohView, "fohBus processBlock");
             if (!ok) {
               fohView.clear();
               if (idx < 3) {
@@ -670,9 +699,7 @@ void processAudio(const float *const *inputData, int numInputs,
         for (size_t idx = 0; idx < iemPluginChain.size(); ++idx) {
           auto &plugin = iemPluginChain[idx];
           if (plugin && (idx >= 3 || !iemFxBypassed[idx].load(std::memory_order_relaxed))) {
-            bool ok = FanfareLog::safeExecutePluginCall([&]() {
-              plugin->processBlock(iemView, emptyMidiBuf);
-            }, "iemBus processBlock", -1);
+            bool ok = runMasterFx(*plugin, iemView, "iemBus processBlock");
             if (!ok) {
               iemView.clear();
               if (idx < 3) {
@@ -775,6 +802,20 @@ void processAudio(const float *const *inputData, int numInputs,
     float iR = (iemBus.getNumChannels() > 1)
                    ? sanitizeAndPeak(iemBus.getWritePointer(1), numSamples, iemNanHold[1], true)
                    : iL;
+
+    // --- Main Output WAV Recorder tap (post-master FOH, pre-playback mix) ---
+    if (!isSwitching) {
+      masterWavRecorder.recordBlock(
+          fohBus.getReadPointer(0),
+          fohBus.getNumChannels() > 1 ? fohBus.getReadPointer(1) : nullptr,
+          numSamples);
+      masterWavRecorder.mixPlaybackBlock(
+          fohBus.getWritePointer(0),
+          fohBus.getNumChannels() > 1 ? fohBus.getWritePointer(1) : nullptr,
+          numSamples,
+          iemBus.getWritePointer(0),
+          iemBus.getNumChannels() > 1 ? iemBus.getWritePointer(1) : nullptr);
+    }
 
     // --- Copy Buses to Hardware Outputs ---
     // Snapshot the atomic offsets ONCE per block: the setters can write from the
@@ -911,6 +952,8 @@ void importRigFromJson(const juce::String &json) {
     toReap.swap(pendingReapPlugins);
     for (auto &p : toReap) {
       if (p) {
+        if (onBeforePluginDestroyed)
+          onBeforePluginDestroyed(p.get());
         FanfareLog::safeExecutePluginCall([&]() {
           p->releaseResources();
           p.reset();
@@ -937,7 +980,8 @@ void importSlot(int slotIdx, const Fanfare::SongSlot& songSlot);
 
   
 void saveStripToFile(int slotIdx, const juce::File& file);
-bool loadStripFromFile(int slotIdx, const juce::File& file);
+void saveMultiStripToFile(const std::vector<int>& slotIndices, const juce::File& file);
+bool loadStripFromFile(int slotIdx, const juce::File& file, int* outLoadedCount = nullptr);
 void saveRigToFile() {
     juce::File f = FanfareConstants::getAppDirectory().getChildFile("FanfareFullRig.json");
     Fanfare::RigSerializer::save(f, exportRigToJson());
@@ -1034,6 +1078,7 @@ float getIemMasterLevel() const { return iemMasterLevel.load(); }
     return programChangeMode.load(std::memory_order_relaxed);
   }
   Fanfare::IemClickTrack &getClickTrack() noexcept { return iemClick; }
+  MasterWavRecorder &getMasterWavRecorder() noexcept { return masterWavRecorder; }
   
 int getDefaultMidiChannel() const { return defaultMidiChannel.load(); }
 
@@ -1165,12 +1210,14 @@ int currentBlockSize = 512;
 int selectedSlotIndex = 1;
 juce::AudioBuffer<float> fohBus;
 juce::AudioBuffer<float> iemBus;
-Fanfare::IemClickTrack iemClick;
+  Fanfare::IemClickTrack iemClick;
+  MasterWavRecorder masterWavRecorder;
 juce::AudioBuffer<float> aux1Bus;
 juce::AudioBuffer<float> aux2Bus;
 // Pre-allocated per-block reusable buffers (avoid heap allocs on audio thread)
   juce::AudioBuffer<float> dummyAux1;
-juce::AudioBuffer<float> dummyAux2;
+  juce::AudioBuffer<float> dummyAux2;
+  juce::AudioBuffer<float> masterFxScratch;
 juce::MidiBuffer emptyMidiBuf;
 std::vector<std::unique_ptr<RackSlot>> auxReturns;
 std::atomic<bool> isLoading{false};

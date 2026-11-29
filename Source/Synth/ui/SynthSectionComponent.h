@@ -92,6 +92,9 @@ public:
         nextBadge = "BBD II";
       else if (m == 3)
         nextBadge = "I+II";
+    } else if (spec.section == SecEq) {
+      if (proc.getParam(ParamId::eqOn) < 0.5f)
+        nextBadge = "BYP";
     }
 
     const bool badgeChanged = (nextBadge != statusBadge);
@@ -166,6 +169,8 @@ public:
     if (!body.isEmpty()) {
       if (spec.tier == 0) {
         layoutControlCheek(body);
+      } else if (spec.tier == 3) {
+        layoutEqCheek(body);
       } else {
         layoutBody(body);
       }
@@ -174,6 +179,31 @@ public:
   }
 
 private:
+  void layoutEqCheek(juce::Rectangle<int> body) {
+    if (!spec.deckRows.empty() && !deckWidgets.empty()) {
+      const int swH = juce::jmin(26, body.getHeight() / 6);
+      layoutWeightedRow(body.removeFromTop(swH), spec.deckRows[0].items,
+                        deckWidgets[0]);
+      body.removeFromTop(6);
+      deckDividerY = body.getY() - 3;
+    }
+
+    const int n = (int)primaryWidgets.size();
+    if (n <= 0 || body.isEmpty())
+      return;
+
+    const int gap = 4;
+    const int totalGap = gap * (n - 1);
+    const int eachH = juce::jmax(36, (body.getHeight() - totalGap) / n);
+    for (int i = 0; i < n; ++i) {
+      auto slot = (i + 1 == n) ? body : body.removeFromTop(eachH);
+      if (primaryWidgets[(size_t)i] != nullptr)
+        primaryWidgets[(size_t)i]->setBounds(slot);
+      if (i + 1 < n)
+        body.removeFromTop(gap);
+    }
+  }
+
   void layoutBody(juce::Rectangle<int> body) {
     const bool fxKnobSection =
         (spec.section == SecChorus || spec.section == SecDelay ||

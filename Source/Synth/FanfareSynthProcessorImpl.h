@@ -14,6 +14,7 @@
 #include "dsp/JunoChorus.h"
 #include "dsp/PingPongDelay.h"
 #include "dsp/SynthDspMath.h"
+#include "dsp/SynthEq3Band.h"
 
 class FanfareSynthProcessor {
 public:
@@ -75,6 +76,7 @@ public:
     chorus.prepare(currentSampleRate);
     delay.prepare(currentSampleRate, getParam(ParamId::dlyTime));
     reverb.prepare(currentSampleRate);
+    eq3Band.prepare(currentSampleRate);
 
     prepareSmoothers();
 
@@ -91,6 +93,7 @@ public:
     chorus.reset();
     delay.reset();
     reverb.reset();
+    eq3Band.reset();
     snapSmoothersPending.store(true, std::memory_order_release);
   }
 
@@ -1215,6 +1218,9 @@ private:
     const int rType = juce::jlimit(0, 2, (int)std::lround(s[ParamId::revType]));
     reverb.processStereo(L, R, numSamples, rType, s[ParamId::revSize],
                          s[ParamId::revDamp], revWet, 1.0f - 0.28f * revWet);
+    eq3Band.process(L, R, numSamples, s[ParamId::eqOn] > 0.5f,
+                    s[ParamId::eqLow], s[ParamId::eqMid],
+                    s[ParamId::eqMidFreq], s[ParamId::eqHigh]);
     (void)sr;
 
     for (int i = 0; i < numSamples; ++i) {
@@ -1270,4 +1276,5 @@ private:
   FanfareSynth::Dsp::JunoChorus chorus;
   FanfareSynth::Dsp::PingPongDelay delay;
   FanfareDSP::LushReverb reverb;
+  FanfareSynth::Dsp::SynthEq3Band eq3Band;
 };

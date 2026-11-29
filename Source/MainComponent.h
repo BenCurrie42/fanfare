@@ -11,6 +11,8 @@
 #include "FanfareSynthComponent.h"
 #include "Synth/Fm/ui/FmSynthComponent.h"
 #include "Synth/B3/ui/B3OrganComponent.h"
+#include "Synth/EP/ui/EpPianoComponent.h"
+#include "MasterWavRecorderModal.h"
 #include "ResourceInspectorModal.h"
 #include "RigDoctorModal.h"
 #include "GigNotepadWindow.h"
@@ -194,6 +196,8 @@ private:
   std::unique_ptr<FanfareSynthComponent> synthOverlay;
   std::unique_ptr<FmSynthComponent> fmOverlay;
   std::unique_ptr<B3OrganComponent> b3Overlay;
+  std::unique_ptr<EpPianoComponent> epOverlay;
+  std::unique_ptr<MasterWavRecorderModal> wavRecorderOverlay;
   std::unique_ptr<LoadingOverlay> loadingOverlay;
   std::unique_ptr<MissingPluginsToast> missingPluginsToast;
   std::unique_ptr<ConfigModalOverlay> configOverlay;
@@ -350,6 +354,9 @@ private:
   juce::TextButton iemFxBtns[3], iemEditGuiBtns[3];
   AnalogVuMeter masterVuMeterL{"FOH L"};
   AnalogVuMeter masterVuMeterR{"FOH R"};
+  juce::TextButton masterRecBtn{"REC"};
+  juce::TextButton masterWavBtn{"WAV"};
+  void openMasterWavRecorderModal();
   float masterFohL = 0.0f, masterFohR = 0.0f;
   float masterIemL = 0.0f, masterIemR = 0.0f;
 

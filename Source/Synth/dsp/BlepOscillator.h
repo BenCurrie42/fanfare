@@ -52,7 +52,11 @@ struct DcoOscillator {
   }
 
   inline double renderSaw(double t, double dt) const noexcept {
-    return (2.0 * t - 1.0) - polyBlep(t, dt);
+    const double saw = (2.0 * t - 1.0) - polyBlep(t, dt);
+    // Phase-locked fundamental reinforcement (-sin(2*pi*t) aligns with 2t-1)
+    // for thicker analog DCO/VCO low end that tracks note pitch cleanly.
+    const double fund = -std::sin(juce::MathConstants<double>::twoPi * t);
+    return saw * 0.90 + fund * 0.28;
   }
 
   inline double renderPulse(double t, double dt, double width) const noexcept {
@@ -61,7 +65,11 @@ struct DcoOscillator {
     if (t2 >= 1.0)
       t2 -= 1.0;
     const double s2 = (2.0 * t2 - 1.0) - polyBlep(t2, dt);
-    return (s1 - s2) * 0.88;
+    const double pulse = (s1 - s2) * 0.86;
+    const double fund =
+        -std::sin(juce::MathConstants<double>::pi * width) *
+        std::sin(juce::MathConstants<double>::twoPi * (t + 0.5 * width - 0.25));
+    return pulse + fund * 0.24;
   }
 
   inline double renderTriangle(double t, double dt) const noexcept {
@@ -70,7 +78,8 @@ struct DcoOscillator {
     const double distHalf = std::abs(t - 0.5);
     y += cornerBlamp(distZero, dt);
     y -= cornerBlamp(distHalf, dt);
-    return y;
+    const double fund = -std::cos(juce::MathConstants<double>::twoPi * t);
+    return y * 0.85 + fund * 0.20;
   }
 
   struct Output {
@@ -111,15 +120,19 @@ struct DcoOscillator {
       if (subMode == SubOct1Square) {
         const double subPhase = 0.5 * ((double)(subCounter & 1) + t);
         const double subDt = 0.5 * dt;
-        subOut = renderPulse(subPhase, subDt, 0.5);
+        const double subSine =
+            -std::sin(juce::MathConstants<double>::twoPi * subPhase);
+        subOut = renderPulse(subPhase, subDt, 0.5) * 1.12 + subSine * 0.14;
       } else if (subMode == SubOct2Square) {
         const double subPhase = 0.25 * ((double)(subCounter & 3) + t);
         const double subDt = 0.25 * dt;
-        subOut = renderPulse(subPhase, subDt, 0.5);
+        const double subSine =
+            -std::sin(juce::MathConstants<double>::twoPi * subPhase);
+        subOut = renderPulse(subPhase, subDt, 0.5) * 1.12 + subSine * 0.14;
       } else {
         const double subPhase = 0.25 * ((double)(subCounter & 3) + t);
         const double subDt = 0.25 * dt;
-        subOut = renderPulse(subPhase, subDt, 0.25);
+        subOut = renderPulse(subPhase, subDt, 0.25) * 1.15;
       }
     }
 

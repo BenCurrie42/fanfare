@@ -35,7 +35,11 @@ StageRemoteModalOverlay::StageRemoteModalOverlay(
     };
 
     // Wi-Fi Section
+#if JUCE_MAC
+    wifiTitleLabel.setText("STAGE WI-FI & MAC SHARING", juce::dontSendNotification);
+#else
     wifiTitleLabel.setText("STAGE WI-FI SOFTAP (DIRECT LINK)", juce::dontSendNotification);
+#endif
     wifiTitleLabel.setFont(BoutiqueLookAndFeel::condensedFont(14.5f, 0.06f));
     wifiTitleLabel.setColour(juce::Label::textColourId, t.iem);
     addAndMakeVisible(wifiTitleLabel);
@@ -66,6 +70,18 @@ StageRemoteModalOverlay::StageRemoteModalOverlay(
 
     addAndMakeVisible(hotspotToggleBtn);
     Fanfare::setButtonRole(hotspotToggleBtn, Fanfare::ButtonRole::Primary);
+#if JUCE_MAC
+    ssidLabel.setVisible(false);
+    ssidEditor.setVisible(false);
+    passLabel.setVisible(false);
+    passEditor.setVisible(false);
+    wifiQrComponent.setVisible(false);
+    wifiQrCaption.setVisible(false);
+    hotspotToggleBtn.setButtonText("OPEN MAC SHARING SETTINGS...");
+    hotspotToggleBtn.onClick = []() {
+        juce::URL("x-apple.systempreferences:com.apple.Sharing-Settings.extension").launchInDefaultBrowser();
+    };
+#else
     hotspotToggleBtn.onClick = [this]() {
         juce::Component::SafePointer<StageRemoteModalOverlay> safeThis(this);
         if (hotspotController.isActive()) {
@@ -82,6 +98,7 @@ StageRemoteModalOverlay::StageRemoteModalOverlay(
             });
         }
     };
+#endif
 
     addAndMakeVisible(hotspotStatusLabel);
     hotspotStatusLabel.setFont(BoutiqueLookAndFeel::uiFont(12.0f, false));
@@ -247,6 +264,19 @@ void StageRemoteModalOverlay::updateQrCodes() {
 
 void StageRemoteModalOverlay::updateStatusDisplay(StageHotspotController::State state, const juce::String& msg) {
     const auto& t = ThemeManager::getInstance().active();
+#if JUCE_MAC
+    juce::ignoreUnused(state, msg);
+    hotspotToggleBtn.setButtonText("OPEN MAC SHARING SETTINGS...");
+    Fanfare::setButtonRole(hotspotToggleBtn, Fanfare::ButtonRole::Primary);
+    hotspotStatusLabel.setText(
+        "1. Select 'LAN / Stage Wi-Fi' on the right.\n"
+        "2. Scan the Web HUD QR on your iPad/phone.\n\n"
+        "For off-grid gigs without Wi-Fi, enable Internet Sharing (over Wi-Fi) in Mac Sharing Settings above or use a stage travel router.",
+        juce::dontSendNotification);
+    hotspotStatusLabel.setJustificationType(juce::Justification::topLeft);
+    hotspotStatusLabel.setColour(juce::Label::textColourId, t.textDim);
+    return;
+#endif
     if (state == StageHotspotController::State::Active) {
         hotspotToggleBtn.setButtonText("STOP STAGE HOTSPOT");
         hotspotToggleBtn.setToggleState(true, juce::dontSendNotification);

@@ -1,0 +1,30 @@
+{
+  "presetName": "WarmSquare",
+  "state": {
+    "version": 2,
+    "enabled": true,
+    "presetName": "WarmSquare",
+    "presetProvenance": "USER",
+    "presetCategory": "User Presets",
+    "presetDirty": false,
+    "mode": 0,
+    "volume": 0.800000011920929,
+    "patch": "YxgJHGNjYwAPAAAAAQEAAVYAATMFQjAJNGNjYwAPAAAAAQEAAlUAATQJYzAJHGNjYwAPAAAAAQEAAUoAATMDTjAJNGNjYwAPAAAAAQEAAmMAATIJY2NjY2NjYwAnAAAAAAAAAGMAAQAFY2NjY2NjYzEnAAAAAAUBAxsAAQAGY2JjYzIyMjIEBgAkAAAAAAAFEVdhcm1TcXVhcmU/AwAGAAAB",
+    "fx": {
+      "choMode": 2.0,
+      "choRate": 0.649999976158142,
+      "choDepth": 0.449999988079071,
+      "choMix": 0.638656437397003,
+      "dlyTime": 0.319999992847443,
+      "dlyFb": 0.259999990463257,
+      "dlyDamp": 0.439999997615814,
+      "dlyMix": 0.305816769599915,
+      "revType": 2.0,
+      "revSize": 0.5,
+      "revDamp": 0.419999986886978,
+      "revMix": 0.140000000596046
+    },
+    "ccMap": {
+    }
+  }
+}

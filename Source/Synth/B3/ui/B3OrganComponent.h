@@ -1586,7 +1586,7 @@ public:
     setWantsKeyboardFocus(true);
 
     // ---- Header row ----
-    title.setText("FANFARE B3 ORGAN", juce::dontSendNotification);
+    title.setText("DOO-B ORGAN", juce::dontSendNotification);
     title.setFont(BoutiqueLookAndFeel::condensedFont(16.0f, 0.08f));
     title.setColour(juce::Label::textColourId, juce::Colour(0xFFE9C37A));
     addAndMakeVisible(title);
@@ -2344,7 +2344,7 @@ private:
         [safeThis] { if (safeThis && safeThis->onOpenNoteRange) safeThis->onOpenNoteRange(); },
         [safeThis] { if (safeThis && safeThis->onOpenCCDialog) safeThis->onOpenCCDialog(); },
         [safeThis] { if (safeThis && safeThis->onOpenMidiEffects) safeThis->onOpenMidiEffects(); },
-        {}, "Fanfare B3");
+        {}, "Doo-B");
     dlg->setSize(520, 440);
     auto &box = juce::CallOutBox::launchAsynchronously(
         std::unique_ptr<juce::Component>(dlg),
@@ -2368,7 +2368,7 @@ private:
 
   void promptSavePreset() {
     juce::Component::SafePointer<B3OrganComponent> safeThis(this);
-    auto *w = new juce::AlertWindow("Save B3 Registration", "Preset name:",
+    auto *w = new juce::AlertWindow("Save Doo-B Preset", "Preset name:",
                                     juce::MessageBoxIconType::NoIcon, this);
     w->addTextEditor("name", proc.getCurrentPresetName());
     w->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));

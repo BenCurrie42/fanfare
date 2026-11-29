@@ -10,6 +10,9 @@
 #pragma comment(lib, "winmm.lib")
 #else
 #include <csignal>
+#if JUCE_MAC
+#include <IOKit/pwr_mgt/IOPMLib.h>
+#endif
 #endif
 
 class FanfareApplication : public juce::JUCEApplication {
@@ -28,10 +31,20 @@ public:
 #else
     // Prevent SIGPIPE from killing the host if a Tablet HUD client disconnects mid-frame
     std::signal(SIGPIPE, SIG_IGN);
+#if JUCE_MAC
+    // Prevent macOS idle sleep & App Nap timer coalescing during live audio sessions
+    if (IOPMAssertionCreateWithName(
+            kIOPMAssertionTypePreventUserIdleDisplaySleep,
+            kIOPMAssertionLevelOn,
+            CFSTR("Fanfare Live Audio Performance"),
+            &macPowerAssertionId) == kIOReturnSuccess) {
+      hasMacPowerAssertion = true;
+    }
+#endif
 #endif
 
     juce::SystemStats::setApplicationCrashHandler(FanfareLog::crashHandler);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
     FanfareLog::setupCrashHandlers();
 #endif
 
@@ -67,6 +80,11 @@ public:
 #ifdef _WIN32
     timeEndPeriod(1);
     TerminateProcess(GetCurrentProcess(), 0);
+#elif JUCE_MAC
+    if (hasMacPowerAssertion) {
+      IOPMAssertionRelease(macPowerAssertionId);
+      hasMacPowerAssertion = false;
+    }
 #endif
   }
 
@@ -207,6 +225,10 @@ public:
 private:
   std::unique_ptr<Fanfare::FanfareSplashScreen> splashScreen;
   std::unique_ptr<MainWindow> mainWindow;
+#if JUCE_MAC
+  IOPMAssertionID macPowerAssertionId = 0;
+  bool hasMacPowerAssertion = false;
+#endif
 };
 
 #ifdef _WIN32

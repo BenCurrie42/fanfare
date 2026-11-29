@@ -31,7 +31,8 @@ public:
     activeSocket = 0;
     for (int i = 0; i < 3; ++i) {
       if (slot.isChainSlotSynth(i) || slot.isChainSlotFm(i) ||
-          slot.isChainSlotB3(i) || slot.isChainSlotMidiOut(i) ||
+          slot.isChainSlotB3(i) || slot.isChainSlotEp(i) ||
+          slot.isChainSlotMidiOut(i) ||
           (slot.getPluginInstance(i) != nullptr)) {
         activeSocket = i;
         break;
@@ -50,6 +51,7 @@ public:
 
       // Enable / Mute toggle
       enableBtns[i].setClickingTogglesState(true);
+      enableBtns[i].setWantsKeyboardFocus(false);
       enableBtns[i].setToggleState(en, juce::dontSendNotification);
       updateEnableButtonText(i);
       enableBtns[i].onClick = [this, i] {
@@ -61,18 +63,26 @@ public:
       };
       addAndMakeVisible(enableBtns[i]);
 
-      // Learn button
+      // Learn button (click to arm; click again while armed to disarm)
+      learnBtns[i].setWantsKeyboardFocus(false);
       learnBtns[i].onClick = [this, i] {
-        activeSocket = i;
-        learning = true;
-        learnedLow = -1;
-        learnedHigh = -1;
+        if (learning && activeSocket == i) {
+          learning = false;
+          learnedLow = -1;
+          learnedHigh = -1;
+        } else {
+          activeSocket = i;
+          learning = true;
+          learnedLow = -1;
+          learnedHigh = -1;
+        }
         updateLearnButtons();
         repaint();
       };
       addAndMakeVisible(learnBtns[i]);
 
       // Reset button
+      resetBtns[i].setWantsKeyboardFocus(false);
       resetBtns[i].setButtonText("RESET");
       Fanfare::setButtonRole(resetBtns[i], Fanfare::ButtonRole::Danger);
       resetBtns[i].setTooltip("Reset Socket " + juce::String(i + 1) + " to full range (C-1 - G9)");
@@ -374,6 +384,13 @@ public:
     slot.getChainSlotSettings(activeSocket).lowNote.store(learnedLow);
     slot.getChainSlotSettings(activeSocket).highNote.store(learnedHigh);
 
+    // Auto-disarm once a 2-key range (low != high) has been captured so
+    // auditioning notes afterwards doesn't accidentally widen/overwrite the split.
+    if (learnedLow != learnedHigh) {
+      learning = false;
+      updateLearnButtons();
+    }
+
     syncOverallSlotRange();
     repaint();
   }
@@ -498,7 +515,8 @@ private:
     for (int i = 0; i < 3; ++i) {
       const auto &cs = slot.getChainSlotSettings(i);
       const bool hasInst = slot.isChainSlotSynth(i) || slot.isChainSlotFm(i) ||
-                           slot.isChainSlotB3(i) || slot.isChainSlotMidiOut(i) ||
+                           slot.isChainSlotB3(i) || slot.isChainSlotEp(i) ||
+                           slot.isChainSlotMidiOut(i) ||
                            (slot.getPluginInstance(i) != nullptr);
       if (hasInst && cs.enabled.load()) {
         minLow = std::min(minLow, cs.lowNote.load());

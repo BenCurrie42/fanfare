@@ -222,11 +222,16 @@ public:
     /** Convert a Song into a rig `var` (mirrors exportRigToJson). */
     static juce::var songToVar(const Song& song);
 
-    /** Serialize a single strip (SongSlot) to JSON. */
+    /** Serialize a single or multi-strip preset (.orstrip) to JSON. */
+    static juce::var serializeStripVar(const SongSlot& slot);
     static juce::String serializeStrip(const SongSlot& slot);
+    static juce::String serializeMultiStrip(const std::vector<SongSlot>& slots,
+                                            const juce::String& multiName = {});
 
-    /** Read a single strip from a JSON file. */
+    /** Read one or more strips from a .orstrip JSON file. */
+    static bool parseStripVar(const juce::var& cv, SongSlot& outSlot);
     static bool readStripFromFile(const juce::File& file, SongSlot& outSlot);
+    static bool readStripsFromFile(const juce::File& file, std::vector<SongSlot>& outSlots);
 
 private:
     static LoadResult fail(const juce::String& msg) {

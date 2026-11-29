@@ -519,7 +519,7 @@ private:
 
   void promptSavePreset() {
     juce::Component::SafePointer<FmSynthComponent> safeThis(this);
-    auto *w = new juce::AlertWindow("Save CoplanDX Preset", "Preset name:",
+    auto *w = new juce::AlertWindow("Save Poloshirt Preset", "Preset name:",
                                     juce::MessageBoxIconType::NoIcon, this);
     w->addTextEditor("name", proc.getCurrentPresetName());
     w->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));

@@ -82,6 +82,12 @@ enum ParamId : int {
   revDamp,
   revMix,
 
+  eqOn,
+  eqLow,
+  eqMid,
+  eqMidFreq,
+  eqHigh,
+
   kNumParams
 };
 
@@ -97,6 +103,7 @@ enum SectionId : int {
   SecChorus,
   SecDelay,
   SecReverb,
+  SecEq,
   kNumSections
 };
 
@@ -204,6 +211,12 @@ inline const std::array<ParamDef, kNumParams> &paramDefs() {
       {"revSize",    "SIZE",   "Reverb Size",        SecReverb,  KindContinuous, 0.0f,   1.0f,    0.55f,  1.0f, 0.0f, 0.01f,  kUnassignedCC, nullptr,                "",   true,  false},
       {"revDamp",    "DAMP",   "Reverb Damping",     SecReverb,  KindContinuous, 0.0f,   1.0f,    0.45f,  1.0f, 0.0f, 0.01f,  kUnassignedCC, nullptr,                "",   true,  false},
       {"revMix",     "MIX",    "Reverb Mix",         SecReverb,  KindContinuous, 0.0f,   1.0f,    0.0f,   1.0f, 0.0f, 0.01f,  kUnassignedCC, nullptr,                "",   true,  false},
+
+      {"eqOn",       "EQ",     "3-Band EQ Enable",   SecEq,      KindEnum,       0.0f,   1.0f,    1.0f,   1.0f, 1.0f, 1.0f,   kUnassignedCC, "OFF,ON",               "",   false, false},
+      {"eqLow",      "LOW",    "EQ Low Shelf (100Hz)", SecEq,    KindContinuous,-12.0f, 12.0f,    0.0f,   1.0f, 0.0f, 0.02f,  kUnassignedCC, nullptr,                "dB", false, true},
+      {"eqMid",      "MID",    "EQ Mid Gain",        SecEq,      KindContinuous,-12.0f, 12.0f,    0.0f,   1.0f, 0.0f, 0.02f,  kUnassignedCC, nullptr,                "dB", false, true},
+      {"eqMidFreq",  "FREQ",   "EQ Mid Frequency",   SecEq,      KindContinuous,200.0f,6000.0f,1000.0f,   0.35f,0.0f, 0.015f, kUnassignedCC, nullptr,                "Hz", false, false},
+      {"eqHigh",     "HIGH",   "EQ High Shelf (5.5k)", SecEq,    KindContinuous,-12.0f, 12.0f,    0.0f,   1.0f, 0.0f, 0.02f,  kUnassignedCC, nullptr,                "dB", false, true},
   }};
   return defs;
 }
@@ -319,6 +332,11 @@ inline juce::String formatParamValue(const ParamDef &d, float v, bool detailed =
     const int iv = (int)std::lround(v);
     const juce::String sign = (d.bipolar && iv > 0) ? "+" : "";
     return sign + juce::String(iv) + (detailed ? " st" : "st");
+  }
+
+  if (unit == "dB") {
+    const juce::String sign = v > 0.05f ? "+" : "";
+    return sign + juce::String(v, 1) + (detailed ? " dB" : "dB");
   }
 
   return juce::String(v, detailed ? 2 : 1);

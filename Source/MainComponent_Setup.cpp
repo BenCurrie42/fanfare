@@ -175,7 +175,7 @@ void MainComponent::setupSlotComponents() {
                     if (!ok) {
                       juce::AlertWindow::showMessageBoxAsync(
                           juce::MessageBoxIconType::WarningIcon,
-                          "B3 External VST3 Load Failed", err);
+                          "Doo-B External VST3 Load Failed", err);
                     } else if (safeThis->b3Overlay != nullptr) {
                       safeThis->b3Overlay->refreshExtPluginLabels();
                     }
@@ -188,7 +188,7 @@ void MainComponent::setupSlotComponents() {
           return;
         if (auto *pi = slot->getB3Organ(chIdx).getExtPluginInstance(extSlot)) {
           safeThis->openExternalPluginEditor(
-              pi, (extSlot == 0 ? "B3 Sat: " : "B3 Leslie: ") + pi->getName());
+              pi, (extSlot == 0 ? "Doo-B Sat: " : "Doo-B Leslie: ") + pi->getName());
         }
       };
     };
@@ -200,12 +200,14 @@ void MainComponent::setupSlotComponents() {
       menu.addSectionHeader("Select Plugin for Chain " +
                             juce::String(chainIndex + 1));
       if (!isMonitorIn) {
-        menu.addItem(-4, "BLEEP-216 Polysynth (Built-in)", true,
+        menu.addItem(-4, "Hairspray Polysynth (Built-in)", true,
                      slot != nullptr && slot->isChainSlotSynth(chainIndex));
-        menu.addItem(-5, "CoplanDX (Built-in)", true,
+        menu.addItem(-5, "Poloshirt (Built-in)", true,
                      slot != nullptr && slot->isChainSlotFm(chainIndex));
-        menu.addItem(-6, "Fanfare B3 Organ (Built-In)", true,
+        menu.addItem(-6, "Doo-B Organ (Built-In)", true,
                      slot != nullptr && slot->isChainSlotB3(chainIndex));
+        menu.addItem(-7, "HotelBar E-Piano (Built-in)", true,
+                     slot != nullptr && slot->isChainSlotEp(chainIndex));
         menu.addSeparator();
       }
       if (engine.getNumAvailablePlugins() == 0) {
@@ -342,6 +344,34 @@ void MainComponent::setupSlotComponents() {
               }
               return;
             }
+            if (result == -7) {
+              if (slot != nullptr) {
+                if (auto *oldInstance = slot->getPluginInstance(chainIndex))
+                  safeThis->closePluginWindowForInstance(oldInstance);
+                safeThis->engine.clearSlotChainMidiOut(i, chainIndex);
+                slot->setChainSlotEp(chainIndex, true);
+                if (safeComp != nullptr) {
+                  if (safeComp->getIsCollapsed()) {
+                    safeComp->setCollapsed(false);
+                    safeThis->resized();
+                  }
+                  safeComp->repaint();
+                }
+                safeThis->epOverlay.reset(new EpPianoComponent(
+                    *slot,
+                    [safeThis] {
+                      if (safeThis != nullptr) {
+                        safeThis->epOverlay.reset();
+                        safeThis->resized();
+                      }
+                    },
+                    chainIndex));
+                safeThis->addAndMakeVisible(safeThis->epOverlay.get());
+                safeThis->epOverlay->updateForHostBounds(
+                    safeThis->getLocalBounds());
+              }
+              return;
+            }
             if (result == -3) {
               if (safeThis->scanButton.onClick)
                 safeThis->scanButton.onClick();
@@ -386,8 +416,22 @@ void MainComponent::setupSlotComponents() {
               slot->clearChainSlotSynth(chainIndex);
               slot->clearChainSlotFm(chainIndex);
               slot->clearChainSlotB3(chainIndex);
-              juce::ScopedLock sl(safeThis->engine.getCallbackLock());
-              slot->setPluginInChain(chainIndex, nullptr);
+              slot->clearChainSlotEp(chainIndex);
+              std::vector<std::unique_ptr<juce::AudioPluginInstance>> displaced;
+              {
+                juce::ScopedLock sl(safeThis->engine.getCallbackLock());
+                slot->setPluginInChain(chainIndex, nullptr, &displaced);
+              }
+              for (auto &oldPlug : displaced) {
+                if (oldPlug) {
+                  if (safeThis->engine.onBeforePluginDestroyed)
+                    safeThis->engine.onBeforePluginDestroyed(oldPlug.get());
+                  FanfareLog::safeExecutePluginCall([&]() {
+                    oldPlug->releaseResources();
+                    oldPlug.reset();
+                  }, "unloaded plugin releaseResources/reset");
+                }
+              }
               if (safeComp != nullptr)
                 safeComp->repaint();
             }
@@ -458,6 +502,18 @@ void MainComponent::setupSlotComponents() {
         wireB3Ext(chainIndex);
         addAndMakeVisible(b3Overlay.get());
         b3Overlay->updateForHostBounds(getLocalBounds());
+        return;
+      }
+      if (slot != nullptr && slot->isChainSlotEp(chainIndex)) {
+        epOverlay.reset(new EpPianoComponent(
+            *slot,
+            [this] {
+              epOverlay.reset();
+              resized();
+            },
+            chainIndex));
+        addAndMakeVisible(epOverlay.get());
+        epOverlay->updateForHostBounds(getLocalBounds());
         return;
       }
       auto *plugin = slot->getPluginInstance(chainIndex);
@@ -614,12 +670,16 @@ void MainComponent::setupSlotComponents() {
             comp->onShowB3();
             return;
           }
+          if (slot->isChainSlotEp(c) && comp->onShowEp) {
+            comp->onShowEp();
+            return;
+          }
         }
         targetChain = 0;
         for (int c = 0; c < 3; ++c) {
           if (!slot->getPluginInstance(c) && !slot->isChainSlotMidiOut(c) &&
               !slot->isChainSlotSynth(c) && !slot->isChainSlotFm(c) &&
-              !slot->isChainSlotB3(c)) {
+              !slot->isChainSlotB3(c) && !slot->isChainSlotEp(c)) {
             targetChain = c;
             break;
           }
@@ -689,7 +749,7 @@ void MainComponent::setupSlotComponents() {
         for (int c = 0; c < 3; ++c) {
           if (!slot->getPluginInstance(c) && !slot->isChainSlotMidiOut(c) &&
               !slot->isChainSlotSynth(c) && !slot->isChainSlotFm(c) &&
-              !slot->isChainSlotB3(c)) {
+              !slot->isChainSlotB3(c) && !slot->isChainSlotEp(c)) {
             targetChain = c;
             break;
           }
@@ -754,7 +814,7 @@ void MainComponent::setupSlotComponents() {
         for (int c = 0; c < 3; ++c) {
           if (!slot->getPluginInstance(c) && !slot->isChainSlotMidiOut(c) &&
               !slot->isChainSlotSynth(c) && !slot->isChainSlotFm(c) &&
-              !slot->isChainSlotB3(c)) {
+              !slot->isChainSlotB3(c) && !slot->isChainSlotEp(c)) {
             targetChain = c;
             break;
           }
@@ -806,6 +866,45 @@ void MainComponent::setupSlotComponents() {
       b3Overlay->updateForHostBounds(getLocalBounds());
     };
 
+    // HotelBar E-Piano Dialog (native instrument — opens active EP slot or binds
+    // the first free chain slot so HotelBar shows up in SLOT 1..3)
+    comp->onShowEp = [this, slot, comp] {
+      int targetChain = -1;
+      for (int c = 0; c < 3; ++c)
+        if (slot->isChainSlotEp(c)) {
+          targetChain = c;
+          break;
+        }
+      if (targetChain < 0) {
+        targetChain = 0;
+        for (int c = 0; c < 3; ++c) {
+          if (!slot->getPluginInstance(c) && !slot->isChainSlotMidiOut(c) &&
+              !slot->isChainSlotSynth(c) && !slot->isChainSlotFm(c) &&
+              !slot->isChainSlotB3(c) && !slot->isChainSlotEp(c)) {
+            targetChain = c;
+            break;
+          }
+        }
+        if (auto *oldInstance = slot->getPluginInstance(targetChain))
+          closePluginWindowForInstance(oldInstance);
+        slot->setChainSlotEp(targetChain, true);
+        if (comp->getIsCollapsed()) {
+          comp->setCollapsed(false);
+          resized();
+        }
+        comp->repaint();
+      }
+      epOverlay.reset(new EpPianoComponent(
+          *slot,
+          [this] {
+            epOverlay.reset();
+            resized();
+          },
+          targetChain));
+      addAndMakeVisible(epOverlay.get());
+      epOverlay->updateForHostBounds(getLocalBounds());
+    };
+
     // Note Range Dialog (CallOutBox)
     comp->onShowNoteRangeDialog = [this, slot, comp] {
       auto *nrComp = new NoteRangeComponent(*slot);
@@ -848,12 +947,147 @@ void MainComponent::setupSlotComponents() {
                                });
     };
 
+    // Save Multi-Strip Preset (.orstrip with multiple linked strips)
+    comp->onSaveMultiStrip = [this, i, comp] {
+      struct MultiStripPickerComp : public juce::Component {
+        struct Row { int idx; std::unique_ptr<juce::ToggleButton> btn; };
+        std::vector<Row> rows;
+        juce::Label titleLbl;
+        juce::TextButton saveBtn{"SAVE MULTI..."};
+        juce::TextButton cancelBtn{"CANCEL"};
+        std::function<void(std::vector<int>)> onConfirm;
+
+        MultiStripPickerComp(FanfareEngine &eng, int defaultIdx,
+                             std::function<void(std::vector<int>)> cb)
+            : onConfirm(std::move(cb)) {
+          titleLbl.setText("Select strips to bundle into a Multi-Strip preset:",
+                           juce::dontSendNotification);
+          titleLbl.setFont(BoutiqueLookAndFeel::uiFont(12.5f, true));
+          titleLbl.setColour(juce::Label::textColourId,
+                             ThemeManager::get(Theme::Role::text));
+          addAndMakeVisible(titleLbl);
+
+          for (int sIdx = 0; sIdx < eng.getNumSlots(); ++sIdx) {
+            auto *s = eng.getSlot(sIdx);
+            if (!s) continue;
+            bool hasAnything = (sIdx == defaultIdx);
+            for (int c = 0; c < 3 && !hasAnything; ++c) {
+              if (s->getPluginInstance(c) != nullptr ||
+                  s->isChainSlotMidiOut(c) || s->isChainSlotSynth(c) ||
+                  s->isChainSlotFm(c) || s->isChainSlotB3(c) ||
+                  s->isChainSlotEp(c))
+                hasAnything = true;
+            }
+            if (!hasAnything) continue;
+            auto tb = std::make_unique<juce::ToggleButton>(
+                "Strip " + juce::String(sIdx + 1) + ": " + s->getName());
+            tb->setToggleState(sIdx == defaultIdx, juce::dontSendNotification);
+            addAndMakeVisible(*tb);
+            rows.push_back({sIdx, std::move(tb)});
+          }
+
+          Fanfare::setButtonRole(saveBtn, Fanfare::ButtonRole::Primary);
+          saveBtn.onClick = [this] {
+            std::vector<int> chosen;
+            for (const auto &r : rows)
+              if (r.btn->getToggleState())
+                chosen.push_back(r.idx);
+            if (auto *co = findParentComponentOfClass<juce::CallOutBox>())
+              co->dismiss();
+            if (!chosen.empty() && onConfirm)
+              onConfirm(std::move(chosen));
+          };
+          addAndMakeVisible(saveBtn);
+
+          cancelBtn.onClick = [this] {
+            if (auto *co = findParentComponentOfClass<juce::CallOutBox>())
+              co->dismiss();
+          };
+          addAndMakeVisible(cancelBtn);
+
+          const int h = juce::jlimit(160, 460, 80 + (int)rows.size() * 26);
+          setSize(310, h);
+        }
+
+        void paint(juce::Graphics &g) override {
+          g.fillAll(ThemeManager::get(Theme::Role::panel));
+        }
+
+        void resized() override {
+          auto b = getLocalBounds().reduced(10);
+          titleLbl.setBounds(b.removeFromTop(22));
+          b.removeFromTop(4);
+          auto footer = b.removeFromBottom(28);
+          cancelBtn.setBounds(footer.removeFromRight(80).reduced(2));
+          saveBtn.setBounds(footer.reduced(2));
+          b.removeFromBottom(6);
+          for (auto &r : rows)
+            r.btn->setBounds(b.removeFromTop(24));
+        }
+      };
+
+      juce::Component::SafePointer<MainComponent> safeThis(this);
+      auto *picker = new MultiStripPickerComp(
+          engine, i, [safeThis](std::vector<int> chosen) {
+            if (safeThis == nullptr || chosen.empty())
+              return;
+            safeThis->fileChooser = std::make_unique<juce::FileChooser>(
+                "Save Multi-Strip Preset As...",
+                FanfareConstants::getAppDirectory().getChildFile("strips"),
+                "*.orstrip");
+            safeThis->fileChooser->launchAsync(
+                juce::FileBrowserComponent::saveMode |
+                    juce::FileBrowserComponent::canSelectFiles,
+                [safeThis, chosen](const juce::FileChooser &fc) {
+                  if (safeThis == nullptr)
+                    return;
+                  auto file = fc.getResult();
+                  if (file == juce::File{})
+                    return;
+                  if (!file.hasFileExtension(".orstrip"))
+                    file = file.withFileExtension(".orstrip");
+                  file.getParentDirectory().createDirectory();
+                  safeThis->engine.saveMultiStripToFile(chosen, file);
+                  if (safeThis->libraryPanel)
+                    safeThis->libraryPanel->refreshAll();
+                });
+          });
+      auto &box = juce::CallOutBox::launchAsynchronously(
+          std::unique_ptr<juce::Component>(picker),
+          getLocalArea(comp, comp->getLocalBounds().removeFromBottom(30)), this);
+      box.setDismissalMouseClicksAreAlwaysConsumed(true);
+    };
+
+    // Helper: load single or multi-strip .orstrip starting at strip i
+    auto loadStripOrMultiAt = [this](int startIdx, const juce::File &file) {
+      std::vector<Fanfare::SongSlot> preview;
+      if (!Fanfare::RigSerializer::readStripsFromFile(file, preview) || preview.empty())
+        return;
+      const int n = (int)preview.size();
+      for (int k = 0; k < n; ++k) {
+        const int dst = startIdx + k;
+        if (dst >= 0 && dst < engine.getNumSlots())
+          closePluginWindowsForSlot(engine.getSlot(dst));
+      }
+      int loadedCount = 0;
+      if (engine.loadStripFromFile(startIdx, file, &loadedCount)) {
+        for (int k = 0; k < loadedCount; ++k) {
+          const int dst = startIdx + k;
+          if (dst >= 0 && dst < rackSlotComponents.size()) {
+            if (rackSlotComponents[dst]->getIsCollapsed())
+              rackSlotComponents[dst]->setCollapsed(false);
+            rackSlotComponents[dst]->repaint();
+          }
+        }
+        resized();
+      }
+    };
+
     // Load Strip from File
-    comp->onLoadStrip = [this, i, slot, comp] {
+    comp->onLoadStrip = [this, i, slot, loadStripOrMultiAt] {
       juce::File selectedFile =
           libraryPanel ? libraryPanel->getSelectedPresetFile() : juce::File{};
       juce::Component::SafePointer<MainComponent> safeThis(this);
-      juce::Component::SafePointer<RackSlotComponent> safeComp(comp);
       if (selectedFile.existsAsFile()) {
         bool isSlotEmpty = true;
         for (int chainIdx = 0; chainIdx < 3; ++chainIdx) {
@@ -861,26 +1095,16 @@ void MainComponent::setupSlotComponents() {
               slot->isChainSlotMidiOut(chainIdx) ||
               slot->isChainSlotSynth(chainIdx) ||
               slot->isChainSlotFm(chainIdx) ||
-              slot->isChainSlotB3(chainIdx)) {
+              slot->isChainSlotB3(chainIdx) ||
+              slot->isChainSlotEp(chainIdx)) {
             isSlotEmpty = false;
             break;
           }
         }
-        auto loadPreset = [safeThis, i, slot, safeComp, selectedFile] {
+        auto loadPreset = [safeThis, i, selectedFile, loadStripOrMultiAt] {
           if (safeThis == nullptr)
             return;
-          Fanfare::SongSlot loadedSlot;
-          if (Fanfare::RigSerializer::readStripFromFile(selectedFile,
-                                                        loadedSlot)) {
-            safeThis->closePluginWindowsForSlot(slot);
-            safeThis->engine.loadSlotPreset(i, loadedSlot);
-            if (safeComp != nullptr) {
-              if (safeComp->getIsCollapsed())
-                safeComp->setCollapsed(false);
-              safeComp->repaint();
-            }
-            safeThis->resized();
-          }
+          loadStripOrMultiAt(i, selectedFile);
         };
         if (isSlotEmpty) {
           loadPreset();
@@ -904,47 +1128,25 @@ void MainComponent::setupSlotComponents() {
         fileChooser->launchAsync(
             juce::FileBrowserComponent::openMode |
                 juce::FileBrowserComponent::canSelectFiles,
-            [safeThis, i, slot, safeComp](const juce::FileChooser &fc) {
+            [safeThis, i, loadStripOrMultiAt](const juce::FileChooser &fc) {
               if (safeThis == nullptr)
                 return;
               auto file = fc.getResult();
               if (file == juce::File{})
                 return;
-              Fanfare::SongSlot loadedSlot;
-              if (Fanfare::RigSerializer::readStripFromFile(file, loadedSlot)) {
-                safeThis->closePluginWindowsForSlot(slot);
-                safeThis->engine.loadSlotPreset(i, loadedSlot);
-                if (safeComp != nullptr) {
-                  if (safeComp->getIsCollapsed())
-                    safeComp->setCollapsed(false);
-                  safeComp->repaint();
-                }
-                safeThis->resized();
-              }
+              loadStripOrMultiAt(i, file);
             });
       }
     };
 
     // Quick-load a specific strip file (from right-click submenu)
-    comp->onLoadStripFile = [this, i, slot, comp](const juce::File &file) {
-      closePluginWindowsForSlot(slot);
-      engine.loadStripFromFile(i, file);
-      if (comp->getIsCollapsed())
-        comp->setCollapsed(false);
-      resized();
+    comp->onLoadStripFile = [loadStripOrMultiAt, i](const juce::File &file) {
+      loadStripOrMultiAt(i, file);
     };
 
     // Drag-and-drop strip preset from the library sidebar
-    comp->onLoadPresetFile = [this, i, slot, comp](const juce::File &file) {
-      Fanfare::SongSlot loadedSlot;
-      if (Fanfare::RigSerializer::readStripFromFile(file, loadedSlot)) {
-        closePluginWindowsForSlot(slot);
-        engine.loadSlotPreset(i, loadedSlot);
-      }
-      if (comp->getIsCollapsed())
-        comp->setCollapsed(false);
-      resized();
-      comp->repaint();
+    comp->onLoadPresetFile = [loadStripOrMultiAt, i](const juce::File &file) {
+      loadStripOrMultiAt(i, file);
     };
 
     // Scene-aware collapse, horizontal scroll & resize callbacks
@@ -1052,8 +1254,21 @@ void MainComponent::setupSlotComponents() {
               });
         } else if (result == -1) {
           if (slot != nullptr) {
-            juce::ScopedLock sl(safeThis->engine.getCallbackLock());
-            slot->setPluginInChain(chainIndex, nullptr);
+            std::vector<std::unique_ptr<juce::AudioPluginInstance>> displaced;
+            {
+              juce::ScopedLock sl(safeThis->engine.getCallbackLock());
+              slot->setPluginInChain(chainIndex, nullptr, &displaced);
+            }
+            for (auto &oldPlug : displaced) {
+              if (oldPlug) {
+                if (safeThis->engine.onBeforePluginDestroyed)
+                  safeThis->engine.onBeforePluginDestroyed(oldPlug.get());
+                FanfareLog::safeExecutePluginCall([&]() {
+                  oldPlug->releaseResources();
+                  oldPlug.reset();
+                }, "unloaded aux plugin releaseResources/reset");
+              }
+            }
           }
           if (safeComp != nullptr)
             safeComp->repaint();
@@ -1765,6 +1980,41 @@ void MainComponent::setupMasterSection() {
     Fanfare::setButtonRole(iemEditGuiBtns[i], Fanfare::ButtonRole::Subtle);
     iemEditGuiBtns[i].onClick = [this, i] { openMasterPluginEditor(false, i); };
   }
+
+  // Main Output WAV Recorder buttons (quick REC + WAV manager/player modal)
+  addAndMakeVisible(masterRecBtn);
+  masterRecBtn.setButtonText("REC");
+  masterRecBtn.setTooltip("Record Main L/R output to 24-bit WAV (click again to stop)");
+  masterRecBtn.setColour(juce::TextButton::buttonColourId, juce::Colour(0xFF6E2020));
+  masterRecBtn.onClick = [this] {
+    auto &rec = engine.getMasterWavRecorder();
+    if (rec.isRecording()) {
+      auto saved = rec.stopRecording();
+      if (saved.existsAsFile())
+        rec.loadFileForPlayback(saved);
+    } else {
+      rec.stopPlayback();
+      rec.startRecording();
+    }
+  };
+
+  addAndMakeVisible(masterWavBtn);
+  masterWavBtn.setButtonText("WAV");
+  masterWavBtn.setTooltip("Open Main WAV Recorder (name, save, load & play recordings)");
+  Fanfare::setButtonRole(masterWavBtn, Fanfare::ButtonRole::Subtle);
+  masterWavBtn.onClick = [this] { openMasterWavRecorderModal(); };
+}
+
+void MainComponent::openMasterWavRecorderModal() {
+  if (wavRecorderOverlay != nullptr) {
+    wavRecorderOverlay.reset();
+    return;
+  }
+  wavRecorderOverlay = std::make_unique<MasterWavRecorderModal>(
+      engine.getMasterWavRecorder(), [this] { wavRecorderOverlay.reset(); });
+  addAndMakeVisible(wavRecorderOverlay.get());
+  wavRecorderOverlay->updateForHostBounds(getLocalBounds());
+  wavRecorderOverlay->toFront(true);
 }
 
 void MainComponent::setupStudioShell() {

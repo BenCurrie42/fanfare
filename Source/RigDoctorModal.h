@@ -839,15 +839,17 @@ private:
         const bool isBuiltin = (bool)pv.getProperty("isSynth", false) ||
                                (bool)pv.getProperty("isFm", false) ||
                                (bool)pv.getProperty("isB3", false) ||
+                               (bool)pv.getProperty("isEp", false) ||
                                (bool)pv.getProperty("isMidiOut", false);
         row.isBuiltin = isBuiltin;
         if (isBuiltin) {
             row.fileExists = true;
             row.base64Valid = true;
             if (row.pluginName.isEmpty() || row.pluginName == "Unknown Plugin") {
-                if ((bool)pv.getProperty("isB3", false)) row.pluginName = "Fanfare B3 Organ";
-                else if ((bool)pv.getProperty("isFm", false)) row.pluginName = "CoplanDX FM Synth";
-                else if ((bool)pv.getProperty("isSynth", false)) row.pluginName = "BLEEP-216 Synth";
+                if ((bool)pv.getProperty("isB3", false)) row.pluginName = "Doo-B Organ";
+                else if ((bool)pv.getProperty("isFm", false)) row.pluginName = "Poloshirt FM Synth";
+                else if ((bool)pv.getProperty("isSynth", false)) row.pluginName = "Hairspray Synth";
+                else if ((bool)pv.getProperty("isEp", false)) row.pluginName = "HotelBar E-Piano";
                 else if ((bool)pv.getProperty("isMidiOut", false)) row.pluginName = "MIDI Output";
             }
         } else {

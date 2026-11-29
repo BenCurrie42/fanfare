@@ -146,7 +146,7 @@ public:
     enableBtn.setClickingTogglesState(true);
     enableBtn.setColour(juce::TextButton::buttonOnColourId,
                         ThemeManager::get(Theme::Role::ok));
-    enableBtn.setTooltip("Enable or bypass CoplanDX on this rack slot");
+    enableBtn.setTooltip("Enable or bypass Poloshirt on this rack slot");
     enableBtn.onClick = [this] {
       const bool on = enableBtn.getToggleState();
       proc.enabled.store(on);
@@ -211,7 +211,7 @@ public:
     addAndMakeVisible(midiBtn);
 
     closeBtn.setButtonText("X");
-    closeBtn.setTooltip("Close CoplanDX editor");
+    closeBtn.setTooltip("Close Poloshirt editor");
     addAndMakeVisible(closeBtn);
 
     syncEnableButton();
@@ -259,7 +259,7 @@ public:
     auto titleBox = b.removeFromLeft(118);
     g.setColour(ThemeManager::get(Theme::Role::text));
     g.setFont(BoutiqueLookAndFeel::condensedFont(15.5f, 0.05f));
-    g.drawFittedText("COPLANDX  [S" + juce::String(chainSlotIndex + 1) + "]",
+    g.drawFittedText("POLOSHIRT  [S" + juce::String(chainSlotIndex + 1) + "]",
                      titleBox.removeFromTop(18),
                      juce::Justification::centredLeft, 1, 0.85f);
 

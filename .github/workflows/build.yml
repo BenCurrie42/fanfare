@@ -1,0 +1,98 @@
+name: Build Fanfare (Windows & macOS)
+
+on:
+  push:
+    branches: [trunk, main, mac-port]
+  pull_request:
+    branches: [trunk, main]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: Windows (x64 Release)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Fanfare
+        uses: actions/checkout@v4
+
+      - name: Cache JUCE 8.0.12
+        id: cache-juce
+        uses: actions/cache@v4
+        with:
+          path: C:/JUCE
+          key: juce-8.0.12-win
+
+      - name: Clone JUCE 8.0.12
+        if: steps.cache-juce.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch 8.0.12 https://github.com/juce-framework/JUCE.git C:/JUCE
+
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          cmake -B build-win -G "Visual Studio 17 2022" -A x64 -DJUCE_ROOT=C:/JUCE
+
+      - name: Build Fanfare & selftest
+        shell: pwsh
+        run: |
+          cmake --build build-win --config Release --parallel
+
+      - name: Run CTest
+        shell: pwsh
+        run: |
+          ctest --test-dir build-win -C Release --output-on-failure
+
+      - name: Upload Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fanfare-Windows
+          path: |
+            Fanfare.exe
+            build-win/Fanfare_artefacts/Release/Fanfare.pdb
+          if-no-files-found: error
+
+  build-macos:
+    name: macOS (Universal arm64 + x86_64)
+    runs-on: macos-15
+    steps:
+      - name: Checkout Fanfare
+        uses: actions/checkout@v4
+
+      - name: Install Ninja
+        run: brew install ninja
+
+      - name: Cache JUCE 8.0.12
+        id: cache-juce
+        uses: actions/cache@v4
+        with:
+          path: ~/JUCE
+          key: juce-8.0.12-mac
+
+      - name: Clone JUCE 8.0.12
+        if: steps.cache-juce.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch 8.0.12 https://github.com/juce-framework/JUCE.git ~/JUCE
+
+      - name: Configure CMake (Universal)
+        run: |
+          cmake -B build-mac -G Ninja -DCMAKE_BUILD_TYPE=Release -DJUCE_ROOT="$HOME/JUCE"
+
+      - name: Build Fanfare & selftest
+        run: |
+          cmake --build build-mac --parallel
+
+      - name: Run CTest
+        run: |
+          ctest --test-dir build-mac --output-on-failure
+
+      - name: Package Fanfare.app.zip
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent build-mac/Fanfare_artefacts/Release/Fanfare.app Fanfare-macOS-Universal.zip
+
+      - name: Upload macOS Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fanfare-macOS
+          path: Fanfare-macOS-Universal.zip
+          if-no-files-found: error

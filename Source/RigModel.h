@@ -40,6 +40,10 @@ struct PluginState {
     // Built-in B3 organ instance in this chain slot (0..2).
     bool isB3 = false;
     juce::var b3State;
+
+    // Built-in HotelBar E-piano instance in this chain slot (0..2).
+    bool isEp = false;
+    juce::var epState;
 };
 
 struct CCMapping {
@@ -69,6 +73,10 @@ struct SamplerSlotSettings {
     float endRatio = 1.0f;
     bool isLooping = false;
     int volumeCC = -1;
+    float attackSec = 0.005f;
+    float decaySec = 0.25f;
+    float sustainLevel = 1.0f;
+    float releaseSec = 0.15f;
 };
 
 struct SamplerSettings {

@@ -192,6 +192,28 @@ if(APPLE)
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
     )
+
+    set(FANFARE_CODESIGN_IDENTITY "" CACHE STRING "macOS codesign identity (leave empty to auto-detect 'Fanfare Local Dev')")
+    set(_fanfare_sign_id "${FANFARE_CODESIGN_IDENTITY}")
+    if(NOT _fanfare_sign_id)
+        execute_process(
+            COMMAND security find-identity -v -p codesigning
+            OUTPUT_VARIABLE _fanfare_identities
+            ERROR_QUIET
+        )
+        if(_fanfare_identities MATCHES "\"Fanfare Local Dev\"")
+            set(_fanfare_sign_id "Fanfare Local Dev")
+        endif()
+    endif()
+    if(_fanfare_sign_id)
+        message(STATUS "Fanfare macOS codesign identity: ${_fanfare_sign_id}")
+        add_custom_command(TARGET Fanfare POST_BUILD
+            COMMAND codesign --force --deep --sign "${_fanfare_sign_id}"
+                    --entitlements "${CMAKE_CURRENT_SOURCE_DIR}/installer/macos/entitlements.plist"
+                    "$<TARGET_BUNDLE_DIR:Fanfare>"
+            COMMENT "Signing Fanfare.app with '${_fanfare_sign_id}'"
+        )
+    endif()
 endif()
 
 if(NOT WIN32)

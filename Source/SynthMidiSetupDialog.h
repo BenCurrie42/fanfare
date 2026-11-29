@@ -8,7 +8,7 @@
 
 /**
  * SynthMidiSetupDialog: Quick-access MIDI routing and setup hub opened from
- * the BLEEP-216 analog synth or CoplanDX FM synth header bars.
+ * the Hairspray analog synth or Poloshirt FM synth header bars.
  *
  * Provides one-click access and live status summaries for:
  *  1. 3-Socket Note Range & Keyboard Splits
@@ -119,7 +119,7 @@ public:
 
     // Subtitle
     const juce::String synthName =
-        customName.isNotEmpty() ? customName : (isFm ? "CoplanDX" : "BLEEP-216");
+        customName.isNotEmpty() ? customName : (isFm ? "Poloshirt" : "Hairspray");
     const juce::String sub = "Strip: " + slot.getName() + "  |  " + synthName +
                              " [Socket " + juce::String(chainIndex + 1) + "]";
     g.setColour(ThemeManager::get(Theme::Role::textDim));

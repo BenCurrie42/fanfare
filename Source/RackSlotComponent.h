@@ -42,7 +42,9 @@ public:
   std::function<void()> onShowSynth;
   std::function<void()> onShowFm;
   std::function<void()> onShowB3;
+  std::function<void()> onShowEp;
   std::function<void()> onSaveStrip;
+  std::function<void()> onSaveMultiStrip;
   std::function<void()> onLoadStrip;
   std::function<void(const juce::File&)> onLoadStripFile;
   std::function<void(const juce::File&)> onLoadPresetFile;

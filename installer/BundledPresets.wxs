@@ -6,120 +6,126 @@
         <Component Id="CMP_Preset_37_GLOKENSPL_json" Guid="*" Win64="yes">
           <File Id="FIL_Preset_37_GLOKENSPL_json" Name="GLOKENSPL.json" Source="$(var.RepoRoot)\fm-presets\GLOKENSPL.json" KeyPath="yes" />
         </Component>
-        <Component Id="CMP_Preset_38_INIT_VOICE_json" Guid="*" Win64="yes">
-          <File Id="FIL_Preset_38_INIT_VOICE_json" Name="INIT VOICE.json" Source="$(var.RepoRoot)\fm-presets\INIT VOICE.json" KeyPath="yes" />
+        <Component Id="CMP_Preset_38_Harmonica1_json" Guid="*" Win64="yes">
+          <File Id="FIL_Preset_38_Harmonica1_json" Name="Harmonica1.json" Source="$(var.RepoRoot)\fm-presets\Harmonica1.json" KeyPath="yes" />
         </Component>
-        <Component Id="CMP_Preset_39_Xylosnare_json" Guid="*" Win64="yes">
-          <File Id="FIL_Preset_39_Xylosnare_json" Name="Xylosnare.json" Source="$(var.RepoRoot)\fm-presets\Xylosnare.json" KeyPath="yes" />
+        <Component Id="CMP_Preset_39_INIT_VOICE_json" Guid="*" Win64="yes">
+          <File Id="FIL_Preset_39_INIT_VOICE_json" Name="INIT VOICE.json" Source="$(var.RepoRoot)\fm-presets\INIT VOICE.json" KeyPath="yes" />
+        </Component>
+        <Component Id="CMP_Preset_40_WarmSquare_json" Guid="*" Win64="yes">
+          <File Id="FIL_Preset_40_WarmSquare_json" Name="WarmSquare.json" Source="$(var.RepoRoot)\fm-presets\WarmSquare.json" KeyPath="yes" />
+        </Component>
+        <Component Id="CMP_Preset_41_Xylosnare_json" Guid="*" Win64="yes">
+          <File Id="FIL_Preset_41_Xylosnare_json" Name="Xylosnare.json" Source="$(var.RepoRoot)\fm-presets\Xylosnare.json" KeyPath="yes" />
         </Component>
       </Directory>
       <Directory Id="DIR_fm_sysex" Name="fm-sysex">
-        <Component Id="CMP_Preset_40_README_md" Guid="*" Win64="yes">
-          <File Id="FIL_Preset_40_README_md" Name="README.md" Source="$(var.RepoRoot)\fm-sysex\README.md" KeyPath="yes" />
+        <Component Id="CMP_Preset_42_README_md" Guid="*" Win64="yes">
+          <File Id="FIL_Preset_42_README_md" Name="README.md" Source="$(var.RepoRoot)\fm-sysex\README.md" KeyPath="yes" />
         </Component>
         <Directory Id="DIR_fm_sysex_dx100" Name="dx100">
-          <Component Id="CMP_Preset_41_dx100_1_syx" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_41_dx100_1_syx" Name="dx100_1.syx" Source="$(var.RepoRoot)\fm-sysex\dx100\dx100_1.syx" KeyPath="yes" />
+          <Component Id="CMP_Preset_43_dx100_1_syx" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_43_dx100_1_syx" Name="dx100_1.syx" Source="$(var.RepoRoot)\fm-sysex\dx100\dx100_1.syx" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_42_dx100_2_syx" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_42_dx100_2_syx" Name="dx100_2.syx" Source="$(var.RepoRoot)\fm-sysex\dx100\dx100_2.syx" KeyPath="yes" />
+          <Component Id="CMP_Preset_44_dx100_2_syx" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_44_dx100_2_syx" Name="dx100_2.syx" Source="$(var.RepoRoot)\fm-sysex\dx100\dx100_2.syx" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_43_dx100_3_syx" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_43_dx100_3_syx" Name="dx100_3.syx" Source="$(var.RepoRoot)\fm-sysex\dx100\dx100_3.syx" KeyPath="yes" />
+          <Component Id="CMP_Preset_45_dx100_3_syx" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_45_dx100_3_syx" Name="dx100_3.syx" Source="$(var.RepoRoot)\fm-sysex\dx100\dx100_3.syx" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_44_dx100_4_syx" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_44_dx100_4_syx" Name="dx100_4.syx" Source="$(var.RepoRoot)\fm-sysex\dx100\dx100_4.syx" KeyPath="yes" />
+          <Component Id="CMP_Preset_46_dx100_4_syx" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_46_dx100_4_syx" Name="dx100_4.syx" Source="$(var.RepoRoot)\fm-sysex\dx100\dx100_4.syx" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_45_dx100_5_syx" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_45_dx100_5_syx" Name="dx100_5.syx" Source="$(var.RepoRoot)\fm-sysex\dx100\dx100_5.syx" KeyPath="yes" />
+          <Component Id="CMP_Preset_47_dx100_5_syx" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_47_dx100_5_syx" Name="dx100_5.syx" Source="$(var.RepoRoot)\fm-sysex\dx100\dx100_5.syx" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_46_dx100_6_syx" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_46_dx100_6_syx" Name="dx100_6.syx" Source="$(var.RepoRoot)\fm-sysex\dx100\dx100_6.syx" KeyPath="yes" />
+          <Component Id="CMP_Preset_48_dx100_6_syx" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_48_dx100_6_syx" Name="dx100_6.syx" Source="$(var.RepoRoot)\fm-sysex\dx100\dx100_6.syx" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_47_dx100_7_syx" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_47_dx100_7_syx" Name="dx100_7.syx" Source="$(var.RepoRoot)\fm-sysex\dx100\dx100_7.syx" KeyPath="yes" />
+          <Component Id="CMP_Preset_49_dx100_7_syx" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_49_dx100_7_syx" Name="dx100_7.syx" Source="$(var.RepoRoot)\fm-sysex\dx100\dx100_7.syx" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_48_dx100_8_syx" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_48_dx100_8_syx" Name="dx100_8.syx" Source="$(var.RepoRoot)\fm-sysex\dx100\dx100_8.syx" KeyPath="yes" />
+          <Component Id="CMP_Preset_50_dx100_8_syx" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_50_dx100_8_syx" Name="dx100_8.syx" Source="$(var.RepoRoot)\fm-sysex\dx100\dx100_8.syx" KeyPath="yes" />
           </Component>
         </Directory>
         <Directory Id="DIR_fm_sysex_dx7" Name="dx7">
-          <Component Id="CMP_Preset_49_ROM1A_SYX" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_49_ROM1A_SYX" Name="ROM1A.SYX" Source="$(var.RepoRoot)\fm-sysex\dx7\ROM1A.SYX" KeyPath="yes" />
+          <Component Id="CMP_Preset_51_ROM1A_SYX" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_51_ROM1A_SYX" Name="ROM1A.SYX" Source="$(var.RepoRoot)\fm-sysex\dx7\ROM1A.SYX" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_50_ROM1B_SYX" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_50_ROM1B_SYX" Name="ROM1B.SYX" Source="$(var.RepoRoot)\fm-sysex\dx7\ROM1B.SYX" KeyPath="yes" />
+          <Component Id="CMP_Preset_52_ROM1B_SYX" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_52_ROM1B_SYX" Name="ROM1B.SYX" Source="$(var.RepoRoot)\fm-sysex\dx7\ROM1B.SYX" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_51_ROM2A_SYX" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_51_ROM2A_SYX" Name="ROM2A.SYX" Source="$(var.RepoRoot)\fm-sysex\dx7\ROM2A.SYX" KeyPath="yes" />
+          <Component Id="CMP_Preset_53_ROM2A_SYX" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_53_ROM2A_SYX" Name="ROM2A.SYX" Source="$(var.RepoRoot)\fm-sysex\dx7\ROM2A.SYX" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_52_ROM2B_SYX" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_52_ROM2B_SYX" Name="ROM2B.SYX" Source="$(var.RepoRoot)\fm-sysex\dx7\ROM2B.SYX" KeyPath="yes" />
+          <Component Id="CMP_Preset_54_ROM2B_SYX" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_54_ROM2B_SYX" Name="ROM2B.SYX" Source="$(var.RepoRoot)\fm-sysex\dx7\ROM2B.SYX" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_53_ROM3A_SYX" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_53_ROM3A_SYX" Name="ROM3A.SYX" Source="$(var.RepoRoot)\fm-sysex\dx7\ROM3A.SYX" KeyPath="yes" />
+          <Component Id="CMP_Preset_55_ROM3A_SYX" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_55_ROM3A_SYX" Name="ROM3A.SYX" Source="$(var.RepoRoot)\fm-sysex\dx7\ROM3A.SYX" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_54_ROM3B_SYX" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_54_ROM3B_SYX" Name="ROM3B.SYX" Source="$(var.RepoRoot)\fm-sysex\dx7\ROM3B.SYX" KeyPath="yes" />
+          <Component Id="CMP_Preset_56_ROM3B_SYX" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_56_ROM3B_SYX" Name="ROM3B.SYX" Source="$(var.RepoRoot)\fm-sysex\dx7\ROM3B.SYX" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_55_ROM4A_SYX" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_55_ROM4A_SYX" Name="ROM4A.SYX" Source="$(var.RepoRoot)\fm-sysex\dx7\ROM4A.SYX" KeyPath="yes" />
+          <Component Id="CMP_Preset_57_ROM4A_SYX" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_57_ROM4A_SYX" Name="ROM4A.SYX" Source="$(var.RepoRoot)\fm-sysex\dx7\ROM4A.SYX" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_56_ROM4B_SYX" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_56_ROM4B_SYX" Name="ROM4B.SYX" Source="$(var.RepoRoot)\fm-sysex\dx7\ROM4B.SYX" KeyPath="yes" />
+          <Component Id="CMP_Preset_58_ROM4B_SYX" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_58_ROM4B_SYX" Name="ROM4B.SYX" Source="$(var.RepoRoot)\fm-sysex\dx7\ROM4B.SYX" KeyPath="yes" />
           </Component>
         </Directory>
         <Directory Id="DIR_fm_sysex_dx7_converted" Name="dx7-converted">
           <Directory Id="DIR_fm_sysex_dx7_converted_dx100" Name="dx100">
-            <Component Id="CMP_Preset_57_dx100_dx7_1_syx" Guid="*" Win64="yes">
-              <File Id="FIL_Preset_57_dx100_dx7_1_syx" Name="dx100_dx7_1.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\dx100\dx100_dx7_1.syx" KeyPath="yes" />
+            <Component Id="CMP_Preset_59_dx100_dx7_1_syx" Guid="*" Win64="yes">
+              <File Id="FIL_Preset_59_dx100_dx7_1_syx" Name="dx100_dx7_1.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\dx100\dx100_dx7_1.syx" KeyPath="yes" />
             </Component>
-            <Component Id="CMP_Preset_58_dx100_dx7_2_syx" Guid="*" Win64="yes">
-              <File Id="FIL_Preset_58_dx100_dx7_2_syx" Name="dx100_dx7_2.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\dx100\dx100_dx7_2.syx" KeyPath="yes" />
+            <Component Id="CMP_Preset_60_dx100_dx7_2_syx" Guid="*" Win64="yes">
+              <File Id="FIL_Preset_60_dx100_dx7_2_syx" Name="dx100_dx7_2.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\dx100\dx100_dx7_2.syx" KeyPath="yes" />
             </Component>
-            <Component Id="CMP_Preset_59_dx100_dx7_3_syx" Guid="*" Win64="yes">
-              <File Id="FIL_Preset_59_dx100_dx7_3_syx" Name="dx100_dx7_3.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\dx100\dx100_dx7_3.syx" KeyPath="yes" />
+            <Component Id="CMP_Preset_61_dx100_dx7_3_syx" Guid="*" Win64="yes">
+              <File Id="FIL_Preset_61_dx100_dx7_3_syx" Name="dx100_dx7_3.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\dx100\dx100_dx7_3.syx" KeyPath="yes" />
             </Component>
-            <Component Id="CMP_Preset_60_dx100_dx7_4_syx" Guid="*" Win64="yes">
-              <File Id="FIL_Preset_60_dx100_dx7_4_syx" Name="dx100_dx7_4.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\dx100\dx100_dx7_4.syx" KeyPath="yes" />
+            <Component Id="CMP_Preset_62_dx100_dx7_4_syx" Guid="*" Win64="yes">
+              <File Id="FIL_Preset_62_dx100_dx7_4_syx" Name="dx100_dx7_4.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\dx100\dx100_dx7_4.syx" KeyPath="yes" />
             </Component>
-            <Component Id="CMP_Preset_61_dx100_dx7_5_syx" Guid="*" Win64="yes">
-              <File Id="FIL_Preset_61_dx100_dx7_5_syx" Name="dx100_dx7_5.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\dx100\dx100_dx7_5.syx" KeyPath="yes" />
+            <Component Id="CMP_Preset_63_dx100_dx7_5_syx" Guid="*" Win64="yes">
+              <File Id="FIL_Preset_63_dx100_dx7_5_syx" Name="dx100_dx7_5.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\dx100\dx100_dx7_5.syx" KeyPath="yes" />
             </Component>
-            <Component Id="CMP_Preset_62_dx100_dx7_6_syx" Guid="*" Win64="yes">
-              <File Id="FIL_Preset_62_dx100_dx7_6_syx" Name="dx100_dx7_6.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\dx100\dx100_dx7_6.syx" KeyPath="yes" />
+            <Component Id="CMP_Preset_64_dx100_dx7_6_syx" Guid="*" Win64="yes">
+              <File Id="FIL_Preset_64_dx100_dx7_6_syx" Name="dx100_dx7_6.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\dx100\dx100_dx7_6.syx" KeyPath="yes" />
             </Component>
           </Directory>
           <Directory Id="DIR_fm_sysex_dx7_converted_tx81z" Name="tx81z">
-            <Component Id="CMP_Preset_63_tx81z_a_dx7_syx" Guid="*" Win64="yes">
-              <File Id="FIL_Preset_63_tx81z_a_dx7_syx" Name="tx81z_a_dx7.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\tx81z\tx81z_a_dx7.syx" KeyPath="yes" />
+            <Component Id="CMP_Preset_65_tx81z_a_dx7_syx" Guid="*" Win64="yes">
+              <File Id="FIL_Preset_65_tx81z_a_dx7_syx" Name="tx81z_a_dx7.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\tx81z\tx81z_a_dx7.syx" KeyPath="yes" />
             </Component>
-            <Component Id="CMP_Preset_64_tx81z_b_dx7_syx" Guid="*" Win64="yes">
-              <File Id="FIL_Preset_64_tx81z_b_dx7_syx" Name="tx81z_b_dx7.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\tx81z\tx81z_b_dx7.syx" KeyPath="yes" />
+            <Component Id="CMP_Preset_66_tx81z_b_dx7_syx" Guid="*" Win64="yes">
+              <File Id="FIL_Preset_66_tx81z_b_dx7_syx" Name="tx81z_b_dx7.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\tx81z\tx81z_b_dx7.syx" KeyPath="yes" />
             </Component>
-            <Component Id="CMP_Preset_65_tx81z_c_dx7_syx" Guid="*" Win64="yes">
-              <File Id="FIL_Preset_65_tx81z_c_dx7_syx" Name="tx81z_c_dx7.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\tx81z\tx81z_c_dx7.syx" KeyPath="yes" />
+            <Component Id="CMP_Preset_67_tx81z_c_dx7_syx" Guid="*" Win64="yes">
+              <File Id="FIL_Preset_67_tx81z_c_dx7_syx" Name="tx81z_c_dx7.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\tx81z\tx81z_c_dx7.syx" KeyPath="yes" />
             </Component>
-            <Component Id="CMP_Preset_66_tx81z_d_dx7_syx" Guid="*" Win64="yes">
-              <File Id="FIL_Preset_66_tx81z_d_dx7_syx" Name="tx81z_d_dx7.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\tx81z\tx81z_d_dx7.syx" KeyPath="yes" />
+            <Component Id="CMP_Preset_68_tx81z_d_dx7_syx" Guid="*" Win64="yes">
+              <File Id="FIL_Preset_68_tx81z_d_dx7_syx" Name="tx81z_d_dx7.syx" Source="$(var.RepoRoot)\fm-sysex\dx7-converted\tx81z\tx81z_d_dx7.syx" KeyPath="yes" />
             </Component>
           </Directory>
         </Directory>
         <Directory Id="DIR_fm_sysex_tx81z" Name="tx81z">
-          <Component Id="CMP_Preset_67_tx81z_a_syx" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_67_tx81z_a_syx" Name="tx81z_a.syx" Source="$(var.RepoRoot)\fm-sysex\tx81z\tx81z_a.syx" KeyPath="yes" />
+          <Component Id="CMP_Preset_69_tx81z_a_syx" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_69_tx81z_a_syx" Name="tx81z_a.syx" Source="$(var.RepoRoot)\fm-sysex\tx81z\tx81z_a.syx" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_68_tx81z_b_syx" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_68_tx81z_b_syx" Name="tx81z_b.syx" Source="$(var.RepoRoot)\fm-sysex\tx81z\tx81z_b.syx" KeyPath="yes" />
+          <Component Id="CMP_Preset_70_tx81z_b_syx" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_70_tx81z_b_syx" Name="tx81z_b.syx" Source="$(var.RepoRoot)\fm-sysex\tx81z\tx81z_b.syx" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_69_tx81z_c_syx" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_69_tx81z_c_syx" Name="tx81z_c.syx" Source="$(var.RepoRoot)\fm-sysex\tx81z\tx81z_c.syx" KeyPath="yes" />
+          <Component Id="CMP_Preset_71_tx81z_c_syx" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_71_tx81z_c_syx" Name="tx81z_c.syx" Source="$(var.RepoRoot)\fm-sysex\tx81z\tx81z_c.syx" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_70_tx81z_d_syx" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_70_tx81z_d_syx" Name="tx81z_d.syx" Source="$(var.RepoRoot)\fm-sysex\tx81z\tx81z_d.syx" KeyPath="yes" />
+          <Component Id="CMP_Preset_72_tx81z_d_syx" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_72_tx81z_d_syx" Name="tx81z_d.syx" Source="$(var.RepoRoot)\fm-sysex\tx81z\tx81z_d.syx" KeyPath="yes" />
           </Component>
-          <Component Id="CMP_Preset_71_tx81z_i_factory_syx" Guid="*" Win64="yes">
-            <File Id="FIL_Preset_71_tx81z_i_factory_syx" Name="tx81z_i_factory.syx" Source="$(var.RepoRoot)\fm-sysex\tx81z\tx81z_i_factory.syx" KeyPath="yes" />
+          <Component Id="CMP_Preset_73_tx81z_i_factory_syx" Guid="*" Win64="yes">
+            <File Id="FIL_Preset_73_tx81z_i_factory_syx" Name="tx81z_i_factory.syx" Source="$(var.RepoRoot)\fm-sysex\tx81z\tx81z_i_factory.syx" KeyPath="yes" />
           </Component>
         </Directory>
       </Directory>
@@ -242,40 +248,42 @@
 
     <ComponentGroup Id="BundledPresetsGroup">
       <ComponentRef Id="CMP_Preset_37_GLOKENSPL_json" />
-      <ComponentRef Id="CMP_Preset_38_INIT_VOICE_json" />
-      <ComponentRef Id="CMP_Preset_39_Xylosnare_json" />
-      <ComponentRef Id="CMP_Preset_40_README_md" />
-      <ComponentRef Id="CMP_Preset_41_dx100_1_syx" />
-      <ComponentRef Id="CMP_Preset_42_dx100_2_syx" />
-      <ComponentRef Id="CMP_Preset_43_dx100_3_syx" />
-      <ComponentRef Id="CMP_Preset_44_dx100_4_syx" />
-      <ComponentRef Id="CMP_Preset_45_dx100_5_syx" />
-      <ComponentRef Id="CMP_Preset_46_dx100_6_syx" />
-      <ComponentRef Id="CMP_Preset_47_dx100_7_syx" />
-      <ComponentRef Id="CMP_Preset_48_dx100_8_syx" />
-      <ComponentRef Id="CMP_Preset_49_ROM1A_SYX" />
-      <ComponentRef Id="CMP_Preset_50_ROM1B_SYX" />
-      <ComponentRef Id="CMP_Preset_51_ROM2A_SYX" />
-      <ComponentRef Id="CMP_Preset_52_ROM2B_SYX" />
-      <ComponentRef Id="CMP_Preset_53_ROM3A_SYX" />
-      <ComponentRef Id="CMP_Preset_54_ROM3B_SYX" />
-      <ComponentRef Id="CMP_Preset_55_ROM4A_SYX" />
-      <ComponentRef Id="CMP_Preset_56_ROM4B_SYX" />
-      <ComponentRef Id="CMP_Preset_57_dx100_dx7_1_syx" />
-      <ComponentRef Id="CMP_Preset_58_dx100_dx7_2_syx" />
-      <ComponentRef Id="CMP_Preset_59_dx100_dx7_3_syx" />
-      <ComponentRef Id="CMP_Preset_60_dx100_dx7_4_syx" />
-      <ComponentRef Id="CMP_Preset_61_dx100_dx7_5_syx" />
-      <ComponentRef Id="CMP_Preset_62_dx100_dx7_6_syx" />
-      <ComponentRef Id="CMP_Preset_63_tx81z_a_dx7_syx" />
-      <ComponentRef Id="CMP_Preset_64_tx81z_b_dx7_syx" />
-      <ComponentRef Id="CMP_Preset_65_tx81z_c_dx7_syx" />
-      <ComponentRef Id="CMP_Preset_66_tx81z_d_dx7_syx" />
-      <ComponentRef Id="CMP_Preset_67_tx81z_a_syx" />
-      <ComponentRef Id="CMP_Preset_68_tx81z_b_syx" />
-      <ComponentRef Id="CMP_Preset_69_tx81z_c_syx" />
-      <ComponentRef Id="CMP_Preset_70_tx81z_d_syx" />
-      <ComponentRef Id="CMP_Preset_71_tx81z_i_factory_syx" />
+      <ComponentRef Id="CMP_Preset_38_Harmonica1_json" />
+      <ComponentRef Id="CMP_Preset_39_INIT_VOICE_json" />
+      <ComponentRef Id="CMP_Preset_40_WarmSquare_json" />
+      <ComponentRef Id="CMP_Preset_41_Xylosnare_json" />
+      <ComponentRef Id="CMP_Preset_42_README_md" />
+      <ComponentRef Id="CMP_Preset_43_dx100_1_syx" />
+      <ComponentRef Id="CMP_Preset_44_dx100_2_syx" />
+      <ComponentRef Id="CMP_Preset_45_dx100_3_syx" />
+      <ComponentRef Id="CMP_Preset_46_dx100_4_syx" />
+      <ComponentRef Id="CMP_Preset_47_dx100_5_syx" />
+      <ComponentRef Id="CMP_Preset_48_dx100_6_syx" />
+      <ComponentRef Id="CMP_Preset_49_dx100_7_syx" />
+      <ComponentRef Id="CMP_Preset_50_dx100_8_syx" />
+      <ComponentRef Id="CMP_Preset_51_ROM1A_SYX" />
+      <ComponentRef Id="CMP_Preset_52_ROM1B_SYX" />
+      <ComponentRef Id="CMP_Preset_53_ROM2A_SYX" />
+      <ComponentRef Id="CMP_Preset_54_ROM2B_SYX" />
+      <ComponentRef Id="CMP_Preset_55_ROM3A_SYX" />
+      <ComponentRef Id="CMP_Preset_56_ROM3B_SYX" />
+      <ComponentRef Id="CMP_Preset_57_ROM4A_SYX" />
+      <ComponentRef Id="CMP_Preset_58_ROM4B_SYX" />
+      <ComponentRef Id="CMP_Preset_59_dx100_dx7_1_syx" />
+      <ComponentRef Id="CMP_Preset_60_dx100_dx7_2_syx" />
+      <ComponentRef Id="CMP_Preset_61_dx100_dx7_3_syx" />
+      <ComponentRef Id="CMP_Preset_62_dx100_dx7_4_syx" />
+      <ComponentRef Id="CMP_Preset_63_dx100_dx7_5_syx" />
+      <ComponentRef Id="CMP_Preset_64_dx100_dx7_6_syx" />
+      <ComponentRef Id="CMP_Preset_65_tx81z_a_dx7_syx" />
+      <ComponentRef Id="CMP_Preset_66_tx81z_b_dx7_syx" />
+      <ComponentRef Id="CMP_Preset_67_tx81z_c_dx7_syx" />
+      <ComponentRef Id="CMP_Preset_68_tx81z_d_dx7_syx" />
+      <ComponentRef Id="CMP_Preset_69_tx81z_a_syx" />
+      <ComponentRef Id="CMP_Preset_70_tx81z_b_syx" />
+      <ComponentRef Id="CMP_Preset_71_tx81z_c_syx" />
+      <ComponentRef Id="CMP_Preset_72_tx81z_d_syx" />
+      <ComponentRef Id="CMP_Preset_73_tx81z_i_factory_syx" />
       <ComponentRef Id="CMP_Preset_0__01_FM_Bell___Flute_Pad_orstrip" />
       <ComponentRef Id="CMP_Preset_1__02_FM_Marimba___Dream_Pad_orstrip" />
       <ComponentRef Id="CMP_Preset_2__03_Space_Vibe___Shimmer_Pad_orstrip" />
