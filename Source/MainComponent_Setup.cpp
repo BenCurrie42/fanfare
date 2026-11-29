@@ -202,7 +202,7 @@ void MainComponent::setupSlotComponents() {
       if (!isMonitorIn) {
         menu.addItem(-4, "Hairspray Polysynth (Built-in)", true,
                      slot != nullptr && slot->isChainSlotSynth(chainIndex));
-        menu.addItem(-5, "Poloshirt (Built-in)", true,
+        menu.addItem(-5, "Poloshirt FM (Built-in)", true,
                      slot != nullptr && slot->isChainSlotFm(chainIndex));
         menu.addItem(-6, "Doo-B Organ (Built-In)", true,
                      slot != nullptr && slot->isChainSlotB3(chainIndex));
@@ -228,8 +228,15 @@ void MainComponent::setupSlotComponents() {
           [safeThis, i, slot, safeComp, chainIndex, wireB3Ext](int result) {
             if (safeThis == nullptr)
               return;
+            auto dismissBuiltinOverlays = [&]() {
+              safeThis->synthOverlay.reset();
+              safeThis->fmOverlay.reset();
+              safeThis->b3Overlay.reset();
+              safeThis->epOverlay.reset();
+            };
             if (result == -4) {
               if (slot != nullptr) {
+                dismissBuiltinOverlays();
                 if (auto *oldInstance = slot->getPluginInstance(chainIndex))
                   safeThis->closePluginWindowForInstance(oldInstance);
                 safeThis->engine.clearSlotChainMidiOut(i, chainIndex);
@@ -258,6 +265,7 @@ void MainComponent::setupSlotComponents() {
             }
             if (result == -5) {
               if (slot != nullptr) {
+                dismissBuiltinOverlays();
                 if (auto *oldInstance = slot->getPluginInstance(chainIndex))
                   safeThis->closePluginWindowForInstance(oldInstance);
                 safeThis->engine.clearSlotChainMidiOut(i, chainIndex);
@@ -286,6 +294,7 @@ void MainComponent::setupSlotComponents() {
             }
             if (result == -6) {
               if (slot != nullptr) {
+                dismissBuiltinOverlays();
                 if (auto *oldInstance = slot->getPluginInstance(chainIndex))
                   safeThis->closePluginWindowForInstance(oldInstance);
                 safeThis->engine.clearSlotChainMidiOut(i, chainIndex);
@@ -346,6 +355,7 @@ void MainComponent::setupSlotComponents() {
             }
             if (result == -7) {
               if (slot != nullptr) {
+                dismissBuiltinOverlays();
                 if (auto *oldInstance = slot->getPluginInstance(chainIndex))
                   safeThis->closePluginWindowForInstance(oldInstance);
                 safeThis->engine.clearSlotChainMidiOut(i, chainIndex);
@@ -378,10 +388,12 @@ void MainComponent::setupSlotComponents() {
               return;
             }
             if (result == -2) {
+              dismissBuiltinOverlays();
               safeThis->showSlotMidiOutDialog(i, chainIndex);
               return;
             }
             if (result > 0 || result == -1) {
+              dismissBuiltinOverlays();
               if (slot != nullptr) {
                 if (auto *oldInstance = slot->getPluginInstance(chainIndex)) {
                   safeThis->closePluginWindowForInstance(oldInstance);

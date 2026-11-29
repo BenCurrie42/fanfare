@@ -1577,13 +1577,13 @@ public:
     if (chainIndex >= 0 && chainIndex < 3 && chainIsSynth[chainIndex].load()) {
       const auto &sy = chainSynths[chainIndex];
       const juce::String pName = sy.getCurrentPresetName();
-      return (sy.enabled.load() ? "HAIRSPRAY: " : "HAIRSPRAY (OFF): ") +
+      return (sy.enabled.load() ? "HAIRSPRAY POLYSYNTH: " : "HAIRSPRAY POLYSYNTH (OFF): ") +
              (pName.isNotEmpty() ? pName : "Init Patch");
     }
     if (chainIndex >= 0 && chainIndex < 3 && chainIsFm[chainIndex].load()) {
       const auto &fm = chainFms[chainIndex];
       const juce::String pName = fm.getCurrentPresetName();
-      return (fm.enabled.load() ? "POLOSHIRT: " : "POLOSHIRT (OFF): ") +
+      return (fm.enabled.load() ? "POLOSHIRT FM: " : "POLOSHIRT FM (OFF): ") +
              (pName.isNotEmpty() ? pName : "INIT VOICE");
     }
     if (chainIndex >= 0 && chainIndex < 3 && chainIsB3[chainIndex].load()) {
@@ -1832,8 +1832,53 @@ public:
     return ccParameterMappings;
   }
 
+  bool isChainSlotBuiltin(int chainIndex) const noexcept {
+    if (chainIndex < 0 || chainIndex >= 3)
+      return false;
+    return chainIsEp[chainIndex].load(std::memory_order_relaxed) ||
+           chainIsB3[chainIndex].load(std::memory_order_relaxed) ||
+           chainIsSynth[chainIndex].load(std::memory_order_relaxed) ||
+           chainIsFm[chainIndex].load(std::memory_order_relaxed);
+  }
+
   juce::StringArray getParameterNames(int chainIndex) const {
     juce::StringArray names;
+    if (chainIndex >= 0 && chainIndex < 3) {
+      if (chainIsEp[chainIndex].load()) {
+        return {"Volume", "Tone", "Bark", "Drive", "Decay", "Vel Curve",
+                "Width", "Trem Rate", "Trem Depth", "Phaser", "Chorus",
+                "Leslie", "Delay", "Room", "Model (Rhodes / Wurli)"};
+      }
+      if (chainIsB3[chainIndex].load()) {
+        return {"Volume", "Swell (Expression)", "Leslie Speed (Slow/Brake/Fast)",
+                "Leslie Fast/Slow Toggle", "Leslie Bypass", "Drive", "Tone",
+                "Key Click", "Leakage",
+                "Drawbar 16'", "Drawbar 5 1/3'", "Drawbar 8'", "Drawbar 4'",
+                "Drawbar 2 2/3'", "Drawbar 2'", "Drawbar 1 3/5'",
+                "Drawbar 1 1/3'", "Drawbar 1'",
+                "Percussion On", "Percussion Soft", "Percussion Fast",
+                "Percussion 3rd", "Scanner V/C Mode", "Scanner V/C Warble",
+                "Leslie Warmth", "Leslie Chorus", "Leslie Spread", "Room Mix",
+                "EQ Low", "EQ Mid", "EQ High", "Compressor", "Reverb Mix",
+                "Delay Mix", "Octave +12"};
+      }
+      if (chainIsSynth[chainIndex].load()) {
+        const auto &defs = FanfareSynth::paramDefs();
+        names.add("Volume");
+        for (int i = 0; i < (int)defs.size(); ++i) {
+          if (i == (int)FanfareSynth::ParamId::volume)
+            continue;
+          names.add(defs[(size_t)i].label);
+        }
+        return names;
+      }
+      if (chainIsFm[chainIndex].load()) {
+        return {"Volume", "Chorus Mix", "Chorus Rate", "Chorus Depth",
+                "Chorus Mode", "Delay Mix", "Delay Time", "Delay Feedback",
+                "Delay Damp", "Reverb Mix", "Reverb Size", "Reverb Damp",
+                "Reverb Type"};
+      }
+    }
     juce::SpinLock::ScopedLockType pcl(pluginLock);
     if (chainIndex >= 0 && chainIndex < (int)pluginChain.size()) {
       if (auto *plugin = pluginChain[chainIndex].get()) {
@@ -1842,6 +1887,121 @@ public:
       }
     }
     return names;
+  }
+
+  // RT-safe lock-free CC -> built-in instrument parameter dispatch (0..1 normalized).
+  void applyBuiltinParameter(int chainIndex, int paramIndex, float v) noexcept {
+    if (chainIndex < 0 || chainIndex >= 3 || paramIndex < 0)
+      return;
+    v = juce::jlimit(0.0f, 1.0f, v);
+    if (chainIsEp[chainIndex].load(std::memory_order_relaxed)) {
+      auto &ep = chainEps[chainIndex];
+      switch (paramIndex) {
+      case 0:  ep.setVolume(v); break;
+      case 1:  ep.setTone(v); break;
+      case 2:  ep.setBark(v); break;
+      case 3:  ep.setAmpDrive(v); break;
+      case 4:  ep.setDecay(v); break;
+      case 5:  ep.setVelCurve(v); break;
+      case 6:  ep.setStereoWidth(v); break;
+      case 7:  ep.setTremRate(v); break;
+      case 8:  ep.setTremDepth(v); break;
+      case 9:  ep.setPhaserMix(v); break;
+      case 10: ep.setChorusMix(v); break;
+      case 11: ep.setLeslieAmt(v); break;
+      case 12: ep.setDelayMix(v); break;
+      case 13: ep.setRoomMix(v); break;
+      case 14: ep.setMode(v >= 0.5f ? 1 : 0); break;
+      default: break;
+      }
+      return;
+    }
+    if (chainIsB3[chainIndex].load(std::memory_order_relaxed)) {
+      auto &b3 = chainB3s[chainIndex];
+      if (paramIndex >= 9 && paramIndex <= 17) {
+        b3.setDrawbar(paramIndex - 9, v * 8.0f);
+        return;
+      }
+      switch (paramIndex) {
+      case 0:  b3.setVolume(v); break;
+      case 1:  b3.setSwell(v); break;
+      case 2:  b3.setLeslieMode(v < 0.33f ? 0 : (v < 0.67f ? 1 : 2)); break;
+      case 3:  b3.setLeslieMode(v >= 0.5f ? 2 : 0); break;
+      case 4:  b3.setLeslieBypass(v >= 0.5f); break;
+      case 5:  b3.setDrive(v * 1.72f); break;
+      case 6:  b3.setTone(v); break;
+      case 7:  b3.setClickDepth(v); break;
+      case 8:  b3.setLeakage(v * 0.066f); break;
+      case 18: b3.setPercOn(v >= 0.5f); break;
+      case 19: b3.setPercSoft(v >= 0.5f); break;
+      case 20: b3.setPercFast(v >= 0.5f); break;
+      case 21: b3.setPercThird(v >= 0.5f); break;
+      case 22: b3.setScannerMode((int)std::lround(v * 6.0f)); break;
+      case 23: b3.setScannerDepth(v); break;
+      case 24: b3.setLeslieWarmth(v); break;
+      case 25: b3.setLeslieChorus(v); break;
+      case 26: b3.setMicSpread(v); break;
+      case 27: b3.setRoomMix(v); break;
+      case 28: b3.setEqLowDb(-9.0f + v * 18.0f); break;
+      case 29: b3.setEqMidDb(-9.0f + v * 18.0f); break;
+      case 30: b3.setEqHighDb(-9.0f + v * 18.0f); break;
+      case 31: b3.setCompAmount(v); break;
+      case 32: b3.setReverbMix(v); break;
+      case 33: b3.setDelayMix(v); break;
+      case 34: b3.setOctaveUp(v >= 0.5f); break;
+      default: break;
+      }
+      return;
+    }
+    if (chainIsSynth[chainIndex].load(std::memory_order_relaxed)) {
+      const auto &defs = FanfareSynth::paramDefs();
+      int pid = -1;
+      if (paramIndex == 0) {
+        pid = (int)FanfareSynth::ParamId::volume;
+      } else {
+        int seen = 0;
+        for (int i = 0; i < (int)defs.size(); ++i) {
+          if (i == (int)FanfareSynth::ParamId::volume)
+            continue;
+          ++seen;
+          if (seen == paramIndex) {
+            pid = i;
+            break;
+          }
+        }
+      }
+      if (pid >= 0 && pid < (int)defs.size()) {
+        const auto &d = defs[(size_t)pid];
+        const float shaped = (d.skew > 0.0f && std::abs(d.skew - 1.0f) > 1e-4f)
+                                 ? std::pow(v, 1.0f / d.skew)
+                                 : v;
+        float val = d.min + shaped * (d.max - d.min);
+        if (d.step > 0.0f)
+          val = std::round(val / d.step) * d.step;
+        chainSynths[chainIndex].setParam(pid, juce::jlimit(d.min, d.max, val), false);
+      }
+      return;
+    }
+    if (chainIsFm[chainIndex].load(std::memory_order_relaxed)) {
+      auto &fm = chainFms[chainIndex];
+      switch (paramIndex) {
+      case 0:  fm.setVolume(v); break;
+      case 1:  fm.setFx(FmSynthProcessor::fxChoMix, v); break;
+      case 2:  fm.setFx(FmSynthProcessor::fxChoRate, 0.1f + v * 4.9f); break;
+      case 3:  fm.setFx(FmSynthProcessor::fxChoDepth, v); break;
+      case 4:  fm.setFx(FmSynthProcessor::fxChoMode, std::round(v * 4.0f)); break;
+      case 5:  fm.setFx(FmSynthProcessor::fxDlyMix, v); break;
+      case 6:  fm.setFx(FmSynthProcessor::fxDlyTime, 0.05f + v * 0.95f); break;
+      case 7:  fm.setFx(FmSynthProcessor::fxDlyFb, v * 0.85f); break;
+      case 8:  fm.setFx(FmSynthProcessor::fxDlyDamp, v); break;
+      case 9:  fm.setFx(FmSynthProcessor::fxRevMix, v); break;
+      case 10: fm.setFx(FmSynthProcessor::fxRevSize, v); break;
+      case 11: fm.setFx(FmSynthProcessor::fxRevDamp, v); break;
+      case 12: fm.setFx(FmSynthProcessor::fxRevType, std::round(v * 2.0f)); break;
+      default: break;
+      }
+      return;
+    }
   }
 
   // Apply CC passthrough remaps: rewrite CC numbers in the buffer so the
@@ -1956,13 +2116,14 @@ public:
           }
         }
 
-        // Handle CC-to-Parameter mappings
+        // Handle CC-to-Parameter mappings (VST3/AU plugins AND built-in synths/organs/EPs)
         auto it = ccParameterMappings.find(ccNum);
         if (it != ccParameterMappings.end()) {
           auto &map = it->second;
           juce::AudioProcessorParameter* targetParam = map.cachedParam;
+          const bool isBuiltin = (targetParam == nullptr) && isChainSlotBuiltin(map.chainIndex);
 
-          if (targetParam != nullptr) {
+          if (targetParam != nullptr || isBuiltin) {
             if (ccNum >= 0 && ccNum < 128 &&
                 ccPassthroughMap.find(ccNum) == ccPassthroughMap.end()) {
               consumedParamCCs[ccNum] = true;
@@ -1976,7 +2137,11 @@ public:
                 map.toggleArmed = true;
                 map.toggleState = !map.toggleState;
                 bool on = (map.toggleState != map.invert);
-                targetParam->setValue(on ? map.maxValue : map.minValue);
+                const float val = on ? map.maxValue : map.minValue;
+                if (targetParam != nullptr)
+                  targetParam->setValue(val);
+                else
+                  applyBuiltinParameter(map.chainIndex, map.parameterIndex, val);
               } else if (!pressed) {
                 map.toggleArmed = false;
               }
@@ -1986,7 +2151,10 @@ public:
                 normalized = 1.0f - normalized;
               }
               float scaled = map.minValue + normalized * (map.maxValue - map.minValue);
-              targetParam->setValue(scaled);
+              if (targetParam != nullptr)
+                targetParam->setValue(scaled);
+              else
+                applyBuiltinParameter(map.chainIndex, map.parameterIndex, scaled);
             }
           }
         }

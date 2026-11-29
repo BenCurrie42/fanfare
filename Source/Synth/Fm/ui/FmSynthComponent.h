@@ -10,6 +10,7 @@
 #include "../../../RackSlot.h"
 #include "../../../ThemeManager.h"
 #include "../FmSynthProcessor.h"
+#include "../../SynthFaceplatesData.h"
 #include "FmControls.h"
 #include "FmHeaderBar.h"
 #include "FmKeyboardStrip.h"
@@ -174,10 +175,24 @@ public:
 
   void paint(juce::Graphics &g) override {
     const auto bounds = getLocalBounds().toFloat();
-    g.setColour(ThemeManager::get(Theme::Role::background));
-    g.fillRoundedRectangle(bounds, 6.0f);
+    g.saveState();
+    {
+      juce::Path clip;
+      clip.addRoundedRectangle(bounds, 6.0f);
+      g.reduceClipRegion(clip);
+      const auto fp = FanfareFaceplates::get(FanfareFaceplates::Id::Poloshirt);
+      if (fp.isValid()) {
+        g.drawImage(fp, bounds, juce::RectanglePlacement::stretchToFit);
+        g.setColour(juce::Colour(0x300C0907));
+        g.fillRect(bounds);
+      } else {
+        g.setColour(ThemeManager::get(Theme::Role::background));
+        g.fillRoundedRectangle(bounds, 6.0f);
+      }
+    }
+    g.restoreState();
 
-    g.setColour(ThemeManager::get(Theme::Role::borderStrong));
+    g.setColour(juce::Colour(0x8858C8A8));
     g.drawRoundedRectangle(bounds.reduced(0.5f), 6.0f, 1.2f);
   }
 
@@ -519,7 +534,7 @@ private:
 
   void promptSavePreset() {
     juce::Component::SafePointer<FmSynthComponent> safeThis(this);
-    auto *w = new juce::AlertWindow("Save Poloshirt Preset", "Preset name:",
+    auto *w = new juce::AlertWindow("Save Poloshirt FM Preset", "Preset name:",
                                     juce::MessageBoxIconType::NoIcon, this);
     w->addTextEditor("name", proc.getCurrentPresetName());
     w->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));

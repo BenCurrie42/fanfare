@@ -765,7 +765,7 @@ RackSlotComponent::RackSlotComponent(RackSlot &s, int index, juce::LookAndFeel &
   addAndMakeVisible(synthButton);
   synthButton.setButtonText("SYN");
   Fanfare::setButtonRole(synthButton, Fanfare::ButtonRole::Standard);
-  synthButton.setTooltip("Open the built-in Hairspray synth (pads / leads / basses)");
+  synthButton.setTooltip("Open the built-in Hairspray Polysynth (pads / leads / basses)");
   synthButton.onClick = [this] {
     if (onShowSynth)
       onShowSynth();
@@ -2460,8 +2460,8 @@ void RackSlotComponent::showStripActionsMenu() {
     menu.addSectionHeader("Performance");
     menu.addItem(3, "MIDI effects (Arp / Harmonizer)...");
     menu.addItem(4, "8-pad sampler...");
-    menu.addItem(5, "Hairspray synth...");
-    menu.addItem(12, "Poloshirt synth...");
+    menu.addItem(5, "Hairspray Polysynth...");
+    menu.addItem(12, "Poloshirt FM...");
     menu.addItem(13, "Doo-B organ...");
     menu.addItem(14, "HotelBar e-piano...");
     if (kMp3DecksEnabled)

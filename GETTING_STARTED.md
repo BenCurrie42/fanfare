@@ -9,6 +9,8 @@ Welcome to **Fanfare**! Fanfare is a standalone live performance VST3 / AudioUni
 1. Go to the [Fanfare Releases Page](https://github.com/openrig-host/fanfare/releases/latest) (or the [Microsoft Store](https://apps.microsoft.com/detail/9mw95413hg69?hl=en-US&gl=CA) for signed Windows installs).
 2. **Windows:** Download `Fanfare.exe` (or the `.msi` installer). Place `Fanfare.exe` in any local folder and double-click to launch.
 3. **macOS (v1.8+):** Download the Universal `Fanfare.app` bundle (`arm64` + `x86_64`) and drag it to Applications or your Desktop.
+   - **Unsigned app prompt:** Right-click `Fanfare.app` → **Open** → **Open** (or **System Settings → Privacy & Security → Open Anyway**).
+   - **Microphone authorization:** macOS treats audio interface inputs as "Microphone" access. Click **Allow** when prompted, or enable **Fanfare** under **System Settings → Privacy & Security → Microphone** and relaunch.
 4. **Stage Power Rule:** Always run your laptop plugged into its **AC power supply** during rehearsals and gigs. On battery power, laptops aggressively downclock the CPU, sleep USB ports, and generate interrupts that cause audio clicks.
 
 ---

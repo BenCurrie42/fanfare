@@ -356,21 +356,23 @@
 								<h2 class="major">Screenshots</h2>
 								<div class="showcase-tabs">
 									<button type="button" class="tab-btn active" onclick="switchTab(0)">Full Live Rig</button>
-									<button type="button" class="tab-btn" onclick="switchTab(1)">Fanfare B3 Organ</button>
-									<button type="button" class="tab-btn" onclick="switchTab(2)">BLEEP-216 Synth</button>
-									<button type="button" class="tab-btn" onclick="switchTab(3)">CoplanDX FM Synth</button>
-									<button type="button" class="tab-btn" onclick="switchTab(4)">Tablet Stage HUD</button>
-									<button type="button" class="tab-btn" onclick="switchTab(5)">HUD Touch Mixer</button>
-									<button type="button" class="tab-btn" onclick="switchTab(6)">Channel Strip DSP</button>
-									<button type="button" class="tab-btn" onclick="switchTab(7)">MIDI FX</button>
-									<button type="button" class="tab-btn" onclick="switchTab(8)">Sampler</button>
-									<button type="button" class="tab-btn" onclick="switchTab(9)">VST Editors</button>
-									<button type="button" class="tab-btn" onclick="switchTab(10)">CC Manager</button>
-									<button type="button" class="tab-btn" onclick="switchTab(11)">Break-Music Player</button>
-									<button type="button" class="tab-btn" onclick="switchTab(12)">Snapshots Rail</button>
+									<button type="button" class="tab-btn" onclick="switchTab(1)">HotelBar EP</button>
+									<button type="button" class="tab-btn" onclick="switchTab(2)">Fanfare B3 Organ</button>
+									<button type="button" class="tab-btn" onclick="switchTab(3)">BLEEP-216 Synth</button>
+									<button type="button" class="tab-btn" onclick="switchTab(4)">CoplanDX FM Synth</button>
+									<button type="button" class="tab-btn" onclick="switchTab(5)">Tablet Stage HUD</button>
+									<button type="button" class="tab-btn" onclick="switchTab(6)">HUD Touch Mixer</button>
+									<button type="button" class="tab-btn" onclick="switchTab(7)">Channel Strip DSP</button>
+									<button type="button" class="tab-btn" onclick="switchTab(8)">MIDI FX</button>
+									<button type="button" class="tab-btn" onclick="switchTab(9)">Sampler</button>
+									<button type="button" class="tab-btn" onclick="switchTab(10)">VST Editors</button>
+									<button type="button" class="tab-btn" onclick="switchTab(11)">CC Manager</button>
+									<button type="button" class="tab-btn" onclick="switchTab(12)">Break-Music Player</button>
+									<button type="button" class="tab-btn" onclick="switchTab(13)">Snapshots Rail</button>
 								</div>
 								<div>
-									<img src="fanfare_v1_4_console.jpg" width="1024" height="581" decoding="async" class="showcase-img active" alt="Fanfare v1.60 Studio live mixer interface" />
+									<img src="fanfare_v1_8_console.jpg" width="1024" height="632" decoding="async" class="showcase-img active" alt="Fanfare v1.8 Studio live mixer interface on macOS with FOH WAV Recorder" />
+									<img src="hotelbar_ep.jpg" width="847" height="549" loading="lazy" decoding="async" class="showcase-img" alt="Built-in HotelBar Electric Piano — Room 73 Rhodes &amp; Room 200A Wurlitzer with Tube Drive, Tremolo, Phaser, Chorus, Leslie 122, Delay &amp; Room" />
 									<img src="fanfare_b3_organ.jpg" width="1024" height="560" loading="lazy" decoding="async" class="showcase-img" alt="Built-in Fanfare B3 91-Tonewheel Organ and Dual Leslie 122 rotary speaker console with Studio FX and external VST3 insert slots" />
 									<img src="bleep_216_wavetables.jpg" width="1024" height="539" loading="lazy" decoding="async" class="showcase-img" alt="Built-in BLEEP-216 16-voice polyphonic analog and 20-bank 64-frame wavetable synthesizer" />
 									<img src="coplandx_fm_synth.jpg" width="1024" height="590" loading="lazy" decoding="async" class="showcase-img" alt="Built-in CoplanDX 16-voice FM synthesizer with 5 hardware modes, 558 vintage presets, and real-time algorithm routing" />
@@ -453,6 +455,7 @@
 									<li><a href="https://github.com/openrig-host/fanfare/blob/trunk/BUILDING.md" class="button" target="_blank" rel="noopener">Build Instructions</a></li>
 								</ul>
 								<p style="text-align:center; font-size:0.82em; color:rgba(255,255,255,0.68);"><strong>Windows &amp; macOS downloads:</strong> Grab the latest <strong>macOS Universal</strong> <code>Fanfare.app</code> and <strong>Windows</strong> <code>.exe</code> / <code>.msi</code> builds from <a href="https://github.com/openrig-host/fanfare/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>, or install the signed Windows build from the <a href="https://apps.microsoft.com/detail/9mw95413hg69?hl=en-US&amp;gl=CA" target="_blank" rel="noopener">Microsoft Store</a> (no SmartScreen prompt; Store certification lags GitHub by a few days).</p>
+								<p style="text-align:center; font-size:0.82em; color:rgba(255,255,255,0.68);"><strong>macOS first-launch tips:</strong> (1) If Gatekeeper blocks the unsigned GitHub build, <strong>Right-click <code>Fanfare.app</code> &rarr; Open &rarr; Open</strong> (or <strong>System Settings &rarr; Privacy &amp; Security &rarr; Open Anyway</strong>). (2) Click <strong>Allow</strong> when macOS asks for <strong>Microphone authorization</strong> (needed by CoreAudio for audio interface inputs / Monitor In) &mdash; or enable <strong>Fanfare</strong> under <strong>System Settings &rarr; Privacy &amp; Security &rarr; Microphone</strong>.</p>
 								<p style="text-align:center; font-size:0.8em; color:rgba(255,255,255,0.55);">Free, open source (GPL v3) for Windows 10/11 64-bit &amp; macOS. Your plugins and patches stay on your machine.</p>
 							</article>
 
@@ -481,7 +484,8 @@
 			<script src="assets/js/main.js"></script>
 			<script>
 				const captions = [
-					"Full Studio live mixer interface with Vertical Ribbon sidebar, Scene snapshots, dual FOH/IEM mixes, scrollable 24-strip rack, and peak VU metering.",
+					"Full Studio live mixer interface (v1.8) with Vertical Ribbon sidebar, Snapshots Rail, dual FOH/IEM mixes, scrollable 24-strip rack, peak VU metering, and the new built-in REC / WAV FOH recorder.",
+					"Built-in HotelBar Electric Piano (v1.8): physical-modeling Room 73 Rhodes &amp; Room 200A Wurlitzer with Tube Drive, Optical Tremolo, 6-Stage Phaser, Chorus, Leslie 122, Ping-Pong Delay, and Room Reverb.",
 					"Built-in Fanfare B3 91-Tonewheel Organ and Dual Leslie 122 rotary speaker console with walnut/brushed-bronze UI, AO-28 tube preamp, Studio FX with ping-pong delay, external SAT/LESLIE VST3 insert slots, and toggleable 61-key waterfall manual.",
 					"Built-in BLEEP-216 16-voice analog + wavetable synthesizer on every strip: dual DCOs + 20 64-frame wavetable banks, Sub + Noise, 12/24 dB VCF with singing IR3109 resonance, dual ADSRs, BBD Chorus I/II/I+II, stereo delay, LushReverb tank, and 96 presets.",
 					"Built-in CoplanDX 16-voice FM synthesizer: DX7 (6-op), DX21/DX100 (4-op), TX81Z (8-waveform), and Dual Layer modes with 558 categorized vintage presets, algorithm diagram, and BBD FX.",

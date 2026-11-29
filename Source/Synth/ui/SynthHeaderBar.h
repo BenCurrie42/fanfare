@@ -49,7 +49,8 @@ public:
         : on      ? tint
         : isOver  ? ThemeManager::get(Theme::Role::text)
         : textTint.getARGB() != 0 ? textTint
-                                  : ThemeManager::get(Theme::Role::textDim);
+                                  : ThemeManager::get(Theme::Role::text);
+    g.setColour(textCol);
     g.setFont(BoutiqueLookAndFeel::condensedFont(
         juce::jmin(12.0f, (float)getHeight() * 0.42f), 0.06f));
     g.drawFittedText(getButtonText(), textArea, juce::Justification::centred,
@@ -332,10 +333,10 @@ public:
           (float)stripeBlock.getHeight()));
     b.removeFromLeft(6);
 
-    auto titleBox = b.removeFromLeft(128);
+    auto titleBox = b.removeFromLeft(172);
     auto titleLine = titleBox.removeFromTop(19);
     const juce::String title =
-        "HAIRSPRAY  [S" + juce::String(chainSlotIndex + 1) + "]";
+        "HAIRSPRAY POLYSYNTH  [S" + juce::String(chainSlotIndex + 1) + "]";
     g.setFont(BoutiqueLookAndFeel::condensedFont(16.0f, 0.05f));
     g.setColour(ThemeManager::get(Theme::Role::text).withAlpha(0.30f));
     g.drawFittedText(title, titleLine.expanded(1, 1),
@@ -381,7 +382,7 @@ public:
 
   void resized() override {
     auto b = getLocalBounds();
-    telemetryBrandArea = b.removeFromLeft(158);
+    telemetryBrandArea = b.removeFromLeft(204);
     b.removeFromLeft(4);
 
     enableBtn.setBounds(b.removeFromLeft(90).reduced(1, 3));

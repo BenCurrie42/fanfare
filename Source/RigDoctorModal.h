@@ -847,8 +847,8 @@ private:
             row.base64Valid = true;
             if (row.pluginName.isEmpty() || row.pluginName == "Unknown Plugin") {
                 if ((bool)pv.getProperty("isB3", false)) row.pluginName = "Doo-B Organ";
-                else if ((bool)pv.getProperty("isFm", false)) row.pluginName = "Poloshirt FM Synth";
-                else if ((bool)pv.getProperty("isSynth", false)) row.pluginName = "Hairspray Synth";
+                else if ((bool)pv.getProperty("isFm", false)) row.pluginName = "Poloshirt FM";
+                else if ((bool)pv.getProperty("isSynth", false)) row.pluginName = "Hairspray Polysynth";
                 else if ((bool)pv.getProperty("isEp", false)) row.pluginName = "HotelBar E-Piano";
                 else if ((bool)pv.getProperty("isMidiOut", false)) row.pluginName = "MIDI Output";
             }

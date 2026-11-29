@@ -576,14 +576,21 @@ private:
   }
 
   void startVoice(int note, float vel) {
-    Voice *restrike = nullptr;
-    for (auto &c : voices)
-      if (c.active && c.note == note && !c.released) { restrike = &c; break; }
+    // Smoothly fade any already-ringing voice on the same note instead of mutating it
+    // in-place (jumping sFund mid-cycle into the 2x dPhi/dt differentiator causes a sharp
+    // single-sample electronic snap on restrikes!).
+    const float restrikeFadeDec = std::exp(-1.0f / (0.018f * (float)sr));
+    for (auto &c : voices) {
+      if (c.active && c.note == note && !c.released) {
+        c.released = true;
+        c.sustained = false;
+        c.releaseDec = restrikeFadeDec;
+      }
+    }
 
-    Voice *v = restrike;
-    if (v == nullptr)
-      for (auto &c : voices)
-        if (!c.active) { v = &c; break; }
+    Voice *v = nullptr;
+    for (auto &c : voices)
+      if (!c.active) { v = &c; break; }
     if (v == nullptr) {
       float best = 1e30f;
       for (auto &c : voices) {
@@ -603,11 +610,8 @@ private:
     if (v == nullptr)
       return;
 
-    const bool isRestrike = (restrike != nullptr);
-    if (isRestrike) {
-      for (int i = 0; i < v->numPartials; ++i)
-        v->amp[(size_t)i] *= 0.40f;
-    }
+    const bool wasActive = v->active;
+    const bool isRestrike = false;
 
     const int m = mode.load(std::memory_order_relaxed);
     const float velCurveParam = velCurve.load(std::memory_order_relaxed);
@@ -718,13 +722,15 @@ private:
         : (0.18f - 0.125f * rhHiOct);
     v->filterEnvDec = std::exp(-1.0f / (juce::jmax(0.035f, filtDecSec) * (float)sr));
 
-    // Smooth hammer-contact bloom (softer 2.8-4.2 ms neoprene rise on Rhodes eliminates click!)
-    const float atkSec = (wurli ? 0.0018f : 0.0036f) * (1.15f - 0.50f * velNorm) * (1.08f - 0.25f * noteNorm);
-    v->attackCoef = 1.0f - std::exp(-1.0f / (juce::jmax(0.00035f, atkSec) * (float)sr));
+    // Smooth hammer-contact bloom (rounded 2.6-4.2 ms rise eliminates electronic attack snap!)
+    const float atkSec = (wurli ? 0.0030f : 0.0036f) * (1.15f - 0.50f * velNorm) * (1.08f - 0.25f * noteNorm);
+    v->attackCoef = 1.0f - std::exp(-1.0f / (juce::jmax(0.0005f, atkSec) * (float)sr));
     if (!isRestrike) {
       v->attackEnv = 0.0f;
-      v->svfIc1 = v->svfIc2 = 0.0f;
-      v->aaLp = 0.0f;
+      if (!wasActive) {
+        v->svfIc1 = v->svfIc2 = 0.0f;
+        v->aaLp = 0.0f;
+      }
       v->prevS = 0.0f;
       v->prevPhi = pickupPotential(*v, 0.0f);
     } else {
@@ -861,11 +867,11 @@ private:
       setPartial(7, 9.005f, (0.01f + 0.06f * v2 * barkParam) * hiSweet,
                  0.016f, true);
 
-      // Woody felt hammer on steel reed knock
-      v->tockAmp = 0.046f * std::pow(velNorm, 1.18f) * (0.65f + 0.35f * barkParam);
-      v->tockLpCoef = 1.0f - std::exp(-kTwoPi * (1650.0f + 650.0f * noteNorm) / (float)sr);
-      v->tockHpCoef = 1.0f - std::exp(-kTwoPi * 380.0f / (float)sr);
-      v->tockDec = std::exp(-1.0f / (0.0065f * (float)sr));
+      // Subtle warm felt hammer on steel reed knock (musical & rounded — zero static crackle!)
+      v->tockAmp = (0.005f + 0.011f * v2) * (0.65f + 0.35f * barkParam);
+      v->tockLpCoef = 1.0f - std::exp(-kTwoPi * (1150.0f + 450.0f * noteNorm) / (float)sr);
+      v->tockHpCoef = 1.0f - std::exp(-kTwoPi * 320.0f / (float)sr);
+      v->tockDec = std::exp(-1.0f / (0.0060f * (float)sr));
 
       v->blatEnv = 0.0032f * (0.4f + 0.6f * barkParam) * v2;
       v->blatDec = std::exp(-1.0f / (0.026f * (float)sr));
@@ -877,17 +883,9 @@ private:
   }
 
   void triggerDamperThunk(Voice &v, float scale) {
-    const float live = juce::jlimit(0.0f, 1.0f, v.amp[0] * 3.5f);
-    v.thunkAmp = (0.005f + 0.034f * live) * scale;
-    v.thunkDec = std::exp(-1.0f / (0.015f * (float)sr));
-    const float fDamp = (v.isWurli ? 210.0f : 155.0f) + 55.0f * juce::jlimit(0.0f, 1.0f, ((float)v.note - 21.0f) / 87.0f);
-    const float r = std::exp(-kPi * 65.0f / (float)sr);
-    const float wd = kTwoPi * fDamp / (float)sr;
-    v.dampA1 = 2.0f * r * std::cos(wd);
-    v.dampA2 = -r * r;
-    v.dampGain = (0.006f + 0.026f * live) * scale;
-    v.dampY2 = 0.0f;
-    v.dampY1 = r * std::sin(wd);
+    // Keep note-off & sustain-pedal release completely clean (zero white-noise static crackle!).
+    (void)v;
+    (void)scale;
   }
 
   void releaseVoice(int note) {
@@ -923,14 +921,8 @@ private:
       const int val = msg.getControllerValue();
       if (cc == 64) {
         const bool down = val >= 64;
-        if (!pedalDown && down) {
-          pedalNoiseAmp = 0.015f;
-          pedalNoiseDec = std::exp(-1.0f / (0.038f * (float)sr));
-        } else if (pedalDown && !down) {
+        if (pedalDown && !down)
           releaseSustained();
-          pedalNoiseAmp = 0.012f;
-          pedalNoiseDec = std::exp(-1.0f / (0.024f * (float)sr));
-        }
         pedalDown = down;
       } else if (cc == 120 || cc == 123 || cc == 121) {
         panicNow();
@@ -1027,7 +1019,7 @@ private:
       const float white = (float)(int)(v.rng >> 9) / 8388608.0f - 1.0f;
       v.tockLp += v.tockLpCoef * (white - v.tockLp);
       v.tockHp += v.tockHpCoef * (v.tockLp - v.tockHp);
-      o += v.tockAmp * (v.tockLp - v.tockHp);
+      o += v.tockAmp * v.attackEnv * (v.tockLp - v.tockHp);
       v.tockAmp *= v.tockDec;
     }
 

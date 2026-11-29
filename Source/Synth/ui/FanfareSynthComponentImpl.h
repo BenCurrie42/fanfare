@@ -10,6 +10,7 @@
 #include "../../RackSlot.h"
 #include "../../ThemeManager.h"
 #include "../FanfareSynthProcessorImpl.h"
+#include "../SynthFaceplatesData.h"
 #include "../SynthConstants.h"
 #include "../SynthParams.h"
 #include "OnscreenKeyboard.h"
@@ -161,21 +162,21 @@ public:
 
   void paint(juce::Graphics &g) override {
     const auto bounds = getLocalBounds().toFloat();
-    g.setColour(ThemeManager::get(Theme::Role::background));
-    g.fillRoundedRectangle(bounds, 6.0f);
-
-    backdrop.render(getWidth(), getHeight(),
-                    FanfareSynth::Ui::Skin::themeSignature(),
-                    [](juce::Graphics &cg, juce::Rectangle<int> r) {
-                      cg.drawImageAt(
-                          FanfareSynth::Ui::Skin::makeNoise(r.getWidth(),
-                                                            r.getHeight()),
-                          0, 0);
-                      FanfareSynth::Ui::Skin::drawVignette(cg, r.toFloat());
-                    });
     g.saveState();
-    g.reduceClipRegion(bounds.toNearestInt());
-    backdrop.draw(g, 0, 0);
+    {
+      juce::Path clip;
+      clip.addRoundedRectangle(bounds, 6.0f);
+      g.reduceClipRegion(clip);
+      const auto fp = FanfareFaceplates::get(FanfareFaceplates::Id::Hairspray);
+      if (fp.isValid()) {
+        g.drawImage(fp, bounds, juce::RectanglePlacement::stretchToFit);
+        g.setColour(juce::Colour(0x3409080D));
+        g.fillRect(bounds);
+      } else {
+        g.setColour(ThemeManager::get(Theme::Role::background));
+        g.fillRoundedRectangle(bounds, 6.0f);
+      }
+    }
     g.restoreState();
 
     for (const auto &p : flowMarks) {

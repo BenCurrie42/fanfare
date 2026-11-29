@@ -12,6 +12,7 @@
 #include "../../../ThemeManager.h"
 #include "../../../BoutiqueLookAndFeel.h"
 #include "../EpPianoProcessor.h"
+#include "../../SynthFaceplatesData.h"
 
 // ============================================================================
 // EpPianoComponent — editor overlay for the built-in "HotelBar" E-piano.
@@ -173,42 +174,33 @@ public:
     const bool isWurli = (proc.getMode() == EpPianoProcessor::Wurli);
     auto b = getLocalBounds().toFloat();
 
-    // 1. Crinkled black Tolex outer cabinet
-    g.setColour(juce::Colour(0xFF141312));
-    g.fillRoundedRectangle(b, 10.0f);
-    // Subtle pebble-grain Tolex texture dots along the frame
-    g.setColour(juce::Colour(0x14FFFFFF));
-    for (int y = 6; y < getHeight() - 6; y += 9) {
-      for (int x = 6 + ((y / 9) & 1) * 4; x < getWidth() - 6; x += 11) {
-        if (x < 14 || x > getWidth() - 14 || y < 14 || y > getHeight() - 14)
-          g.fillRect((float)x, (float)y, 1.5f, 1.5f);
+    // 1. Embedded HotelBar vintage Tolex & brushed-bronze hardware faceplate
+    g.saveState();
+    {
+      juce::Path clip;
+      clip.addRoundedRectangle(b, 10.0f);
+      g.reduceClipRegion(clip);
+      const auto fp = FanfareFaceplates::get(FanfareFaceplates::Id::HotelBar);
+      if (fp.isValid()) {
+        g.drawImage(fp, b, juce::RectanglePlacement::stretchToFit);
+        // Subtle scrim for crisp knob/label contrast (warm olive tint in Wurli mode)
+        g.setColour(isWurli ? juce::Colour(0x48141A0E) : juce::Colour(0x340A0806));
+        g.fillRect(b);
+      } else {
+        g.setColour(juce::Colour(0xFF141312));
+        g.fillRoundedRectangle(b, 10.0f);
       }
     }
+    g.restoreState();
 
-    // 2. Inner vintage faceplate: Rhodes dark champagne-charcoal vs Wurli 70s olive-charcoal
-    auto plate = b.reduced(8.0f);
-    const juce::Colour topCol = isWurli ? juce::Colour(0xFF282B22) : juce::Colour(0xFF23201D);
-    const juce::Colour botCol = isWurli ? juce::Colour(0xFF1A1C16) : juce::Colour(0xFF171513);
-    g.setGradientFill(juce::ColourGradient(topCol, plate.getCentreX(), plate.getY(),
-                                           botCol, plate.getCentreX(), plate.getBottom(), false));
-    g.fillRoundedRectangle(plate, 6.0f);
-
-    // Subtle warm cocktail-lamp top glow
-    g.setGradientFill(juce::ColourGradient(
-        juce::Colour(isWurli ? 0x22D99B38 : 0x20E5B96B), plate.getCentreX(), plate.getY() + 20.0f,
-        juce::Colour(0x00000000), plate.getCentreX(), plate.getY() + 180.0f, true));
-    g.fillRoundedRectangle(plate, 6.0f);
-
-    // Brass pinstripe border
+    auto plate = b.reduced(10.0f);
     const juce::Colour brass(0xFFC8A45D);
-    g.setColour(brass.withAlpha(0.65f));
-    g.drawRoundedRectangle(plate.reduced(0.5f), 6.0f, 1.25f);
-    g.setColour(brass.withAlpha(0.22f));
-    g.drawRoundedRectangle(plate.reduced(3.5f), 4.5f, 0.75f);
+    g.setColour(brass.withAlpha(0.45f));
+    g.drawRoundedRectangle(b.reduced(0.5f), 10.0f, 1.2f);
 
     // Subtle brushed-aluminum horizontal hairline rule below header
     const float headerRuleY = 48.0f;
-    g.setColour(brass.withAlpha(0.30f));
+    g.setColour(brass.withAlpha(0.32f));
     g.drawLine(plate.getX() + 10.0f, headerRuleY, plate.getRight() - 10.0f, headerRuleY, 1.0f);
 
     // 3. Lounge plaque subtitle + live optical tremolo/vibrato jewel lamp

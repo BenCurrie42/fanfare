@@ -146,7 +146,7 @@ public:
     enableBtn.setClickingTogglesState(true);
     enableBtn.setColour(juce::TextButton::buttonOnColourId,
                         ThemeManager::get(Theme::Role::ok));
-    enableBtn.setTooltip("Enable or bypass Poloshirt on this rack slot");
+    enableBtn.setTooltip("Enable or bypass Poloshirt FM on this rack slot");
     enableBtn.onClick = [this] {
       const bool on = enableBtn.getToggleState();
       proc.enabled.store(on);
@@ -211,7 +211,7 @@ public:
     addAndMakeVisible(midiBtn);
 
     closeBtn.setButtonText("X");
-    closeBtn.setTooltip("Close Poloshirt editor");
+    closeBtn.setTooltip("Close Poloshirt FM editor");
     addAndMakeVisible(closeBtn);
 
     syncEnableButton();
@@ -256,10 +256,10 @@ public:
     g.fillRoundedRectangle(stripe.toFloat(), 1.5f);
     b.removeFromLeft(6);
 
-    auto titleBox = b.removeFromLeft(118);
+    auto titleBox = b.removeFromLeft(142);
     g.setColour(ThemeManager::get(Theme::Role::text));
     g.setFont(BoutiqueLookAndFeel::condensedFont(15.5f, 0.05f));
-    g.drawFittedText("POLOSHIRT  [S" + juce::String(chainSlotIndex + 1) + "]",
+    g.drawFittedText("POLOSHIRT FM  [S" + juce::String(chainSlotIndex + 1) + "]",
                      titleBox.removeFromTop(18),
                      juce::Justification::centredLeft, 1, 0.85f);
 
@@ -281,7 +281,7 @@ public:
 
   void resized() override {
     auto b = getLocalBounds();
-    brandArea = b.removeFromLeft(150);
+    brandArea = b.removeFromLeft(174);
     b.removeFromLeft(4);
 
     enableBtn.setBounds(b.removeFromLeft(86).reduced(1, 3));

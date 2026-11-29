@@ -17,6 +17,7 @@
 #include "../../../ThemeManager.h"
 #include "../B3OrganProcessor.h"
 #include "B3WalnutTextureData.h"
+#include "../../SynthFaceplatesData.h"
 
 namespace FanfareB3::Ui {
 
@@ -120,8 +121,8 @@ inline void drawBrushedBronzePanel(juce::Graphics &g, juce::Rectangle<float> are
   g.setColour(juce::Colour(0x88080402));
   g.fillRoundedRectangle(area.translated(0.0f, 1.5f), 4.0f);
 
-  juce::ColourGradient face(juce::Colour(0xFF28221D), area.getX(), area.getY(),
-                            juce::Colour(0xFF181410), area.getX(), area.getBottom(), false);
+  juce::ColourGradient face(juce::Colour(0xB828221D), area.getX(), area.getY(),
+                            juce::Colour(0xC8181410), area.getX(), area.getBottom(), false);
   g.setGradientFill(face);
   g.fillRoundedRectangle(area, 4.0f);
 
@@ -2036,23 +2037,30 @@ public:
       cachedShowKb = showKeyboard;
       juce::Graphics bg(cachedBgImage);
 
-      // Rich Vintage Walnut Cabinet Frame
-      FanfareB3::Ui::drawWalnutWood(bg, bounds, 7.0f, false);
+      // Custom Doo-B Walnut & Aged Bronze Hardware Faceplate
+      const auto fp = FanfareFaceplates::get(FanfareFaceplates::Id::DooB);
+      if (fp.isValid()) {
+        bg.saveState();
+        juce::Path clip;
+        clip.addRoundedRectangle(bounds, 7.0f);
+        bg.reduceClipRegion(clip);
+        bg.drawImage(fp, bounds, juce::RectanglePlacement::stretchToFit);
+        bg.setColour(juce::Colour(0x280A0603));
+        bg.fillRect(bounds);
+        bg.restoreState();
+      } else {
+        FanfareB3::Ui::drawWalnutWood(bg, bounds, 7.0f, false);
+      }
 
-      // Recessed console well
       const auto deck = bounds.reduced(11.0f, 6.0f);
-      FanfareB3::Ui::drawWalnutWood(bg, deck, 4.0f, true);
-      bg.setColour(juce::Colour(0x77D4A15C));
-      bg.drawRoundedRectangle(deck, 4.0f, 1.0f);
-
-      // Top bronze header rail strip
+      // Top bronze header rail strip (translucent so faceplate vents & lamp shine cleanly)
       const auto hdr = juce::Rectangle<float>(deck.getX() + 4.0f, deck.getY() + 3.0f,
                                               deck.getWidth() - 8.0f, 30.0f);
-      juce::ColourGradient hdrG(juce::Colour(0xFF28201A), hdr.getX(), hdr.getY(),
-                                juce::Colour(0xFF17120E), hdr.getX(), hdr.getBottom(), false);
+      juce::ColourGradient hdrG(juce::Colour(0xC828201A), hdr.getX(), hdr.getY(),
+                                juce::Colour(0xD417120E), hdr.getX(), hdr.getBottom(), false);
       bg.setGradientFill(hdrG);
       bg.fillRoundedRectangle(hdr, 3.0f);
-      bg.setColour(juce::Colour(0x55A78355));
+      bg.setColour(juce::Colour(0x66C89B54));
       bg.drawRoundedRectangle(hdr, 3.0f, 0.9f);
 
       // Outer cabinet shadow & brass highlight

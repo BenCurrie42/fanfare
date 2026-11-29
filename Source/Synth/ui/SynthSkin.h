@@ -47,7 +47,9 @@ inline void innerTopShadow(juce::Graphics &g, juce::Rectangle<float> r,
 inline void drawPlate(juce::Graphics &g, juce::Rectangle<float> r,
                       float corner) {
   const auto face = ThemeManager::get(Theme::Role::panel);
-  fillVertical(g, r, lift(face, 0.10f), sink(face, 0.26f), corner);
+  const float plateAlpha = isDark() ? 0.74f : 0.88f;
+  fillVertical(g, r, lift(face, 0.10f).withAlpha(plateAlpha),
+               sink(face, 0.26f).withAlpha(plateAlpha + 0.08f), corner);
   g.setColour(lift(face, 0.55f).withAlpha(isDark() ? 0.14f : 0.60f));
   g.fillRect(r.withHeight(1.0f).withY(r.getY() + 1.0f)
                .reduced(corner * 0.6f, 0.0f));

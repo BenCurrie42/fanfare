@@ -130,12 +130,12 @@ inline void paintHardwareCardFrame(juce::Graphics &g, juce::Rectangle<int> bound
                                    juce::Colour stripeColour = {},
                                    juce::Colour badgeColour = {}) {
   const auto b = bounds.toFloat();
-  g.setColour(ThemeManager::get(Theme::Role::panel));
+  g.setColour(ThemeManager::get(Theme::Role::panel).withAlpha(0.76f));
   g.fillRoundedRectangle(b, 3.0f);
 
   const auto headerRect = juce::Rectangle<float>(
       b.getX(), b.getY(), b.getWidth(), static_cast<float>(Metrics::kSectionHeaderHeight));
-  g.setColour(ThemeManager::get(Theme::Role::panelAlt));
+  g.setColour(ThemeManager::get(Theme::Role::panelAlt).withAlpha(0.84f));
   g.fillRoundedRectangle(headerRect, 3.0f);
 
   const juce::Colour topStripe =

@@ -218,7 +218,7 @@ public:
                      algNumRect, juce::Justification::centred, 1);
 
     const auto bf = bottomCardRect.toFloat();
-    g.setColour(ThemeManager::get(Theme::Role::panel));
+    g.setColour(ThemeManager::get(Theme::Role::panel).withAlpha(0.78f));
     g.fillRoundedRectangle(bf, 3.0f);
     g.setColour(ThemeManager::get(Theme::Role::border));
     g.drawRoundedRectangle(bf.reduced(0.5f), 3.0f, 1.0f);

@@ -119,7 +119,7 @@ public:
 
     // Subtitle
     const juce::String synthName =
-        customName.isNotEmpty() ? customName : (isFm ? "Poloshirt" : "Hairspray");
+        customName.isNotEmpty() ? customName : (isFm ? "Poloshirt FM" : "Hairspray Polysynth");
     const juce::String sub = "Strip: " + slot.getName() + "  |  " + synthName +
                              " [Socket " + juce::String(chainIndex + 1) + "]";
     g.setColour(ThemeManager::get(Theme::Role::textDim));

@@ -14,7 +14,7 @@ A rack-based Windows & macOS VST3 / AudioUnit host and MIDI router for playing l
 
 <br/>
 
-![Fanfare Live Mixer Interface](docs/fanfare_v1_7_1_console.jpg)
+![Fanfare Live Mixer Interface](docs/fanfare_v1_8_console.jpg)
 
 </div>
 
@@ -51,6 +51,8 @@ It's not a DAW. It's an instrument.
 1. **Install Fanfare.**
    - **Windows:** Install smoothly with no SmartScreen warning from the **[Microsoft Store](https://apps.microsoft.com/detail/9mw95413hg69?hl=en-US&gl=CA)**, or grab the latest `.exe` / `.msi` from **[GitHub Releases](https://github.com/openrig-host/fanfare/releases/latest)** (usually more current, as Microsoft certification takes a few days).
    - **macOS (New in v1.8!):** Grab the **Universal (`arm64` Apple Silicon + `x86_64` Intel)** `Fanfare.app` bundle from **[GitHub Releases](https://github.com/openrig-host/fanfare/releases/latest)** and drop it into Applications or your Desktop.
+     - **First-launch Gatekeeper note:** Because the GitHub release isn't Apple-notarized, macOS may say *"Fanfare cannot be opened because Apple cannot check it for malicious software."* To allow it: **Right-click (or Control-click) `Fanfare.app` → Open → Open**, or open **System Settings → Privacy & Security → Open Anyway**.
+     - **macOS Microphone Authorization:** macOS requires explicit Microphone permission before any audio app can receive audio from your USB audio interface (for `Monitor In` or full-duplex CoreAudio). Click **Allow** when macOS prompts *"Fanfare would like to access the microphone."* If you clicked Don't Allow or never saw the prompt, go to **System Settings → Privacy & Security → Microphone** and toggle **Fanfare** ON, then relaunch.
 2. **Set up audio and MIDI.** From the Startup Welcome screen or **`Rig → Audio & MIDI settings...`**, pick your **ASIO** driver (Windows) or **CoreAudio** interface (macOS) and enable your MIDI controller.
 3. **Load a song or fill a slot.** Pick a recent song on the Welcome screen, double-click a song in the left **Songs** sidebar, or click **`+`** on any channel strip slot to load a VST3 / AU plugin or any of Fanfare's 4 built-in instruments (**B3 Organ**, **HotelBar Electric Piano**, **BLEEP-216**, **CoplanDX**).
 4. **Set key ranges and MIDI mappings.** Open the strip **`...`** menu for **Note range & transpose**, or click **`CC`** to open the CC Assignment Manager and apply your global **Controller Profile**.
@@ -60,6 +62,8 @@ It's not a DAW. It's an instrument.
 ---
 
 ## What's New in v1.8: Native macOS, HotelBar Electric Pianos & Built-In FOH WAV Recorder
+
+![HotelBar Electric Piano — Room 73 Rhodes & Room 200A Wurlitzer](docs/hotelbar_ep.jpg)
 
 - **Native macOS Universal Build (`arm64` Apple Silicon + `x86_64` Intel).** Fanfare now runs natively on Mac! Built as a Universal binary with **CoreAudio & CoreMIDI**, full **VST3 and AudioUnit (AU)** plugin hosting, automatic **Windows-to-macOS VST3 song remapping** (bring your `.json` songs straight from Windows to Mac without rebuilding), macOS **App Nap / display-sleep prevention** (`IOPMAssertion`), native Mach/sysctl RAM telemetry, and clean macOS lifecycle handling.
 - **HotelBar Electric Piano Overhaul (`Room 73` Rhodes & `Room 200A` Wurlitzer).** A completely rebuilt, gig-ready physical-modeling electric piano built into every strip slot with zero external plugins:
