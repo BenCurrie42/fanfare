@@ -1,11 +1,25 @@
 # Building Fanfare from Source
 
-Fanfare is a **JUCE 8 / C++17** standalone Windows application. There are two
-ways to build it: the **Projucer → Visual Studio** route (full-featured, ASIO
-support) or the **CMake** route (no ASIO, CI-friendly). Both produce a single
-standalone `Fanfare.exe`.
+Fanfare is a **JUCE 8 / C++17** standalone **Windows & macOS** application.
+- **Windows:** Build via **Projucer → Visual Studio** (full-featured, ASIO support) or **CMake** (CI-friendly). Produces `Fanfare.exe`.
+- **macOS (v1.8+):** Build via **CMake + Ninja** as a **Universal (`arm64` + `x86_64`)** `Fanfare.app` bundle with CoreAudio, CoreMIDI, VST3, and AudioUnit (AU) support.
 
-## Requirements
+## macOS Build (Universal Apple Silicon + Intel)
+
+Requirements: Xcode Command Line Tools (`xcode-select --install`), CMake, Ninja (`brew install cmake ninja`), and JUCE 8 (e.g. `~/JUCE`).
+
+```bash
+cmake -B build-mac -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+  -DJUCE_ROOT="$HOME/JUCE"
+cmake --build build-mac --target Fanfare selftest -j
+ctest --test-dir build-mac --output-on-failure
+```
+
+This produces `build-mac/Fanfare_artefacts/Release/Fanfare.app`. If you have a code-signing certificate named `Fanfare Local Dev` in your Keychain (or pass `-DFANFARE_CODESIGN_IDENTITY="..."`), CMake automatically signs the bundle with `installer/macos/entitlements.plist`.
+
+## Windows Requirements
 
 1. **Visual Studio 2022 or 2026** (Community is fine) with the
    **Desktop development with C++** workload. No other workloads needed.

@@ -171,7 +171,11 @@ public:
         newSongBtn.setButtonText("New song");
         openSongBtn.setButtonText("Open song...");
         buildSongBtn.setButtonText("Build from strips...");
+#if JUCE_MAC
+        scanPluginsBtn.setButtonText("Scan VST3 / AU plug-ins...");
+#else
         scanPluginsBtn.setButtonText("Scan VST3 plug-ins...");
+#endif
 
         for (auto* b : {&newSongBtn, &openSongBtn, &buildSongBtn}) {
             setButtonRole(*b, ButtonRole::Standard);
@@ -255,8 +259,13 @@ public:
 
         const juce::String dot = juce::String::charToString(0x00B7);
         juce::String sub = "Version " OPENRIG_VERSION_STRING "  " + dot + "  Stage Engine  " + dot + "  ";
+#if JUCE_MAC
+        sub += (numPlugins > 0) ? (juce::String(numPlugins) + " VST3 / AU plug-ins")
+                                : juce::String("VST3 & AU Host");
+#else
         sub += (numPlugins > 0) ? (juce::String(numPlugins) + " VST3 plug-ins")
                                 : juce::String("VST3 Host");
+#endif
         g.setColour(t.textDim);
         g.setFont(BoutiqueLookAndFeel::monoFont(11.5f, false));
         g.drawText(sub, (int)(padX + 60.0f), (int)(topY + 25.0f), 450, 18,
@@ -465,14 +474,14 @@ private:
     void paintWhatsNew(juce::Graphics& g, juce::Rectangle<int> area, const Theme& t) const {
         struct Bullet { const char* title; const char* detail; };
         static constexpr Bullet kItems[] = {
-            {"Doo-B Organ & Low-CPU Convolution / DSP Engine",
-             "91-tonewheel B3 & Dual Leslie 122 in a walnut console - now with non-uniform IR convolution and fast-math DSP for much lower CPU."},
-            {"Snapshots Rail & Permanent Top Setlist Bar",
-             "Stationary far-right Snapshots Rail for instant 0 ms mix/mute/split recall with zero VST reloads, plus a permanent Top Setlist Bar."},
-            {"Stage Essentials: IEM Click, Backup Keys & Reset Audio",
-             "Built-in IEM-only Click Track & count-in, global Backup Keyboard Remap (channel/transpose/CC), and 1-second Reset Audio recovery."},
-            {"Hardened Real-Time Engine & Hybrid CPU Tuning",
-             "Lock-free RT audio path, hybrid P/E-core affinity, improved Stage Remote, plus onboard Hairspray analog, Poloshirt FM and HotelBar e-piano synths."},
+            {"Native macOS Universal Build (Apple Silicon & Intel)",
+             "First official macOS release! Native arm64 + x86_64 app with CoreAudio/CoreMIDI, VST3 & AU hosting, auto Windows song remapping, and App Nap prevention."},
+            {"HotelBar Electric Piano: Room 73 Rhodes & Room 200A Wurli",
+             "Physical-modeling EP with 2x-oversampled Faraday dipole & electrostatic reed engines, Tube Drive, Stereo Tremolo, 6-Stage Phaser, Chorus, Leslie 122, Delay & Room."},
+            {"Built-In FOH Main Output WAV Recorder & Audition Player",
+             "One-click 24-bit stereo WAV recording straight from the Master FOH send with live elapsed timer, Take Manager, playback scrubbing, rename, and Save As."},
+            {"Custom Synth Themes & Stage Stability Fixes",
+             "New hardware-inspired themes across B3, FM, Analog & EP synths, plus fixes for sidechain plugin crashes, plugin unload/replace freezes, macOS clean quit, and crash logs."},
         };
 
         int y = area.getY();
@@ -554,7 +563,11 @@ private:
         if (e.mods.isPopupMenu()) {
             juce::PopupMenu m;
             m.addItem(1, "Load song");
+#if JUCE_MAC
+            m.addItem(2, "Reveal in Finder");
+#else
             m.addItem(2, "Reveal in Explorer");
+#endif
             m.addSeparator();
             m.addItem(3, "Remove from recent list");
             juce::Component::SafePointer<StartupWelcomeModal> safeThis(this);

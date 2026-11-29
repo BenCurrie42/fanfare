@@ -1,27 +1,26 @@
-# Getting Started with Fanfare (Windows VST3 Host)
+# Getting Started with Fanfare (Windows & macOS VST3 / AU Host)
 
-Welcome to **Fanfare**! Fanfare is a standalone live performance VST3 host built specifically for Windows 10/11 x64. This guide walks you through your first 5 minutes with Fanfare, from downloading the standalone `.exe` to running your first live rig, hosting VST3 instruments, and tuning your Windows laptop for dropout-free stage performance.
+Welcome to **Fanfare**! Fanfare is a standalone live performance VST3 / AudioUnit host built for **Windows 10/11 x64** and **macOS Universal (Apple Silicon & Intel)**. This guide walks you through your first 5 minutes with Fanfare, from downloading the app to running your first live rig, playing the built-in instruments (**HotelBar Electric Piano**, **Fanfare B3 Organ**, **BLEEP-216**, **CoplanDX**), recording straight from FOH, and tuning your machine for dropout-free stage performance.
 
 ---
 
 ## 1. Download & Launch
 
-1. Go to the [Fanfare Releases Page](https://github.com/openrig-host/fanfare/releases/latest).
-2. Download `Fanfare.exe`.
-3. **No installation is required.** Place `Fanfare.exe` in any local folder on your Windows 10/11 PC and double-click to launch.
-4. **Stage Power Rule:** Always run your laptop plugged into its **AC power supply** during rehearsals and gigs. On battery power, Windows and laptop firmware aggressively downclock the CPU, sleep USB ports, and generate battery-polling interrupts that cause audio clicks.
+1. Go to the [Fanfare Releases Page](https://github.com/openrig-host/fanfare/releases/latest) (or the [Microsoft Store](https://apps.microsoft.com/detail/9mw95413hg69?hl=en-US&gl=CA) for signed Windows installs).
+2. **Windows:** Download `Fanfare.exe` (or the `.msi` installer). Place `Fanfare.exe` in any local folder and double-click to launch.
+3. **macOS (v1.8+):** Download the Universal `Fanfare.app` bundle (`arm64` + `x86_64`) and drag it to Applications or your Desktop.
+4. **Stage Power Rule:** Always run your laptop plugged into its **AC power supply** during rehearsals and gigs. On battery power, laptops aggressively downclock the CPU, sleep USB ports, and generate interrupts that cause audio clicks.
 
 ---
 
 ## 2. Initial Setup (Audio & MIDI)
 
-When Fanfare launches, the **Welcome Screen** gives you quick actions for creating or opening songs and scanning VST3s (reopen it anytime via **`Help → Welcome screen...`**). To configure your hardware, open **`Rig → Audio & MIDI settings...`** from the top menu bar (or click the **Settings** gear icon at the bottom of the left rail):
+When Fanfare launches, the **Welcome Screen** gives you quick actions for creating or opening songs and scanning VST3 / AU plugins (reopen it anytime via **`Help → Welcome screen...`**). To configure your hardware, open **`Rig → Audio & MIDI settings...`** from the top menu bar (or click the **Settings** gear icon at the bottom of the left rail):
 
-1. **Audio Settings (ASIO Recommended)**:
-   - Select **ASIO** as your audio device type.
-   - Choose your audio interface driver (for example, *Yamaha Steinberg USB ASIO*, *UMC ASIO Driver*, *Focusrite USB ASIO*, etc.).
+1. **Audio Settings (ASIO on Windows / CoreAudio on macOS)**:
+   - **Windows:** Select **ASIO** as your audio device type and choose your interface driver (for example, *Yamaha Steinberg USB ASIO*, *UMC ASIO Driver*, *Focusrite USB ASIO*). Fallback: **Windows Audio (WASAPI)**.
+   - **macOS:** Select your **CoreAudio** interface (or Built-in Output for rehearsal).
    - Set your sample rate (`44.1 kHz` or `48 kHz`) and buffer size (`128` to `256` samples for low-latency live play).
-   - *(Fallback)*: If you do not have an ASIO driver installed, select **Windows Audio (WASAPI)**.
 
 2. **MIDI Input Device**:
    - Enable your keyboard controller(s) in the same Audio & MIDI Settings dialog (for example, *Yamaha CK88*, *Roland RD-88*, *Impact LX61+*, *KeyLab Essential 88*).

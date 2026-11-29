@@ -80,7 +80,7 @@ jobs:
 
       - name: Build Fanfare & selftest
         run: |
-          cmake --build build-mac --parallel
+          cmake --build build-mac --parallel 2
 
       - name: Run CTest
         run: |

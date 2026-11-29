@@ -2,13 +2,13 @@
 
 # Fanfare
 
-### A Windows VST3 host for live performance 
+### A Windows & macOS VST3 / AU host for live performance
 
 [![Latest Release](https://img.shields.io/github/v/release/openrig-host/fanfare?sort=date&cacheSeconds=900&color=ed786a&label=Latest%20Release)](https://github.com/openrig-host/fanfare/releases/latest)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-blue.svg)](https://github.com/openrig-host/fanfare/releases)
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20Universal-blue.svg)](https://github.com/openrig-host/fanfare/releases)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
 
-A rack-based Windows VST3 host and MIDI router for playing live. No dropouts, no stuck notes, no failed song changes.
+A rack-based Windows & macOS VST3 / AudioUnit host and MIDI router for playing live. No dropouts, no stuck notes, no failed song changes.
 
 [Download](#download) · [Getting Started](GETTING_STARTED.md) · [Features](#features) · [How It Works](#how-it-works) · [VST3 Plugins](#vst3-plugins) · [Make It Yours](#make-it-yours)
 
@@ -28,7 +28,7 @@ A rack-based Windows VST3 host and MIDI router for playing live. No dropouts, no
 
 ## What is Fanfare?
 
-Fanfare is a Windows app that hosts VST3 instruments and effects in a fixed rack, the way hardware works. No virtual patch cables, no node graphs, no wires to drag around.
+Fanfare is a native **Windows & macOS** app that hosts VST3 (and AudioUnit on macOS) instruments and effects in a fixed rack, the way hardware works. No virtual patch cables, no node graphs, no wires to drag around.
 
 What it does on stage:
 
@@ -48,12 +48,30 @@ It's not a DAW. It's an instrument.
 
 ## Quick Start
 
-1. **Install Fanfare.** Either install smoothly with no SmartScreen warning from the **[Microsoft Store](https://apps.microsoft.com/detail/9mw95413hg69?hl=en-US&gl=CA)**, or grab the latest unsigned `.exe` / `.msi` from **[GitHub Releases](https://github.com/openrig-host/fanfare/releases/latest)** (usually more current, as Microsoft certification takes a few days).
-2. **Set up audio and MIDI.** From the Startup Welcome screen or **`Rig → Audio & MIDI settings...`**, pick your **ASIO** driver (or WASAPI) and enable your MIDI controller.
-3. **Load a song or fill a slot.** Pick a recent song on the Welcome screen, double-click a song in the left **Songs** sidebar, or click **`+`** on any channel strip slot to load a VST3.
+1. **Install Fanfare.**
+   - **Windows:** Install smoothly with no SmartScreen warning from the **[Microsoft Store](https://apps.microsoft.com/detail/9mw95413hg69?hl=en-US&gl=CA)**, or grab the latest `.exe` / `.msi` from **[GitHub Releases](https://github.com/openrig-host/fanfare/releases/latest)** (usually more current, as Microsoft certification takes a few days).
+   - **macOS (New in v1.8!):** Grab the **Universal (`arm64` Apple Silicon + `x86_64` Intel)** `Fanfare.app` bundle from **[GitHub Releases](https://github.com/openrig-host/fanfare/releases/latest)** and drop it into Applications or your Desktop.
+2. **Set up audio and MIDI.** From the Startup Welcome screen or **`Rig → Audio & MIDI settings...`**, pick your **ASIO** driver (Windows) or **CoreAudio** interface (macOS) and enable your MIDI controller.
+3. **Load a song or fill a slot.** Pick a recent song on the Welcome screen, double-click a song in the left **Songs** sidebar, or click **`+`** on any channel strip slot to load a VST3 / AU plugin or any of Fanfare's 4 built-in instruments (**B3 Organ**, **HotelBar Electric Piano**, **BLEEP-216**, **CoplanDX**).
 4. **Set key ranges and MIDI mappings.** Open the strip **`...`** menu for **Note range & transpose**, or click **`CC`** to open the CC Assignment Manager and apply your global **Controller Profile**.
 
-> The full walkthrough is in **[GETTING_STARTED.md](GETTING_STARTED.md)** and the 26-chapter **[Stage Survival Manual](https://openrig-host.github.io/fanfare/manual.html)**.
+> The full walkthrough is in **[GETTING_STARTED.md](GETTING_STARTED.md)** and the **[Stage Survival Manual](https://openrig-host.github.io/fanfare/manual.html)**.
+
+---
+
+## What's New in v1.8: Native macOS, HotelBar Electric Pianos & Built-In FOH WAV Recorder
+
+- **Native macOS Universal Build (`arm64` Apple Silicon + `x86_64` Intel).** Fanfare now runs natively on Mac! Built as a Universal binary with **CoreAudio & CoreMIDI**, full **VST3 and AudioUnit (AU)** plugin hosting, automatic **Windows-to-macOS VST3 song remapping** (bring your `.json` songs straight from Windows to Mac without rebuilding), macOS **App Nap / display-sleep prevention** (`IOPMAssertion`), native Mach/sysctl RAM telemetry, and clean macOS lifecycle handling.
+- **HotelBar Electric Piano Overhaul (`Room 73` Rhodes & `Room 200A` Wurlitzer).** A completely rebuilt, gig-ready physical-modeling electric piano built into every strip slot with zero external plugins:
+  - **Room 73 (Rhodes):** Phase-aligned clamped-free tine + coupled tonebar into a 2x-oversampled 3D magnetic dipole Faraday pickup — warm soft-velocity fundamental that swells into authentic tine bark at hard velocities, natural struck-tine decay, wooden keybed thump, glassy bell sparkle, and soft neoprene hammer attack.
+  - **Room 200A (Wurlitzer):** Odd-harmonic electrostatic reed & comb model calibrated for authentic 200A bite, velocity-gated reed bark, sweet upper-register rolloff, snappy damper release, and dual 4"x8" speaker voicing.
+  - **14 Vintage Controls & Onboard FX:** Symmetric 2x7 skirted-knob console (`VOLUME`, `TONE`, `BARK`, `DRIVE`, `DECAY`, `VEL CURVE`, `WIDTH`, `TREM RATE`, `TREM DEPTH`, `PHASER`, `CHORUS`, `LESLIE`, `DELAY`, `ROOM`) featuring 2x-oversampled asymmetric **Tube/Amp Drive**, optical stereo auto-pan **Tremolo**, 6-stage quadrature **Analog Phaser**, smooth **Juno Chorus**, full dual-rotor **Leslie 122** rotary speaker, warm tape **Ping-Pong Delay**, **Lush Room Reverb**, Mid/Side **Width**, and **12 factory presets** (*Mark II Ballad*, *Mark I Stage*, *Suitcase Trem*, *70s Phaser EP*, *Leslie Lounge*, *Bark City*, *Cranked Twin*, *Dyno EP*, *Wurli Clean*, *Wurli Bark*, *Wurli Leslie*, *Wurli Tremolo*).
+- **Built-In FOH Main Output WAV Recorder & Audition Player (`REC` / `WAV`).** Capture your live rehearsal, soundcheck, or gig straight from the **Master FOH send** with one click on **`REC`** at the bottom of the Master section. Writes lock-free **24-bit stereo WAV** files off the audio thread with a live elapsed timer, paired with a built-in **`WAV` Take Manager & Audition Player** (custom take naming, recordings folder chooser, play/pause/stop/scrub through FOH & IEM, Load external WAV, Save As, Rename, Delete, and Reveal in Finder/Explorer).
+- **Custom Synth UI Themes & Stage Stability Fixes.**
+  - Refreshed hardware-inspired UI themes across Fanfare's built-in synths (**B3 Organ**, **Poloshirt / CoplanDX FM**, **Hairspray / BLEEP-216**, and **HotelBar EP**).
+  - **4-in/2-out Sidechain Effect Crash Fix:** Effects exposing extra sidechain bus channels (such as NI Supercharger GT AU/VST3) now process safely in a wide scratch buffer with zeroed sidechain inputs.
+  - **Plugin Unload & Replace Deadlock Fix:** Deferred plugin teardown outside the audio callback lock eliminates CoreAudio/AppKit and audio-thread freezes when replacing or clearing a slot.
+  - **Clean macOS Exit & POSIX Crash Logger:** Fixed `AssetLoader` static teardown crash on macOS quit and added automatic POSIX signal backtrace logging (`~/Library/Fanfare/OpenRig_crash.txt`).
 
 ---
 
