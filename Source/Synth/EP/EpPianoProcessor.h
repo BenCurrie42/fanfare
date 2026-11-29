@@ -718,8 +718,8 @@ private:
         : (0.18f - 0.125f * rhHiOct);
     v->filterEnvDec = std::exp(-1.0f / (juce::jmax(0.035f, filtDecSec) * (float)sr));
 
-    // Smooth hammer-contact bloom (~1.0-2.4 ms)
-    const float atkSec = (wurli ? 0.0018f : 0.0022f) * (1.15f - 0.55f * velNorm) * (1.08f - 0.32f * noteNorm);
+    // Smooth hammer-contact bloom (softer 2.8-4.2 ms neoprene rise on Rhodes eliminates click!)
+    const float atkSec = (wurli ? 0.0018f : 0.0036f) * (1.15f - 0.50f * velNorm) * (1.08f - 0.25f * noteNorm);
     v->attackCoef = 1.0f - std::exp(-1.0f / (juce::jmax(0.00035f, atkSec) * (float)sr));
     if (!isRestrike) {
       v->attackEnv = 0.0f;
@@ -821,11 +821,11 @@ private:
       setPartial(7, 19.1f, (0.008f + 0.028f * velNorm) * (0.55f + 0.60f * toneParam),
                  0.014f, true);
 
-      // Crisp neoprene hammer-tip "tock" (gives soft & upper notes tactile wooden/felt attack!)
-      v->tockAmp = (0.018f + 0.032f * velNorm) * (0.65f + 0.35f * toneParam) * (0.85f + 0.45f * rhHiOct);
-      v->tockLpCoef = 1.0f - std::exp(-kTwoPi * (2600.0f + 1600.0f * noteNorm) / (float)sr);
-      v->tockHpCoef = 1.0f - std::exp(-kTwoPi * (850.0f + 600.0f * noteNorm) / (float)sr);
-      v->tockDec = std::exp(-1.0f / (0.0052f * (float)sr));
+      // Subtle warm neoprene hammer tap (quiet & rounded — zero harsh white-noise click!)
+      v->tockAmp = (0.004f + 0.011f * v2) * (0.65f + 0.35f * toneParam);
+      v->tockLpCoef = 1.0f - std::exp(-kTwoPi * (1400.0f + 700.0f * noteNorm) / (float)sr);
+      v->tockHpCoef = 1.0f - std::exp(-kTwoPi * (450.0f + 250.0f * noteNorm) / (float)sr);
+      v->tockDec = std::exp(-1.0f / (0.0065f * (float)sr));
 
       // Subtle bass hard-strike pitch overshoot
       const float bassFactor = juce::jlimit(0.0f, 1.0f, (54.0f - (float)note) / 24.0f);

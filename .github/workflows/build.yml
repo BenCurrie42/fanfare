@@ -31,7 +31,7 @@ jobs:
       - name: Configure CMake
         shell: pwsh
         run: |
-          cmake -B build-win -G "Visual Studio 17 2022" -A x64 -DJUCE_ROOT=C:/JUCE
+          cmake -B build-win -A x64 -DJUCE_ROOT=C:/JUCE
 
       - name: Build Fanfare & selftest
         shell: pwsh

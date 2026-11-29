@@ -75,6 +75,9 @@ public:
     FanfareLog::flushLog();
     splashScreen = nullptr;
     mainWindow = nullptr;
+    // Clear cached SVG Drawables BEFORE JUCE tears down CoreTextTypeface static registry
+    // (prevents static-destruction-order SIGABRT / "Fanfare Quit Unexpectedly" on macOS exit).
+    AssetLoader::getInstance().clearCache();
     SaveHistory::waitForPendingSnapshots(2500);
 
 #ifdef _WIN32
