@@ -45,26 +45,28 @@ juce::Typeface::Ptr BoutiqueLookAndFeel::getUiBoldTypeface() {
 }
 
 juce::Font BoutiqueLookAndFeel::condensedFont(float height, float kerning) {
+  const float scaledH = height * ThemeManager::getInstance().getFontScale();
   // Studio drops the engraved condensed caps: labels use the UI sans
   // (slightly smaller, since Source Sans is wider than Barlow Condensed).
   if (ThemeManager::isStudio()) {
     if (auto tf = getUiBoldTypeface())
-      return juce::Font(juce::FontOptions(tf).withHeight(height * 0.96f));
-    return juce::Font(juce::FontOptions(height * 0.96f, juce::Font::bold));
+      return juce::Font(juce::FontOptions(tf).withHeight(scaledH * 0.96f));
+    return juce::Font(juce::FontOptions(scaledH * 0.96f, juce::Font::bold));
   }
   if (auto tf = getCondensedTypeface()) {
-    return juce::Font(juce::FontOptions(tf).withHeight(height).withKerningFactor(kerning));
+    return juce::Font(juce::FontOptions(tf).withHeight(scaledH).withKerningFactor(kerning));
   }
-  return juce::Font(juce::FontOptions(height, juce::Font::bold).withKerningFactor(kerning));
+  return juce::Font(juce::FontOptions(scaledH, juce::Font::bold).withKerningFactor(kerning));
 }
 
 juce::Font BoutiqueLookAndFeel::uiFont(float height, bool bold) {
+  const float scaledH = height * ThemeManager::getInstance().getFontScale();
   const bool forceMediumOnBright = !ThemeManager::getInstance().active().dark && height <= 14.5f;
   const bool useBoldFace = bold || forceMediumOnBright;
   if (auto tf = useBoldFace ? getUiBoldTypeface() : getUiRegularTypeface()) {
-    return juce::Font(juce::FontOptions(tf).withHeight(height));
+    return juce::Font(juce::FontOptions(tf).withHeight(scaledH));
   }
-  return juce::Font(juce::FontOptions(height, useBoldFace ? juce::Font::bold : juce::Font::plain));
+  return juce::Font(juce::FontOptions(scaledH, useBoldFace ? juce::Font::bold : juce::Font::plain));
 }
 
 juce::Typeface::Ptr BoutiqueLookAndFeel::getMonoTypeface(bool bold) {
@@ -80,9 +82,10 @@ juce::Typeface::Ptr BoutiqueLookAndFeel::getMonoTypeface(bool bold) {
 // Numeric readouts (CPU, RAM, dB, value boxes): embedded JetBrains Mono for
 // tabular digits; falls back to Consolas if the embedded face fails to load.
 juce::Font BoutiqueLookAndFeel::monoFont(float height, bool bold) {
+  const float scaledH = height * ThemeManager::getInstance().getFontScale();
   if (auto tf = getMonoTypeface(bold))
-    return juce::Font(juce::FontOptions(tf).withHeight(height));
-  return juce::Font(juce::FontOptions("Consolas", height, bold ? juce::Font::bold : juce::Font::plain));
+    return juce::Font(juce::FontOptions(tf).withHeight(scaledH));
+  return juce::Font(juce::FontOptions("Consolas", scaledH, bold ? juce::Font::bold : juce::Font::plain));
 }
 
 juce::Label *BoutiqueLookAndFeel::createSliderTextBox(juce::Slider &slider) {

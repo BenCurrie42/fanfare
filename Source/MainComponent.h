@@ -12,6 +12,7 @@
 #include "Synth/Fm/ui/FmSynthComponent.h"
 #include "Synth/B3/ui/B3OrganComponent.h"
 #include "Synth/EP/ui/EpPianoComponent.h"
+#include "PedalboardComponent.h"
 #include "MasterWavRecorderModal.h"
 #include "ResourceInspectorModal.h"
 #include "RigDoctorModal.h"
@@ -197,6 +198,7 @@ private:
   std::unique_ptr<FmSynthComponent> fmOverlay;
   std::unique_ptr<B3OrganComponent> b3Overlay;
   std::unique_ptr<EpPianoComponent> epOverlay;
+  std::unique_ptr<Fanfare::PedalboardComponent> pedalboardOverlay;
   std::unique_ptr<MasterWavRecorderModal> wavRecorderOverlay;
   std::unique_ptr<LoadingOverlay> loadingOverlay;
   std::unique_ptr<MissingPluginsToast> missingPluginsToast;
@@ -334,6 +336,7 @@ private:
   // Plugin window management
   void openExternalPluginEditor(juce::AudioPluginInstance* plugin, const juce::String& title);
   void closePluginWindowForInstance(juce::AudioPluginInstance* instance);
+  void openPedalboardOverlay(int slotIndex, int chainIndex);
   void closePluginWindowsForSlot(RackSlot* slot);
   void closeOrphanedPluginWindows();
   void closeAllPluginWindows();

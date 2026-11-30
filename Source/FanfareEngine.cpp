@@ -997,13 +997,16 @@ void FanfareEngine::loadPluginList()
         pObj->setProperty("enabled", cs.enabled.load());
         if (int layerCh = cs.midiChannel.load(); layerCh != 0)
           pObj->setProperty("midiChannel", juce::jlimit(0, 16, layerCh));
+        if (cs.parallel.load())
+          pObj->setProperty("parallel", true);
       };
+      st->setProperty("visibleChainSlots", s->getVisibleChainSlots());
       juce::Array<juce::var> chainNodes;
       for (int pIdx = 0; pIdx < s->getChainSize(); ++pIdx) {
         auto plugin = s->getPluginInstance(pIdx);
         if (plugin) {
           auto pluginVar = getPluginVar(plugin);
-          if (pIdx < 3 && pluginVar.isObject())
+          if (pIdx < RackSlot::kMaxChainSlots && pluginVar.isObject())
             writeChainMeta(pluginVar.getDynamicObject(), s->getChainSlotSettings(pIdx));
           chainNodes.add(pluginVar);
         } else if (pIdx < 3 && s->isChainSlotSynth(pIdx)) {
@@ -1028,6 +1031,12 @@ void FanfareEngine::loadPluginList()
           auto* pObj = new juce::DynamicObject();
           pObj->setProperty("isEp", true);
           pObj->setProperty("epState", s->getEpPiano(pIdx).getState());
+          writeChainMeta(pObj, s->getChainSlotSettings(pIdx));
+          chainNodes.add(juce::var(pObj));
+        } else if (pIdx < RackSlot::kMaxChainSlots && s->isChainSlotPedalboard(pIdx)) {
+          auto* pObj = new juce::DynamicObject();
+          pObj->setProperty("isPedalboard", true);
+          pObj->setProperty("pedalboardState", s->getPedalboard(pIdx).getState());
           writeChainMeta(pObj, s->getChainSlotSettings(pIdx));
           chainNodes.add(juce::var(pObj));
         } else if (pIdx < 3 && s->isChainSlotMidiOut(pIdx)) {
@@ -1444,6 +1453,9 @@ void FanfareEngine::applyRig(const juce::var &rig)
                 restoreB3ExtPluginsForSlot(s);
               } else if (isEp && p < 3) {
                 s->setChainSlotEp(p, true, pv.getProperty("epState", juce::var()));
+              } else if ((bool)pv.getProperty("isPedalboard", false) && p < RackSlot::kMaxChainSlots) {
+                s->setChainSlotPedalboard(p, true);
+                applyPedalboardState(i, p, pv.getProperty("pedalboardState", juce::var()));
               } else if (isMo && moDev.isNotEmpty()) {
                 // MIDI OUT destination: open the device and bind this chain slot.
                 int devIdx = getOrCreateMidiOutput(moDev);
@@ -1458,24 +1470,32 @@ void FanfareEngine::applyRig(const juce::var &rig)
                 s->clearChainSlotB3(p);
               }
               // Per-instrument stacking settings
-              if (p < 3) {
+              if (p < RackSlot::kMaxChainSlots) {
                 auto& cs = s->getChainSlotSettings(p);
                 cs.lowNote.store((int)pv.getProperty("lowNote", 0));
                 cs.highNote.store((int)pv.getProperty("highNote", 127));
                 cs.level.store((float)pv.getProperty("level", 1.0));
                 cs.enabled.store((bool)pv.getProperty("enabled", true));
                 cs.midiChannel.store(juce::jlimit(0, 16, (int)pv.getProperty("midiChannel", 0)));
+                cs.parallel.store((bool)pv.getProperty("parallel", false));
               }
-            } else if (p < 3) {
-              s->clearChainSlotMidiOut(p);
-              s->clearChainSlotSynth(p);
-              s->clearChainSlotFm(p);
-              s->clearChainSlotB3(p);
+            } else if (p < RackSlot::kMaxChainSlots) {
+              if (p < 3) {
+                s->clearChainSlotMidiOut(p);
+                s->clearChainSlotSynth(p);
+                s->clearChainSlotFm(p);
+                s->clearChainSlotB3(p);
+                s->clearChainSlotEp(p);
+              }
               s->getChainSlotSettings(p).midiChannel.store(0);
+              s->getChainSlotSettings(p).parallel.store(false);
             }
           }
-          for (int p = chainArr->size(); p < 3; ++p)
+          s->setVisibleChainSlots(juce::jmax((int)v.getProperty("visibleChainSlots", 3), (int)chainArr->size()));
+          for (int p = chainArr->size(); p < RackSlot::kMaxChainSlots; ++p) {
             s->getChainSlotSettings(p).midiChannel.store(0);
+            s->getChainSlotSettings(p).parallel.store(false);
+          }
         } else {
           for (int p = 0; p < 3; ++p)
             s->getChainSlotSettings(p).midiChannel.store(0);
@@ -1797,6 +1817,7 @@ Fanfare::SongSlot FanfareEngine::exportSlot(int slotIdx)
     songSlot.name = s->getName();
     songSlot.iconIndex = s->getIconIndex();
     songSlot.channelColor = s->getChannelColor();
+    songSlot.visibleChainSlots = s->getVisibleChainSlots();
     songSlot.level = s->getChannelLevel();
     songSlot.fohEnabled = s->isFohEnabled();
     songSlot.iemEnabled = s->isIemEnabled();
@@ -1906,6 +1927,7 @@ Fanfare::SongSlot FanfareEngine::exportSlot(int slotIdx)
       ps.level = cs.level.load();
       ps.enabled = cs.enabled.load();
       ps.midiChannel = cs.midiChannel.load();
+      ps.parallel = cs.parallel.load();
       // MIDI OUT target (mutually exclusive with a plugin instance)
       ps.isMidiOut = s->isChainSlotMidiOut(pIdx);
       ps.midiOutDevice = s->getChainSlotMidiOutIdentifier(pIdx);
@@ -1922,9 +1944,13 @@ Fanfare::SongSlot FanfareEngine::exportSlot(int slotIdx)
       ps.isEp = s->isChainSlotEp(pIdx);
       if (ps.isEp)
         ps.epState = s->getEpPiano(pIdx).getState();
+      ps.isPedalboard = s->isChainSlotPedalboard(pIdx);
+      if (ps.isPedalboard)
+        ps.pedalboardState = s->getPedalboard(pIdx).getState();
       songSlot.chain.push_back(ps);
     }
 
+    songSlot.visibleChainSlots = s->getVisibleChainSlots();
     return songSlot;
   }
 
@@ -2060,6 +2086,9 @@ void FanfareEngine::importSlot(int slotIdx, const Fanfare::SongSlot& songSlot)
         restoreB3ExtPluginsForSlot(s);
       } else if (p < 3 && songSlot.chain[p].isEp) {
         s->setChainSlotEp(p, true, songSlot.chain[p].epState);
+      } else if (p < RackSlot::kMaxChainSlots && songSlot.chain[p].isPedalboard) {
+        s->setChainSlotPedalboard(p, true);
+        applyPedalboardState(slotIdx, p, songSlot.chain[p].pedalboardState);
       } else if (songSlot.chain[p].isMidiOut && songSlot.chain[p].midiOutDevice.isNotEmpty()) {
         // MIDI OUT destination takes over this chain slot.
         const auto& ps = songSlot.chain[p];
@@ -2108,16 +2137,20 @@ void FanfareEngine::importSlot(int slotIdx, const Fanfare::SongSlot& songSlot)
     }
 
     // Apply per-instrument stacking settings (note range, level, enable)
-    for (int p = 0; p < (int)songSlot.chain.size() && p < 3; ++p) {
+    s->setVisibleChainSlots(juce::jmax(songSlot.visibleChainSlots, (int)songSlot.chain.size()));
+    for (int p = 0; p < (int)songSlot.chain.size() && p < RackSlot::kMaxChainSlots; ++p) {
       auto& cs = s->getChainSlotSettings(p);
       cs.lowNote.store(songSlot.chain[p].lowNote);
       cs.highNote.store(songSlot.chain[p].highNote);
       cs.level.store(songSlot.chain[p].level);
       cs.enabled.store(songSlot.chain[p].enabled);
       cs.midiChannel.store(juce::jlimit(0, 16, songSlot.chain[p].midiChannel));
+      cs.parallel.store(songSlot.chain[p].parallel);
     }
-    for (int p = (int)songSlot.chain.size(); p < 3; ++p)
+    for (int p = (int)songSlot.chain.size(); p < RackSlot::kMaxChainSlots; ++p) {
       s->getChainSlotSettings(p).midiChannel.store(0);
+      s->getChainSlotSettings(p).parallel.store(false);
+    }
 
     // Re-resolve CC mappings now that the plugin chain is loaded — the
     // mappings were restored above, before the plugin swap, so their cached
@@ -3406,6 +3439,139 @@ bool FanfareEngine::findPrimaryPluginDescription(const juce::String &rawPath,
     } else {
       if (callback) callback(false, errorMessage);
     }
+  }
+
+  void FanfareEngine::loadPluginIntoPedalboardSlot(
+      int slotIndex, int chainIndex, int pedalIndex, int pluginIndex,
+      std::function<void(bool, const juce::String &)> callback) {
+    bool isAux = (slotIndex >= 100);
+    int realIdx = isAux ? (slotIndex - 100) : slotIndex;
+    auto &slotVec = isAux ? auxReturns : slots;
+
+    if (realIdx < 0 || realIdx >= (int)slotVec.size() || chainIndex < 0 ||
+        chainIndex >= RackSlot::kMaxChainSlots || pedalIndex < 0 ||
+        pedalIndex >= Fanfare::PedalboardProcessor::kMaxPedals) {
+      if (callback) callback(false, "Invalid Pedalboard slot indices");
+      return;
+    }
+
+    auto *slot = slotVec[(size_t)realIdx].get();
+    auto &pb = slot->getPedalboard(chainIndex);
+
+    if (pluginIndex == -1) {
+      std::unique_ptr<juce::AudioPluginInstance> oldPlugin;
+      {
+        juce::ScopedLock sl(lock);
+        oldPlugin = pb.clearPedal(pedalIndex);
+      }
+      if (oldPlugin) {
+        if (onBeforePluginDestroyed)
+          onBeforePluginDestroyed(oldPlugin.get());
+        FanfareLog::safeExecutePluginCall([&]() {
+          oldPlugin->releaseResources();
+          oldPlugin.reset();
+        }, "Pedalboard oldPlugin releaseResources/reset");
+      }
+      if (callback) callback(true, "");
+      return;
+    }
+
+    if (pluginIndex < 0 || pluginIndex >= (int)availablePlugins.size()) {
+      if (callback) callback(false, "Invalid plugin index");
+      return;
+    }
+
+    const juce::String pluginPath = availablePlugins[(size_t)pluginIndex].path;
+    const juce::String pluginName = availablePlugins[(size_t)pluginIndex].name;
+    juce::PluginDescription desc;
+    juce::String errorMessage;
+    auto instance = createPreparedInteractiveInstance(pluginPath, desc, errorMessage);
+    if (instance) {
+      std::unique_ptr<juce::AudioPluginInstance> oldPlugin;
+      {
+        juce::ScopedLock sl(lock);
+        oldPlugin = pb.setPedalPlugin(pedalIndex, std::move(instance), pluginName,
+                                      pluginPath, desc.uniqueId);
+      }
+      if (oldPlugin) {
+        if (onBeforePluginDestroyed)
+          onBeforePluginDestroyed(oldPlugin.get());
+        FanfareLog::safeExecutePluginCall([&]() {
+          oldPlugin->releaseResources();
+          oldPlugin.reset();
+        }, "Pedalboard oldPlugin releaseResources/reset");
+      }
+      if (callback) callback(true, "");
+    } else {
+      if (callback) callback(false, errorMessage);
+    }
+  }
+
+  void FanfareEngine::applyPedalboardState(int slotIndex, int chainIndex,
+                                           const juce::var &state,
+                                           std::function<void()> onDone) {
+    bool isAux = (slotIndex >= 100);
+    int realIdx = isAux ? (slotIndex - 100) : slotIndex;
+    auto &slotVec = isAux ? auxReturns : slots;
+    if (realIdx < 0 || realIdx >= (int)slotVec.size() || chainIndex < 0 ||
+        chainIndex >= RackSlot::kMaxChainSlots) {
+      if (onDone) onDone();
+      return;
+    }
+    auto *slot = slotVec[(size_t)realIdx].get();
+    auto &pb = slot->getPedalboard(chainIndex);
+    pb.clearAll();
+    if (!state.isObject()) {
+      pb.enabled.store(true);
+      if (onDone) onDone();
+      return;
+    }
+    pb.setCurrentPresetName(state.getProperty("presetName", "Default Board").toString(), false);
+    pb.enabled.store((bool)state.getProperty("enabled", true));
+    if (auto *arr = state.getProperty("pedals", juce::var()).getArray()) {
+      for (int i = 0; i < arr->size() && i < Fanfare::PedalboardProcessor::kMaxPedals; ++i) {
+        const auto &po = arr->getReference(i);
+        if (!po.isObject()) continue;
+        const juce::String nativeId = po.getProperty("nativeId", "").toString();
+        const bool en = (bool)po.getProperty("enabled", true);
+        const bool par = (bool)po.getProperty("parallel", false);
+        const float mix = (float)po.getProperty("mix", 0.65);
+        if (nativeId.isNotEmpty()) {
+          auto nt = Fanfare::PedalboardProcessor::nativeFxFromId(nativeId);
+          if (nt != Fanfare::PedalboardProcessor::NativeFxType::None) {
+            pb.setPedalNativeFx(i, nt);
+            pb.setPedalEnabled(i, en);
+            pb.setPedalParallel(i, par);
+            pb.setPedalMix(i, mix);
+          }
+        } else {
+          const juce::String rawPath = po.getProperty("path", "").toString();
+          const juce::String name = po.getProperty("name", "").toString();
+          const juce::String b64 = po.getProperty("state", "").toString();
+          const juce::String resolved = resolvePluginPathForCurrentPlatform(rawPath);
+          if (resolved.isNotEmpty()) {
+            juce::PluginDescription desc;
+            juce::String err;
+            auto inst = createPreparedInteractiveInstance(resolved, desc, err);
+            if (inst) {
+              if (b64.isNotEmpty()) {
+                juce::MemoryBlock mb;
+                if (mb.fromBase64Encoding(b64) && mb.getSize() > 0)
+                  inst->setStateInformation(mb.getData(), (int)mb.getSize());
+              }
+              pb.setPedalPlugin(i, std::move(inst),
+                                name.isNotEmpty() ? name : desc.name,
+                                resolved, desc.uniqueId);
+              pb.setPedalEnabled(i, en);
+              pb.setPedalParallel(i, par);
+              pb.setPedalMix(i, mix);
+            }
+          }
+        }
+      }
+    }
+    pb.setCurrentPresetName(state.getProperty("presetName", "Default Board").toString(), false);
+    if (onDone) onDone();
   }
 
   void FanfareEngine::restoreB3ExtPluginsForSlot(RackSlot *slot) {

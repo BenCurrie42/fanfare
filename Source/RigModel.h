@@ -44,6 +44,13 @@ struct PluginState {
     // Built-in HotelBar E-piano instance in this chain slot (0..2).
     bool isEp = false;
     juce::var epState;
+
+    // Built-in 12-slot Pedalboard FX chain
+    bool isPedalboard = false;
+    juce::var pedalboardState;
+
+    // Parallel FX blend (false = Series in-place, true = Parallel wet blend)
+    bool parallel = false;
 };
 
 struct CCMapping {
@@ -153,6 +160,7 @@ struct SongSlot {
     FmSettings fm;
 
     std::vector<PluginState> chain;
+    int visibleChainSlots = 3;
 };
 
 using SlotState = ::SlotState;

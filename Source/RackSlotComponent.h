@@ -224,7 +224,7 @@ private:
   // Studio "After" layout state & widgets
   bool isFocused = false;
   int selectedLayer = 0;
-  float layerFlashAlpha[3]{0.0f, 0.0f, 0.0f};
+  float layerFlashAlpha[RackSlot::kMaxChainSlots]{};
   int draggingRangeHandle = 0; // 0 = none, 1 = low, 2 = high
 
   juce::Slider layerTrimSlider;
@@ -246,9 +246,9 @@ private:
   juce::Rectangle<int> studioSetupBtnBounds;
   juce::Rectangle<int> studioRangeBarBounds;
   juce::Rectangle<int> studioStackBounds;
-  juce::Rectangle<int> studioLayerRowBounds[3];
-  juce::Rectangle<int> studioLayerEditBounds[3];
-  juce::Rectangle<int> studioLayerEnableBounds[3];
+  juce::Rectangle<int> studioLayerRowBounds[RackSlot::kMaxChainSlots];
+  juce::Rectangle<int> studioLayerEditBounds[RackSlot::kMaxChainSlots];
+  juce::Rectangle<int> studioLayerEnableBounds[RackSlot::kMaxChainSlots];
   juce::Rectangle<int> studioSelRangeBounds;
 
   void syncFocusedLayerControls();

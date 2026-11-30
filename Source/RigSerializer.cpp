@@ -81,6 +81,7 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
             ps.level = (float)v.getProperty("level", 1.0);
             ps.enabled = (bool)v.getProperty("enabled", true);
             ps.midiChannel = (int)v.getProperty("midiChannel", 0);
+            ps.parallel = (bool)v.getProperty("parallel", false);
             ps.isMidiOut = v.getProperty("isMidiOut", false);
             ps.midiOutDevice = v.getProperty("midiOutDevice", "").toString();
             ps.midiOutChannel = (int)v.getProperty("midiOutChannel", 1);
@@ -92,6 +93,8 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
             ps.b3State = v.getProperty("b3State", juce::var());
             ps.isEp = (bool)v.getProperty("isEp", false);
             ps.epState = v.getProperty("epState", juce::var());
+            ps.isPedalboard = (bool)v.getProperty("isPedalboard", false);
+            ps.pedalboardState = v.getProperty("pedalboardState", juce::var());
         }
         return ps;
     };
@@ -137,6 +140,7 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
             slot.swapB = cv.getProperty("swapB", -1);
             slot.midiChannelOverride = cv.getProperty("midiChannel", -1);
             slot.outputTarget = cv.getProperty("outputTarget", -1);
+            slot.visibleChainSlots = juce::jlimit(3, 12, (int)cv.getProperty("visibleChainSlots", 3));
 
             juce::String ccList = cv.getProperty("allowedCCs", "64").toString();
             juce::StringArray toks;
@@ -348,6 +352,8 @@ juce::var RigSerializer::songToVar(const Song& song) {
         o->setProperty("enabled", ps.enabled);
         if (ps.midiChannel != 0)
             o->setProperty("midiChannel", ps.midiChannel);
+        if (ps.parallel)
+            o->setProperty("parallel", true);
         o->setProperty("isMidiOut", ps.isMidiOut);
         o->setProperty("midiOutDevice", ps.midiOutDevice);
         o->setProperty("midiOutChannel", ps.midiOutChannel);
@@ -363,6 +369,9 @@ juce::var RigSerializer::songToVar(const Song& song) {
         o->setProperty("isEp", ps.isEp);
         if (ps.epState.isObject())
             o->setProperty("epState", ps.epState);
+        o->setProperty("isPedalboard", ps.isPedalboard);
+        if (ps.pedalboardState.isObject())
+            o->setProperty("pedalboardState", ps.pedalboardState);
         return juce::var(o);
     };
 
@@ -418,6 +427,8 @@ juce::var RigSerializer::songToVar(const Song& song) {
         st->setProperty("swapB", s.swapB);
         st->setProperty("midiChannel", s.midiChannelOverride);
         st->setProperty("outputTarget", s.outputTarget);
+        if (s.visibleChainSlots != 3)
+            st->setProperty("visibleChainSlots", s.visibleChainSlots);
 
         auto* stripObj = new juce::DynamicObject();
         writeStripToObject(*stripObj, s.strip, true);
@@ -500,7 +511,7 @@ juce::var RigSerializer::songToVar(const Song& song) {
 
         juce::Array<juce::var> chainNodes;
         for (const auto& ps : s.chain) {
-            if (ps.path.isNotEmpty() || ps.isMidiOut || ps.isSynth || ps.isFm || ps.isB3 || ps.isEp)
+            if (ps.path.isNotEmpty() || ps.isMidiOut || ps.isSynth || ps.isFm || ps.isB3 || ps.isEp || ps.isPedalboard)
                 chainNodes.add(writePluginState(ps));
             else
                 chainNodes.add(juce::var());
@@ -592,6 +603,8 @@ juce::var RigSerializer::serializeStripVar(const SongSlot& slot) {
         o->setProperty("enabled", ps.enabled);
         if (ps.midiChannel != 0)
             o->setProperty("midiChannel", ps.midiChannel);
+        if (ps.parallel)
+            o->setProperty("parallel", true);
         o->setProperty("isMidiOut", ps.isMidiOut);
         o->setProperty("midiOutDevice", ps.midiOutDevice);
         o->setProperty("midiOutChannel", ps.midiOutChannel);
@@ -607,6 +620,9 @@ juce::var RigSerializer::serializeStripVar(const SongSlot& slot) {
         o->setProperty("isEp", ps.isEp);
         if (ps.epState.isObject())
             o->setProperty("epState", ps.epState);
+        o->setProperty("isPedalboard", ps.isPedalboard);
+        if (ps.pedalboardState.isObject())
+            o->setProperty("pedalboardState", ps.pedalboardState);
         return juce::var(o);
     };
 
@@ -642,6 +658,8 @@ juce::var RigSerializer::serializeStripVar(const SongSlot& slot) {
     st->setProperty("swapB", slot.swapB);
     st->setProperty("midiChannel", slot.midiChannelOverride);
     st->setProperty("outputTarget", slot.outputTarget);
+    if (slot.visibleChainSlots != 3)
+        st->setProperty("visibleChainSlots", slot.visibleChainSlots);
 
     auto* stripObj = new juce::DynamicObject();
     writeStripToObject(*stripObj, slot.strip, true);
@@ -784,6 +802,7 @@ bool RigSerializer::parseStripVar(const juce::var& cv, SongSlot& outSlot) {
     outSlot.swapB = cv.getProperty("swapB", -1);
     outSlot.midiChannelOverride = cv.getProperty("midiChannel", -1);
     outSlot.outputTarget = cv.getProperty("outputTarget", -1);
+    outSlot.visibleChainSlots = juce::jlimit(3, 12, (int)cv.getProperty("visibleChainSlots", 3));
 
     juce::String ccListStr = cv.getProperty("allowedCCs", "64").toString();
     juce::StringArray toks;
@@ -908,6 +927,8 @@ bool RigSerializer::parseStripVar(const juce::var& cv, SongSlot& outSlot) {
                 ps.b3State = pv.getProperty("b3State", juce::var());
                 ps.isEp = (bool)pv.getProperty("isEp", false);
                 ps.epState = pv.getProperty("epState", juce::var());
+                ps.isPedalboard = (bool)pv.getProperty("isPedalboard", false);
+                ps.pedalboardState = pv.getProperty("pedalboardState", juce::var());
             }
             outSlot.chain.push_back(ps);
         }

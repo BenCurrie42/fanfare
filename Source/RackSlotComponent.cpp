@@ -1001,7 +1001,7 @@ void RackSlotComponent::timerCallback() {
   const bool hadMidi = slot.getAndClearMidiActivity();
   if (hadMidi || lastNote >= 0) {
     midiLed.flash();
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < slot.getVisibleChainSlots(); ++i) {
       if (getLayerDisplayName(i).isNotEmpty()) {
         const auto &cs = slot.getChainSlotSettings(i);
         if (cs.enabled.load()) {
@@ -1012,7 +1012,7 @@ void RackSlotComponent::timerCallback() {
     }
   }
   bool flashActive = false;
-  for (int i = 0; i < 3; ++i) {
+  for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
     if (layerFlashAlpha[i] > 0.02f) {
       layerFlashAlpha[i] *= 0.70f;
       flashActive = true;
@@ -1525,12 +1525,12 @@ void RackSlotComponent::paint(juce::Graphics &g) {
 
       g.setColour(t.textFaint);
       g.setFont(BoutiqueLookAndFeel::condensedFont(9.0f, 0.08f));
-      g.drawText(juce::String::fromUTF8("LAYERS \xc2\xb7 1\xe2\x80\x93" "3"),
+      g.drawText(juce::String::fromUTF8("LAYERS \xc2\xb7 1\xe2\x80\x93" "4"),
                  (int)sb.getX() + 5, (int)sb.getY() + 3, (int)sb.getWidth() - 10, 12,
                  juce::Justification::centredLeft, false);
 
       const bool showRangeCol = getWidth() >= 126;
-      for (int i = 0; i < 3; ++i) {
+      for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
         auto row = studioLayerRowBounds[i];
         if (row.isEmpty()) continue;
         const juce::String lName = getLayerDisplayName(i);
@@ -1595,6 +1595,16 @@ void RackSlotComponent::paint(juce::Graphics &g) {
           g.drawText(midiNoteName(cs.lowNote.load()) + "-" + midiNoteName(cs.highNote.load()),
                      rngRect, juce::Justification::centredRight, false);
           nameRight -= (rngW + 2);
+        }
+
+        if (!empty && cs.parallel.load()) {
+          auto pBadge = juce::Rectangle<int>(nameRight - 14, row.getY() + 3, 13, row.getHeight() - 6);
+          g.setColour(t.iem.withAlpha(0.22f));
+          g.fillRoundedRectangle(pBadge.toFloat(), 2.0f);
+          g.setColour(t.iem);
+          g.setFont(BoutiqueLookAndFeel::monoFont(7.5f, true));
+          g.drawText("P", pBadge, juce::Justification::centred, false);
+          nameRight -= 16;
         }
 
         auto nameRect = juce::Rectangle<int>(nameLeft, row.getY() + 2,
@@ -1916,20 +1926,20 @@ void RackSlotComponent::resized() {
     // Synchronize inner bounds bottom with bounds bottom
     inner = inner.withBottom(bounds.getBottom());
 
-    // 5. Inline Layers Stack (LAYERS · 1–3)
+    // 5. Fixed 4-slot Inline Layers Stack (LAYERS · 1–4) — keeps all 24 strip faders level!
     if (!isReturn && !isMonitorIn) {
-      const int stackH = isFocused ? 246 : 104;
-      studioStackBounds = inner.removeFromBottom(juce::jmin(stackH, juce::jmax(104, inner.getHeight() - 80)));
+      const int stackH = isFocused ? 254 : 114;
+      studioStackBounds = inner.removeFromBottom(juce::jmin(stackH, juce::jmax(114, inner.getHeight() - 80)));
       auto sb = studioStackBounds.reduced(4, 3);
-      sb.removeFromTop(14); // "LAYERS · 1–3" header
-      for (int i = 0; i < 3; ++i) {
-        studioLayerRowBounds[i] = sb.removeFromTop(26);
-        if (i < 2)
+      sb.removeFromTop(14); // "LAYERS · 1–4" header
+      for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
+        studioLayerRowBounds[i] = sb.removeFromTop(21);
+        if (i + 1 < RackSlot::kMaxChainSlots)
           sb.removeFromTop(2);
         auto r = studioLayerRowBounds[i];
-        studioLayerEnableBounds[i] = r.removeFromRight(18).reduced(0, 3);
+        studioLayerEnableBounds[i] = r.removeFromRight(18).reduced(0, 2);
         r.removeFromRight(2);
-        studioLayerEditBounds[i] = r.removeFromRight(22).reduced(0, 3);
+        studioLayerEditBounds[i] = r.removeFromRight(22).reduced(0, 2);
       }
       if (isFocused) {
         sb.removeFromTop(4);
@@ -1958,7 +1968,7 @@ void RackSlotComponent::resized() {
     } else {
       studioStackBounds = {};
       studioSelRangeBounds = {};
-      for (int i = 0; i < 3; ++i) {
+      for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
         studioLayerRowBounds[i] = {};
         studioLayerEditBounds[i] = {};
         studioLayerEnableBounds[i] = {};
@@ -2277,9 +2287,30 @@ void RackSlotComponent::mouseDown(const juce::MouseEvent &e) {
       draggingRangeHandle = (std::abs(pos.x - lx) <= std::abs(pos.x - hx)) ? 1 : 2;
       return;
     }
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
       if (!studioLayerRowBounds[i].contains(pos)) continue;
       const bool empty = getLayerDisplayName(i).isEmpty();
+      if (e.mods.isPopupMenu()) {
+        juce::PopupMenu lm;
+        lm.addItem(1, "Select / Load plugin...");
+        if (!empty) {
+          lm.addItem(2, "Edit plugin GUI...");
+          lm.addItem(3, "Parallel FX blend (PAR)", true, slot.getChainSlotSettings(i).parallel.load());
+          lm.addItem(4, "Layer range / level config...");
+        }
+        juce::Component::SafePointer<RackSlotComponent> safe(this);
+        lm.showMenuAsync(juce::PopupMenu::Options(), [safe, i](int r) {
+          if (safe == nullptr || r == 0) return;
+          if (r == 1 && safe->onShowPluginMenu) safe->onShowPluginMenu(i);
+          else if (r == 2 && safe->onOpenEditor) safe->onOpenEditor(i);
+          else if (r == 3) {
+            auto &cs = safe->slot.getChainSlotSettings(i);
+            cs.parallel.store(!cs.parallel.load());
+            safe->repaint();
+          } else if (r == 4) safe->showPluginConfigMenu(i);
+        });
+        return;
+      }
       if (!empty && studioLayerEditBounds[i].contains(pos)) {
         if (onOpenEditor) onOpenEditor(i);
         return;
@@ -2765,7 +2796,7 @@ void RackSlotComponent::setFocused(bool shouldFocus) {
 }
 
 void RackSlotComponent::setSelectedLayer(int layerIdx) {
-  selectedLayer = juce::jlimit(0, 2, layerIdx);
+  selectedLayer = juce::jlimit(0, RackSlot::kMaxChainSlots - 1, layerIdx);
   syncFocusedLayerControls();
   repaint();
 }
@@ -2782,15 +2813,16 @@ void RackSlotComponent::syncFocusedLayerControls() {
 
 juce::Colour RackSlotComponent::getLayerColor(int layerIdx) const {
   const auto &t = ThemeManager::getInstance().active();
-  switch (juce::jlimit(0, 2, layerIdx)) {
+  switch (juce::jlimit(0, 3, layerIdx)) {
     case 0: return t.catKeyboard;
     case 1: return t.accent;
-    default: return t.foh;
+    case 2: return t.foh;
+    default: return t.iem;
   }
 }
 
 juce::String RackSlotComponent::getLayerDisplayName(int layerIdx) const {
-  if (layerIdx < 0 || layerIdx >= 3)
+  if (layerIdx < 0 || layerIdx >= RackSlot::kMaxChainSlots)
     return {};
   juce::String nm = slot.getPluginName(layerIdx);
   if (nm.isEmpty() && slot.isChainSlotMidiOut(layerIdx))

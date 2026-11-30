@@ -28,6 +28,111 @@ ConfigModalOverlay::ConfigModalOverlay(Actions a) : actions(std::move(a)) {
     repaint();
   };
   addAndMakeVisible(themeCombo);
+
+  uiScaleLabel.setFont(BoutiqueLookAndFeel::condensedFont(12.0f, 0.08f));
+  uiScaleLabel.setJustificationType(juce::Justification::centredLeft);
+  addAndMakeVisible(uiScaleLabel);
+  uiScaleCombo.addItem("100% (Default)", 100);
+  uiScaleCombo.addItem("115%", 115);
+  uiScaleCombo.addItem("125% (32\" QHD/4K)", 125);
+  uiScaleCombo.addItem("140%", 140);
+  uiScaleCombo.addItem("150%", 150);
+  uiScaleCombo.setSelectedId(juce::roundToInt(ThemeManager::getInstance().getUiScale() * 100.0f),
+                             juce::dontSendNotification);
+  if (uiScaleCombo.getSelectedId() == 0)
+    uiScaleCombo.setSelectedId(100, juce::dontSendNotification);
+  uiScaleCombo.onChange = [this] {
+    const int pct = uiScaleCombo.getSelectedId();
+    if (pct > 0)
+      ThemeManager::getInstance().setUiScale((float)pct / 100.0f);
+  };
+  addAndMakeVisible(uiScaleCombo);
+
+  fontSizeLabel.setFont(BoutiqueLookAndFeel::condensedFont(12.0f, 0.08f));
+  fontSizeLabel.setJustificationType(juce::Justification::centredLeft);
+  addAndMakeVisible(fontSizeLabel);
+  fontSizeCombo.addItem("Normal (100%)", 100);
+  fontSizeCombo.addItem("Large (+12%)", 112);
+  fontSizeCombo.addItem("XL (+22%)", 122);
+  fontSizeCombo.setSelectedId(juce::roundToInt(ThemeManager::getInstance().getFontScale() * 100.0f),
+                              juce::dontSendNotification);
+  if (fontSizeCombo.getSelectedId() == 0)
+    fontSizeCombo.setSelectedId(100, juce::dontSendNotification);
+  fontSizeCombo.onChange = [this] {
+    const int pct = fontSizeCombo.getSelectedId();
+    if (pct > 0)
+      ThemeManager::getInstance().setFontScale((float)pct / 100.0f);
+  };
+  addAndMakeVisible(fontSizeCombo);
+
+  textColorLabel.setFont(BoutiqueLookAndFeel::condensedFont(12.0f, 0.08f));
+  textColorLabel.setJustificationType(juce::Justification::centredLeft);
+  addAndMakeVisible(textColorLabel);
+  textColorCombo.addItem("Theme Default", 1);
+  textColorCombo.addItem("Crisp White", 2);
+  textColorCombo.addItem("Warm Cream", 3);
+  textColorCombo.addItem("Stage Amber", 4);
+  textColorCombo.addItem("Mint Green", 5);
+  textColorCombo.addItem("Ice Blue", 6);
+  textColorCombo.addItem("Custom Color...", 7);
+  {
+    const auto cur = ThemeManager::getInstance().getTextColorOverride();
+    int sel = 1;
+    if (cur == 0xFFFFFFFFu) sel = 2;
+    else if (cur == 0xFFFFF3D6u) sel = 3;
+    else if (cur == 0xFFFFB03Bu) sel = 4;
+    else if (cur == 0xFF7BF0B8u) sel = 5;
+    else if (cur == 0xFF8FD8FFu) sel = 6;
+    else if (cur != 0u) sel = 7;
+    textColorCombo.setSelectedId(sel, juce::dontSendNotification);
+  }
+  auto pickCustomTextColor = [this] {
+    auto cs = std::make_unique<juce::ColourSelector>(
+        juce::ColourSelector::showColourAtTop | juce::ColourSelector::showSliders |
+        juce::ColourSelector::showColourspace);
+    cs->setSize(300, 320);
+    const auto cur = ThemeManager::getInstance().getTextColorOverride();
+    cs->setCurrentColour(cur != 0u ? juce::Colour(cur) : ThemeManager::get(Theme::Role::text));
+    class TextColourListener : public juce::ChangeListener {
+    public:
+      void changeListenerCallback(juce::ChangeBroadcaster *src) override {
+        if (auto *sel = dynamic_cast<juce::ColourSelector *>(src))
+          ThemeManager::getInstance().setTextColorOverride(sel->getCurrentColour().getARGB());
+      }
+    };
+    auto *listener = new TextColourListener();
+    cs->addChangeListener(listener);
+    // Attach lifetime to the selector via Component::getProperties or CallOutBox
+    struct Holder : public juce::Component {
+      std::unique_ptr<juce::ColourSelector> sel;
+      std::unique_ptr<TextColourListener> lis;
+      Holder(std::unique_ptr<juce::ColourSelector> s, std::unique_ptr<TextColourListener> l)
+          : sel(std::move(s)), lis(std::move(l)) {
+        addAndMakeVisible(sel.get());
+        setSize(sel->getWidth(), sel->getHeight());
+      }
+      void resized() override { sel->setBounds(getLocalBounds()); }
+      ~Holder() override { sel->removeChangeListener(lis.get()); }
+    };
+    auto holder = std::make_unique<Holder>(std::move(cs), std::unique_ptr<TextColourListener>(listener));
+    juce::CallOutBox::launchAsynchronously(std::move(holder), textColorCustomBtn.getScreenBounds(), nullptr);
+  };
+  textColorCombo.onChange = [this, pickCustomTextColor] {
+    const int id = textColorCombo.getSelectedId();
+    if (id == 1)      ThemeManager::getInstance().setTextColorOverride(0u);
+    else if (id == 2) ThemeManager::getInstance().setTextColorOverride(0xFFFFFFFFu);
+    else if (id == 3) ThemeManager::getInstance().setTextColorOverride(0xFFFFF3D6u);
+    else if (id == 4) ThemeManager::getInstance().setTextColorOverride(0xFFFFB03Bu);
+    else if (id == 5) ThemeManager::getInstance().setTextColorOverride(0xFF7BF0B8u);
+    else if (id == 6) ThemeManager::getInstance().setTextColorOverride(0xFF8FD8FFu);
+    else if (id == 7) pickCustomTextColor();
+  };
+  addAndMakeVisible(textColorCombo);
+  Fanfare::setButtonRole(textColorCustomBtn, Fanfare::ButtonRole::Standard);
+  textColorCustomBtn.setTooltip("Pick a custom UI text color");
+  textColorCustomBtn.onClick = pickCustomTextColor;
+  addAndMakeVisible(textColorCustomBtn);
+
   lookAndFeelChanged();
 
   addSettingButton(audioSettingsBtn, "AUDIO & MIDI SETTINGS");
@@ -88,7 +193,7 @@ ConfigModalOverlay::ConfigModalOverlay(Actions a) : actions(std::move(a)) {
 
   refreshInfo();
   updateStressTestButtonState();
-  setSize(376, 522);
+  setSize(396, 614);
 }
 
 void ConfigModalOverlay::updateStressTestButtonState() {
@@ -128,9 +233,26 @@ void ConfigModalOverlay::resized() {
   infoLabel.setBounds(area.removeFromTop(62).reduced(6, 2));
   area.removeFromTop(8);
 
-  auto themeRow = area.removeFromTop(28);
-  themeLabel.setBounds(themeRow.removeFromLeft(66));
+  auto themeRow = area.removeFromTop(26);
+  themeLabel.setBounds(themeRow.removeFromLeft(84));
   themeCombo.setBounds(themeRow);
+  area.removeFromTop(6);
+
+  auto scaleRow = area.removeFromTop(26);
+  uiScaleLabel.setBounds(scaleRow.removeFromLeft(84));
+  uiScaleCombo.setBounds(scaleRow);
+  area.removeFromTop(6);
+
+  auto fontRow = area.removeFromTop(26);
+  fontSizeLabel.setBounds(fontRow.removeFromLeft(84));
+  fontSizeCombo.setBounds(fontRow);
+  area.removeFromTop(6);
+
+  auto colRow = area.removeFromTop(26);
+  textColorLabel.setBounds(colRow.removeFromLeft(84));
+  textColorCustomBtn.setBounds(colRow.removeFromRight(30));
+  colRow.removeFromRight(4);
+  textColorCombo.setBounds(colRow);
   area.removeFromTop(8);
 
   const int rowH = 34;
@@ -155,6 +277,9 @@ void ConfigModalOverlay::lookAndFeelChanged() {
   const auto& t = ThemeManager::getInstance().active();
   infoLabel.setColour(juce::Label::textColourId, t.dark ? t.textDim : t.text);
   themeLabel.setColour(juce::Label::textColourId, t.engrave);
+  uiScaleLabel.setColour(juce::Label::textColourId, t.engrave);
+  fontSizeLabel.setColour(juce::Label::textColourId, t.engrave);
+  textColorLabel.setColour(juce::Label::textColourId, t.engrave);
 }
 
 void ConfigModalOverlay::clicked(std::function<void()> &cb) {

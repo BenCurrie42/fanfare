@@ -36,6 +36,13 @@ private:
   juce::Label infoLabel;
   juce::Label themeLabel{"themeLabel", "THEME"};
   juce::ComboBox themeCombo;
+  juce::Label uiScaleLabel{"uiScaleLabel", "UI SCALE"};
+  juce::ComboBox uiScaleCombo;
+  juce::Label fontSizeLabel{"fontSizeLabel", "TEXT SIZE"};
+  juce::ComboBox fontSizeCombo;
+  juce::Label textColorLabel{"textColorLabel", "TEXT COLOR"};
+  juce::ComboBox textColorCombo;
+  juce::TextButton textColorCustomBtn{"..."};
   juce::TextButton audioSettingsBtn, engineTuningBtn, scanPluginsBtn, busRoutingBtn,
       resetAudioBtn, aboutBtn, stressTestBtn;
   juce::ToggleButton confirmOverwriteToggle{"CONFIRM OVERWRITE ON SAVE"};

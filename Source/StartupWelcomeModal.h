@@ -474,14 +474,14 @@ private:
     void paintWhatsNew(juce::Graphics& g, juce::Rectangle<int> area, const Theme& t) const {
         struct Bullet { const char* title; const char* detail; };
         static constexpr Bullet kItems[] = {
-            {"Native macOS Universal Build (Apple Silicon & Intel)",
-             "First official macOS release! Native arm64 + x86_64 app with CoreAudio/CoreMIDI, VST3 & AU hosting, auto Windows song remapping, and App Nap prevention."},
-            {"HotelBar Electric Piano: Room 73 Rhodes & Room 200A Wurli",
-             "Physical-modeling EP with 2x-oversampled Faraday dipole & electrostatic reed engines, Tube Drive, Stereo Tremolo, 6-Stage Phaser, Chorus, Leslie 122, Delay & Room."},
-            {"Built-In FOH Main Output WAV Recorder & Audition Player",
-             "One-click 24-bit stereo WAV recording straight from the Master FOH send with live elapsed timer, Take Manager, playback scrubbing, rename, and Save As."},
-            {"Custom Synth Themes & Stage Stability Fixes",
-             "New hardware-inspired themes across B3, FM, Analog & EP synths, plus fixes for sidechain plugin crashes, plugin unload/replace freezes, macOS clean quit, and crash logs."},
+            {"UI Scale, Text Size & Custom Text Color (v1.81)",
+             "Settings now includes UI Scale (100%-150% for 32\"/4K monitors), Text Size boost (+12%/+22%), and Text Color presets + picker."},
+            {"4-Slot Aligned Strips & 12-Pedal FX Pedalboard (v1.81)",
+             "All strips have 4 aligned slots (Series/Parallel), plus a built-in 12-FX Pedalboard (VST3/AU + 11 Native/DYN DSP pedals, faders & folder Library)."},
+            {"macOS Universal, HotelBar EP & FOH WAV Recorder (v1.8)",
+             "arm64+x86_64 macOS with VST3/AU, physical-modeling Room 73 Rhodes & Room 200A Wurli faceplates, and lock-free 24-bit FOH WAV recording."},
+            {"Full Built-In CC Mapping & Stage Stability Fixes",
+             "All main parameters across HotelBar, Doo-B, Hairspray & Poloshirt are CC-mappable, plus sidechain, unload, Wurli & overlay fixes."},
         };
 
         int y = area.getY();

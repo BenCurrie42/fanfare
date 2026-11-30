@@ -1405,6 +1405,11 @@ juce::String getAvailablePluginPath(int index) const {
       int slotIndex, int chainIndex, int b3ExtSlot, int pluginIndex,
       std::function<void(bool, const juce::String &)> callback);
   void restoreB3ExtPluginsForSlot(RackSlot *slot);
+  void loadPluginIntoPedalboardSlot(
+      int slotIndex, int chainIndex, int pedalIndex, int availablePluginIndex,
+      std::function<void(bool, const juce::String &)> callback);
+  void applyPedalboardState(int slotIndex, int chainIndex, const juce::var &state,
+                            std::function<void()> onDone = {});
 // Same logic for Master chains
   void loadPluginIntoMasterBus(
       bool isFoh, int chainIndex, int pluginIndex,

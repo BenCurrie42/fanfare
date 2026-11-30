@@ -208,6 +208,8 @@ void MainComponent::setupSlotComponents() {
                      slot != nullptr && slot->isChainSlotB3(chainIndex));
         menu.addItem(-7, "HotelBar E-Piano (Built-in)", true,
                      slot != nullptr && slot->isChainSlotEp(chainIndex));
+        menu.addItem(-8, "Pedalboard FX Chain (Built-in)", true,
+                     slot != nullptr && slot->isChainSlotPedalboard(chainIndex));
         menu.addSeparator();
       }
       if (engine.getNumAvailablePlugins() == 0) {
@@ -233,6 +235,7 @@ void MainComponent::setupSlotComponents() {
               safeThis->fmOverlay.reset();
               safeThis->b3Overlay.reset();
               safeThis->epOverlay.reset();
+              safeThis->pedalboardOverlay.reset();
             };
             if (result == -4) {
               if (slot != nullptr) {
@@ -382,6 +385,24 @@ void MainComponent::setupSlotComponents() {
               }
               return;
             }
+            if (result == -8) {
+              if (slot != nullptr) {
+                dismissBuiltinOverlays();
+                if (auto *oldInstance = slot->getPluginInstance(chainIndex))
+                  safeThis->closePluginWindowForInstance(oldInstance);
+                safeThis->engine.clearSlotChainMidiOut(i, chainIndex);
+                slot->setChainSlotPedalboard(chainIndex, true);
+                if (safeComp != nullptr) {
+                  if (safeComp->getIsCollapsed()) {
+                    safeComp->setCollapsed(false);
+                    safeThis->resized();
+                  }
+                  safeComp->repaint();
+                }
+                safeThis->openPedalboardOverlay(i, chainIndex);
+              }
+              return;
+            }
             if (result == -3) {
               if (safeThis->scanButton.onClick)
                 safeThis->scanButton.onClick();
@@ -429,6 +450,7 @@ void MainComponent::setupSlotComponents() {
               slot->clearChainSlotFm(chainIndex);
               slot->clearChainSlotB3(chainIndex);
               slot->clearChainSlotEp(chainIndex);
+              slot->clearChainSlotPedalboard(chainIndex);
               std::vector<std::unique_ptr<juce::AudioPluginInstance>> displaced;
               {
                 juce::ScopedLock sl(safeThis->engine.getCallbackLock());
@@ -456,7 +478,7 @@ void MainComponent::setupSlotComponents() {
     };
 
     // Editor open callback
-    comp->onOpenEditor = [this, slot, comp, wireB3Ext](int chainIndex) {
+    comp->onOpenEditor = [this, i, slot, comp, wireB3Ext](int chainIndex) {
       if (slot != nullptr && slot->isChainSlotSynth(chainIndex)) {
         synthOverlay.reset(new FanfareSynthComponent(
             *slot,
@@ -526,6 +548,10 @@ void MainComponent::setupSlotComponents() {
             chainIndex));
         addAndMakeVisible(epOverlay.get());
         epOverlay->updateForHostBounds(getLocalBounds());
+        return;
+      }
+      if (slot != nullptr && slot->isChainSlotPedalboard(chainIndex)) {
+        openPedalboardOverlay(i, chainIndex);
         return;
       }
       auto *plugin = slot->getPluginInstance(chainIndex);
@@ -2172,4 +2198,123 @@ void MainComponent::setupStudioShell() {
   preloadStatusLabel.setFont(BoutiqueLookAndFeel::uiFont(12.0f));
 
   setSidebarContext(Fanfare::ToolRail::Songs);
+}
+
+void MainComponent::openPedalboardOverlay(int slotIndex, int chainIndex) {
+  auto *slot = engine.getSlot(slotIndex);
+  if (!slot)
+    return;
+  juce::Component::SafePointer<MainComponent> safeThis(this);
+  Fanfare::PedalboardComponent::Callbacks cbs;
+  cbs.onPickPlugin = [safeThis, slotIndex, chainIndex](int pedalIdx, juce::Component *anchor,
+                                                       std::function<void()> onUpdated) {
+    if (safeThis == nullptr)
+      return;
+    juce::PopupMenu m;
+    m.addSectionHeader("Built-In Native FX");
+    for (int nt = 1; nt < (int)Fanfare::PedalboardProcessor::NativeFxType::kNumTypes; ++nt) {
+      auto type = (Fanfare::PedalboardProcessor::NativeFxType)nt;
+      m.addItem(1000 + nt, Fanfare::PedalboardProcessor::nativeFxDisplayName(type));
+    }
+    m.addSeparator();
+    m.addSectionHeader("VST3 / AU Effects");
+    const int nPlug = safeThis->engine.getNumAvailablePlugins();
+    for (int p = 0; p < nPlug; ++p)
+      m.addItem(p + 1, safeThis->engine.getAvailablePluginName(p));
+    m.addSeparator();
+    m.addItem(-1, "(Clear Pedal)");
+
+    m.showMenuAsync(
+        juce::PopupMenu::Options().withTargetComponent(anchor),
+        [safeThis, slotIndex, chainIndex, pedalIdx, onUpdated](int res) {
+          if (safeThis == nullptr || res == 0)
+            return;
+          auto *s = safeThis->engine.getSlot(slotIndex);
+          if (!s) return;
+          auto &pb = s->getPedalboard(chainIndex);
+          if (res >= 1001 && res < 1000 + (int)Fanfare::PedalboardProcessor::NativeFxType::kNumTypes) {
+            if (auto *oldP = pb.getPedalPlugin(pedalIdx))
+              safeThis->closePluginWindowForInstance(oldP);
+            auto old = pb.setPedalNativeFx(pedalIdx, (Fanfare::PedalboardProcessor::NativeFxType)(res - 1000));
+            if (old) {
+              FanfareLog::safeExecutePluginCall([&]() {
+                old->releaseResources();
+                old.reset();
+              }, "Pedalboard replace with native FX");
+            }
+            if (onUpdated) onUpdated();
+            return;
+          }
+          if (res == -1) {
+            if (auto *oldP = pb.getPedalPlugin(pedalIdx))
+              safeThis->closePluginWindowForInstance(oldP);
+            safeThis->engine.loadPluginIntoPedalboardSlot(
+                slotIndex, chainIndex, pedalIdx, -1,
+                [onUpdated](bool, const juce::String &) {
+                  if (onUpdated) onUpdated();
+                });
+            return;
+          }
+          if (res > 0) {
+            if (auto *oldP = pb.getPedalPlugin(pedalIdx))
+              safeThis->closePluginWindowForInstance(oldP);
+            safeThis->engine.loadPluginIntoPedalboardSlot(
+                slotIndex, chainIndex, pedalIdx, res - 1,
+                [onUpdated](bool ok, const juce::String &err) {
+                  if (!ok && err.isNotEmpty())
+                    juce::AlertWindow::showMessageBoxAsync(
+                        juce::MessageBoxIconType::WarningIcon,
+                        "Pedal Load Failed", err);
+                  if (onUpdated) onUpdated();
+                });
+          }
+        });
+  };
+  cbs.onOpenPedalGui = [safeThis, slotIndex, chainIndex](int pedalIdx) {
+    if (safeThis == nullptr) return;
+    auto *s = safeThis->engine.getSlot(slotIndex);
+    if (!s) return;
+    auto *plugin = s->getPedalboard(chainIndex).getPedalPlugin(pedalIdx);
+    if (!plugin || !plugin->hasEditor()) return;
+    for (auto *w : safeThis->activePluginWindows) {
+      if (auto *pw = dynamic_cast<PluginWindow *>(w)) {
+        if (pw->pluginInstance == plugin) {
+          pw->toFront(true);
+          return;
+        }
+      }
+    }
+    if (auto *ed = plugin->createEditorIfNeeded()) {
+      auto *win = new PluginWindow(plugin->getName(), ed, plugin);
+      win->centreWithSize(ed->getWidth(), ed->getHeight());
+      win->setVisible(true);
+      safeThis->activePluginWindows.add(win);
+    }
+  };
+  cbs.onBeforeDestroyPlugin = [safeThis](juce::AudioPluginInstance *p) {
+    if (safeThis != nullptr && p != nullptr)
+      safeThis->closePluginWindowForInstance(p);
+  };
+  cbs.onApplyBoardState = [safeThis, slotIndex, chainIndex](const juce::var &st,
+                                                            std::function<void()> onDone) {
+    if (safeThis == nullptr) return;
+    auto *s = safeThis->engine.getSlot(slotIndex);
+    if (s) {
+      auto &pb = s->getPedalboard(chainIndex);
+      for (int k = 0; k < Fanfare::PedalboardProcessor::kMaxPedals; ++k) {
+        if (auto *p = pb.getPedalPlugin(k))
+          safeThis->closePluginWindowForInstance(p);
+      }
+    }
+    safeThis->engine.applyPedalboardState(slotIndex, chainIndex, st, std::move(onDone));
+  };
+  cbs.onClose = [safeThis] {
+    if (safeThis != nullptr) {
+      safeThis->pedalboardOverlay.reset();
+      safeThis->resized();
+    }
+  };
+  pedalboardOverlay.reset(new Fanfare::PedalboardComponent(*slot, chainIndex, std::move(cbs)));
+  addAndMakeVisible(pedalboardOverlay.get());
+  pedalboardOverlay->updateForHostBounds(getLocalBounds());
 }
