@@ -3536,13 +3536,28 @@ bool FanfareEngine::findPrimaryPluginDescription(const juce::String &rawPath,
         const bool en = (bool)po.getProperty("enabled", true);
         const bool par = (bool)po.getProperty("parallel", false);
         const float mix = (float)po.getProperty("mix", 0.65);
+        const juce::String namPath = po.getProperty("namPath", "").toString();
+        const juce::String irPath = po.getProperty("irPath", "").toString();
+        const int bypassCc = (int)po.getProperty("bypassCc", -1);
+        const int mixCc = (int)po.getProperty("mixCc", -1);
+        const bool hasTrailsProp = po.hasProperty("trails");
+        const bool trailsVal = (bool)po.getProperty("trails", false);
+
         if (nativeId.isNotEmpty()) {
           auto nt = Fanfare::PedalboardProcessor::nativeFxFromId(nativeId);
           if (nt != Fanfare::PedalboardProcessor::NativeFxType::None) {
             pb.setPedalNativeFx(i, nt);
+            if (nt == Fanfare::PedalboardProcessor::NativeFxType::NamAmp && namPath.isNotEmpty())
+              pb.setPedalNamPath(i, namPath);
+            if (nt == Fanfare::PedalboardProcessor::NativeFxType::DynCabIr && irPath.isNotEmpty())
+              pb.setPedalIrPath(i, irPath);
             pb.setPedalEnabled(i, en);
             pb.setPedalParallel(i, par);
             pb.setPedalMix(i, mix);
+            pb.setPedalBypassCc(i, bypassCc);
+            pb.setPedalMixCc(i, mixCc);
+            if (hasTrailsProp)
+              pb.setPedalTrails(i, trailsVal);
           }
         } else {
           const juce::String rawPath = po.getProperty("path", "").toString();
@@ -3565,11 +3580,16 @@ bool FanfareEngine::findPrimaryPluginDescription(const juce::String &rawPath,
               pb.setPedalEnabled(i, en);
               pb.setPedalParallel(i, par);
               pb.setPedalMix(i, mix);
+              pb.setPedalBypassCc(i, bypassCc);
+              pb.setPedalMixCc(i, mixCc);
+              if (hasTrailsProp)
+                pb.setPedalTrails(i, trailsVal);
             }
           }
         }
       }
     }
+    pb.applyBoardMetaState(state);
     pb.setCurrentPresetName(state.getProperty("presetName", "Default Board").toString(), false);
     if (onDone) onDone();
   }

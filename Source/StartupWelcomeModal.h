@@ -474,14 +474,14 @@ private:
     void paintWhatsNew(juce::Graphics& g, juce::Rectangle<int> area, const Theme& t) const {
         struct Bullet { const char* title; const char* detail; };
         static constexpr Bullet kItems[] = {
+            {"Native NAM Amp Captures & TONE3000 Browser (v1.811)",
+             "Built-in Neural Amp Modeler (.nam) & Cab IR (.wav) engine with direct TONE3000 search/download, Chromatic Tuner, 4 Scenes (A-D) & MIDI Learn."},
+            {"Boutique Pedaltrain UI, LED Meters & 4-Slot Strips (v1.811)",
+             "Slatted Pedaltrain deck, color-coded stompboxes, segmented IN/OUT LED meters, clickless bypass/trails, adaptive grid & 4 aligned strip slots."},
             {"UI Scale, Text Size & Custom Text Color (v1.81)",
-             "Settings now includes UI Scale (100%-150% for 32\"/4K monitors), Text Size boost (+12%/+22%), and Text Color presets + picker."},
-            {"4-Slot Aligned Strips & 12-Pedal FX Pedalboard (v1.81)",
-             "All strips have 4 aligned slots (Series/Parallel), plus a built-in 12-FX Pedalboard (VST3/AU + 11 Native/DYN DSP pedals, faders & folder Library)."},
+             "Settings includes UI Scale (100%-150% for 32\"/4K monitors), Text Size boost (+12%/+22%), and Text Color presets + custom color picker."},
             {"macOS Universal, HotelBar EP & FOH WAV Recorder (v1.8)",
              "arm64+x86_64 macOS with VST3/AU, physical-modeling Room 73 Rhodes & Room 200A Wurli faceplates, and lock-free 24-bit FOH WAV recording."},
-            {"Full Built-In CC Mapping & Stage Stability Fixes",
-             "All main parameters across HotelBar, Doo-B, Hairspray & Poloshirt are CC-mappable, plus sidechain, unload, Wurli & overlay fixes."},
         };
 
         int y = area.getY();

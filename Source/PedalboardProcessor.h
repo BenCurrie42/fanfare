@@ -10,6 +10,7 @@
 #include "ChannelStripProcessor.h"
 #include "Logger.h"
 #include "LushReverb.h"
+#include "NamEngine.h"
 #include "Synth/B3/B3Leslie122.h"
 #include "Synth/SynthConstants.h"
 #include "Synth/dsp/JunoChorus.h"
@@ -29,6 +30,7 @@ public:
 
   enum class NativeFxType : int {
     None = 0,
+    NamAmp,
     TubeDrive,
     AnalogPhaser,
     JunoChorus,
@@ -45,6 +47,7 @@ public:
 
   static juce::String nativeFxDisplayName(NativeFxType t) {
     switch (t) {
+    case NativeFxType::NamAmp:         return "NAM: Neural Amp Capture";
     case NativeFxType::TubeDrive:      return "Native: Tube Overdrive";
     case NativeFxType::AnalogPhaser:   return "Native: 6-Stage Phaser";
     case NativeFxType::JunoChorus:     return "Native: Juno BBD Chorus";
@@ -62,6 +65,7 @@ public:
 
   static juce::String nativeFxId(NativeFxType t) {
     switch (t) {
+    case NativeFxType::NamAmp:         return "native:nam_amp";
     case NativeFxType::TubeDrive:      return "native:tube_drive";
     case NativeFxType::AnalogPhaser:   return "native:phaser";
     case NativeFxType::JunoChorus:     return "native:juno_chorus";
@@ -87,6 +91,7 @@ public:
   }
 
   struct NativeFxState {
+    NamEngine namEngine;
     B3::Leslie122 leslie;
     FanfareSynth::Dsp::JunoChorus chorus;
     FanfareSynth::Dsp::PingPongDelay delay;
@@ -106,6 +111,7 @@ public:
     float drivePrevL = 0.0f, drivePrevR = 0.0f;
 
     void prepare(double sr) {
+      namEngine.prepare(sr, 2048);
       chorus.prepare(sr);
       delay.prepare(sr, 0.36f);
       reverb.prepare(sr);
@@ -149,17 +155,42 @@ public:
     NativeFxType nativeType = NativeFxType::None;
     juce::String name;
     juce::String path;
+    juce::String namPath;
+    juce::String irPath{"builtin://warm_cab_2x12"};
     int uid = 0;
     juce::String cachedStateBase64;
     std::atomic<bool> enabled{true};
     std::atomic<bool> parallel{false}; // false = Series, true = Parallel wet blend
     std::atomic<float> mix{0.65f};     // 0..1
+    std::atomic<int> bypassCc{-1};
+    std::atomic<int> mixCc{-1};
+    std::atomic<bool> trails{false};
+    float bypassGain = 1.0f;           // audio-thread-only smoothed gain (8ms)
+    bool mixPickedUp = true;           // audio-thread-only soft-takeover latch
+  };
+
+  struct PedalScene {
+    std::array<bool, kMaxPedals> enabled{};
+    std::array<float, kMaxPedals> mix{};
+    bool populated = false;
+  };
+
+  enum LearnKind : int {
+    LearnNone = 0,
+    LearnPedalBypass = 1,
+    LearnPedalMix = 2,
+    LearnScene = 3,
+    LearnTuner = 4,
+    LearnPrevPreset = 5,
+    LearnNextPreset = 6
   };
 
   std::atomic<bool> enabled{false};
 
   PedalboardProcessor() {
-    scratchBuffer.setSize(4, 512);
+    scratchBuffer.setSize(4, 2048);
+    for (auto &sc : sceneCc)
+      sc.store(-1, std::memory_order_relaxed);
   }
 
   ~PedalboardProcessor() {
@@ -169,8 +200,11 @@ public:
   void prepareToPlay(double sampleRate, int blockSize) {
     lastSampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
     lastBlockSize = blockSize > 0 ? blockSize : 512;
-    scratchBuffer.setSize(juce::jmax(4, scratchBuffer.getNumChannels()),
-                          lastBlockSize, false, false, true);
+    scratchBuffer.setSize(juce::jmax(8, scratchBuffer.getNumChannels()),
+                          juce::jmax(2048, lastBlockSize), false, false, true);
+    tunerRing.fill(0.0f);
+    tunerWritePos = 0;
+    tunerSamplesSinceAnalyze = 0;
     juce::SpinLock::ScopedLockType sl(pluginLock);
     for (auto &p : pedals) {
       if (p.nativeState)
@@ -179,6 +213,92 @@ public:
         FanfareLog::safeExecutePluginCall([&]() {
           p.plugin->prepareToPlay(lastSampleRate, lastBlockSize);
         }, "Pedalboard prepareToPlay (" + p.name + ")");
+      }
+    }
+  }
+
+  // Strictly RT-safe: zero allocations, zero strings, zero blocking locks.
+  void processControlMidi(const juce::MidiBuffer &midiMessages) noexcept {
+    if (midiMessages.isEmpty())
+      return;
+
+    const int lk = learnKind.load(std::memory_order_relaxed);
+    const int li = learnIndex.load(std::memory_order_relaxed);
+    const bool takeover = softTakeover.load(std::memory_order_relaxed);
+
+    for (const auto meta : midiMessages) {
+      const auto msg = meta.getMessage();
+      if (msg.isController()) {
+        const int cc = juce::jlimit(0, 127, msg.getControllerNumber());
+        const int val = juce::jlimit(0, 127, msg.getControllerValue());
+        const bool rising = (lastCcVal[(size_t)cc] < 64 && val >= 64);
+        lastCcVal[(size_t)cc] = (uint8_t)val;
+
+        if (lk != LearnNone && (rising || lk == LearnPedalMix)) {
+          if (lk == LearnPedalBypass && li >= 0 && li < kMaxPedals)
+            pedals[(size_t)li].bypassCc.store(cc, std::memory_order_relaxed);
+          else if (lk == LearnPedalMix && li >= 0 && li < kMaxPedals)
+            pedals[(size_t)li].mixCc.store(cc, std::memory_order_relaxed);
+          else if (lk == LearnScene && li >= 0 && li < 4)
+            sceneCc[(size_t)li].store(cc, std::memory_order_relaxed);
+          else if (lk == LearnTuner)
+            tunerCc.store(cc, std::memory_order_relaxed);
+          else if (lk == LearnPrevPreset)
+            prevPresetCc.store(cc, std::memory_order_relaxed);
+          else if (lk == LearnNextPreset)
+            nextPresetCc.store(cc, std::memory_order_relaxed);
+
+          learnKind.store(LearnNone, std::memory_order_relaxed);
+          learnIndex.store(-1, std::memory_order_relaxed);
+          uiSyncCounter.fetch_add(1u, std::memory_order_relaxed);
+          continue;
+        }
+
+        bool changed = false;
+        const float normVal = (float)val / 127.0f;
+        for (int i = 0; i < kMaxPedals; ++i) {
+          auto &ps = pedals[(size_t)i];
+          if (rising && ps.bypassCc.load(std::memory_order_relaxed) == cc) {
+            ps.enabled.store(!ps.enabled.load(std::memory_order_relaxed),
+                            std::memory_order_relaxed);
+            changed = true;
+          }
+          if (ps.mixCc.load(std::memory_order_relaxed) == cc) {
+            if (!takeover || ps.mixPickedUp ||
+                std::abs(normVal - ps.mix.load(std::memory_order_relaxed)) <= 0.045f) {
+              ps.mixPickedUp = true;
+              ps.mix.store(normVal, std::memory_order_relaxed);
+              changed = true;
+            }
+          }
+        }
+
+        if (rising) {
+          for (int s = 0; s < 4; ++s) {
+            if (sceneCc[(size_t)s].load(std::memory_order_relaxed) == cc) {
+              recallSceneInternal(s);
+              changed = true;
+            }
+          }
+          if (tunerCc.load(std::memory_order_relaxed) == cc) {
+            tunerActive.store(!tunerActive.load(std::memory_order_relaxed),
+                              std::memory_order_relaxed);
+            changed = true;
+          }
+          if (prevPresetCc.load(std::memory_order_relaxed) == cc)
+            pendingPresetDelta.fetch_add(-1, std::memory_order_relaxed);
+          if (nextPresetCc.load(std::memory_order_relaxed) == cc)
+            pendingPresetDelta.fetch_add(1, std::memory_order_relaxed);
+        }
+
+        if (changed)
+          uiSyncCounter.fetch_add(1u, std::memory_order_relaxed);
+      } else if (msg.isProgramChange()) {
+        const int pc = msg.getProgramChangeNumber();
+        if (pc >= 0 && pc < 4 && scenes[(size_t)pc].populated) {
+          recallSceneInternal(pc);
+          uiSyncCounter.fetch_add(1u, std::memory_order_relaxed);
+        }
       }
     }
   }
@@ -195,30 +315,103 @@ public:
   }
 
   void processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midiMessages) {
-    if (!enabled.load(std::memory_order_relaxed))
-      return;
-
-    juce::SpinLock::ScopedTryLockType lock(pluginLock);
-    if (!lock.isLocked())
-      return;
-
     const int numCh = buffer.getNumChannels();
     const int numSamp = buffer.getNumSamples();
     if (numCh <= 0 || numSamp <= 0)
       return;
 
+    auto measurePeak = [](const float *data, int n) noexcept -> float {
+      float pk = 0.0f;
+      for (int s = 0; s < n; ++s) {
+        const float a = std::abs(data[s]);
+        if (a > pk) pk = a;
+      }
+      return pk;
+    };
+
+    const float inL = measurePeak(buffer.getReadPointer(0), numSamp);
+    const float inR = numCh > 1 ? measurePeak(buffer.getReadPointer(1), numSamp) : inL;
+    inputPeakL.store(std::max(inL, inputPeakL.load(std::memory_order_relaxed) * 0.85f),
+                     std::memory_order_relaxed);
+    inputPeakR.store(std::max(inR, inputPeakR.load(std::memory_order_relaxed) * 0.85f),
+                     std::memory_order_relaxed);
+
+    if (tunerActive.load(std::memory_order_relaxed)) {
+      const float *srcL = buffer.getReadPointer(0);
+      const float *srcR = numCh > 1 ? buffer.getReadPointer(1) : srcL;
+      for (int s = 0; s < numSamp; ++s) {
+        tunerRing[(size_t)tunerWritePos] = 0.5f * (srcL[s] + srcR[s]);
+        tunerWritePos = (tunerWritePos + 1) & 2047;
+      }
+      tunerSamplesSinceAnalyze += numSamp;
+      if (tunerSamplesSinceAnalyze >= 512) {
+        tunerSamplesSinceAnalyze = 0;
+        analyzeTunerPitch();
+      }
+      if (tunerMute.load(std::memory_order_relaxed)) {
+        buffer.clear();
+        outputPeakL.store(outputPeakL.load(std::memory_order_relaxed) * 0.7f,
+                          std::memory_order_relaxed);
+        outputPeakR.store(outputPeakR.load(std::memory_order_relaxed) * 0.7f,
+                          std::memory_order_relaxed);
+        return;
+      }
+    }
+
+    if (!enabled.load(std::memory_order_relaxed)) {
+      outputPeakL.store(inputPeakL.load(std::memory_order_relaxed), std::memory_order_relaxed);
+      outputPeakR.store(inputPeakR.load(std::memory_order_relaxed), std::memory_order_relaxed);
+      return;
+    }
+
+    juce::SpinLock::ScopedTryLockType lock(pluginLock);
+    if (!lock.isLocked())
+      return;
+
+    const float gainStep = (float)numSamp / juce::jmax(1.0f, (float)lastSampleRate * 0.008f);
+
     for (int i = 0; i < kMaxPedals; ++i) {
       auto &ps = pedals[(size_t)i];
-      if (!ps.enabled.load(std::memory_order_relaxed))
-        continue;
-
+      const bool wantOn = ps.enabled.load(std::memory_order_relaxed);
       const bool isPar = ps.parallel.load(std::memory_order_relaxed);
       const float wetMix = ps.mix.load(std::memory_order_relaxed);
+      const bool hasTrails =
+          ps.trails.load(std::memory_order_relaxed) &&
+          (ps.nativeType == NativeFxType::PingPongDelay ||
+           ps.nativeType == NativeFxType::LushReverb);
+
+      if (hasTrails && !wantOn && ps.nativeState != nullptr && numCh >= 2) {
+        ps.bypassGain = 0.0f;
+        if (scratchBuffer.getNumChannels() < 2 || scratchBuffer.getNumSamples() < numSamp)
+          scratchBuffer.setSize(2, numSamp, false, false, true);
+        scratchBuffer.clear(0, 0, numSamp);
+        scratchBuffer.clear(1, 0, numSamp);
+        processNativeFx(ps.nativeType, *ps.nativeState,
+                        scratchBuffer.getWritePointer(0),
+                        scratchBuffer.getWritePointer(1),
+                        numSamp, wetMix);
+        buffer.addFrom(0, 0, scratchBuffer, 0, 0, numSamp, isPar ? wetMix : 1.0f);
+        buffer.addFrom(1, 0, scratchBuffer, 1, 0, numSamp, isPar ? wetMix : 1.0f);
+        continue;
+      }
+
+      const float prevGain = ps.bypassGain;
+      const float targetGain = wantOn ? 1.0f : 0.0f;
+      if (prevGain < targetGain)
+        ps.bypassGain = std::min(1.0f, prevGain + gainStep);
+      else if (prevGain > targetGain)
+        ps.bypassGain = std::max(0.0f, prevGain - gainStep);
+      const float nextGain = ps.bypassGain;
+
+      if (prevGain <= 1.0e-4f && nextGain <= 1.0e-4f)
+        continue;
+
+      const bool isRamping = (prevGain < 0.999f || nextGain < 0.999f);
 
       if (ps.nativeType != NativeFxType::None && ps.nativeState != nullptr) {
         if (numCh < 2)
           continue;
-        if (isPar) {
+        if (isPar || isRamping) {
           if (scratchBuffer.getNumChannels() < 2 || scratchBuffer.getNumSamples() < numSamp)
             scratchBuffer.setSize(2, numSamp, false, false, true);
           scratchBuffer.copyFrom(0, 0, buffer, 0, 0, numSamp);
@@ -227,8 +420,21 @@ public:
                           scratchBuffer.getWritePointer(0),
                           scratchBuffer.getWritePointer(1),
                           numSamp, wetMix);
-          buffer.addFrom(0, 0, scratchBuffer, 0, 0, numSamp, wetMix);
-          buffer.addFrom(1, 0, scratchBuffer, 1, 0, numSamp, wetMix);
+          const float *wl = scratchBuffer.getReadPointer(0);
+          const float *wr = scratchBuffer.getReadPointer(1);
+          float *dl = buffer.getWritePointer(0);
+          float *dr = buffer.getWritePointer(1);
+          const float invN = 1.0f / (float)numSamp;
+          for (int s = 0; s < numSamp; ++s) {
+            const float g = prevGain + (nextGain - prevGain) * ((float)s * invN);
+            if (isPar) {
+              dl[s] += wl[s] * wetMix * g;
+              dr[s] += wr[s] * wetMix * g;
+            } else {
+              dl[s] = dl[s] * (1.0f - g) + wl[s] * g;
+              dr[s] = dr[s] * (1.0f - g) + wr[s] * g;
+            }
+          }
         } else {
           processNativeFx(ps.nativeType, *ps.nativeState,
                           buffer.getWritePointer(0),
@@ -245,7 +451,7 @@ public:
                                    juce::jmax(ps.plugin->getTotalNumInputChannels(),
                                               ps.plugin->getTotalNumOutputChannels()));
 
-      if (reqCh > numCh || isPar || wetMix < 0.999f) {
+      if (reqCh > numCh || isPar || wetMix < 0.999f || isRamping) {
         if (scratchBuffer.getNumChannels() < reqCh || scratchBuffer.getNumSamples() < numSamp)
           scratchBuffer.setSize(reqCh, numSamp, false, false, true);
         juce::AudioBuffer<float> fxView(scratchBuffer.getArrayOfWritePointers(), reqCh, numSamp);
@@ -259,16 +465,17 @@ public:
         }, "Pedalboard processBlock", i);
 
         if (ok) {
-          if (isPar) {
-            for (int ch = 0; ch < numCh; ++ch)
-              buffer.addFrom(ch, 0, fxView, ch, 0, numSamp, wetMix);
-          } else {
-            for (int ch = 0; ch < numCh; ++ch) {
-              if (wetMix >= 0.999f)
-                buffer.copyFrom(ch, 0, fxView, ch, 0, numSamp);
+          const float invN = 1.0f / (float)numSamp;
+          for (int ch = 0; ch < numCh; ++ch) {
+            const float *w = fxView.getReadPointer(ch);
+            float *d = buffer.getWritePointer(ch);
+            for (int s = 0; s < numSamp; ++s) {
+              const float g = prevGain + (nextGain - prevGain) * ((float)s * invN);
+              if (isPar)
+                d[s] += w[s] * wetMix * g;
               else {
-                buffer.applyGain(ch, 0, numSamp, 1.0f - wetMix);
-                buffer.addFrom(ch, 0, fxView, ch, 0, numSamp, wetMix);
+                const float blend = wetMix * g;
+                d[s] = d[s] * (1.0f - blend) + w[s] * blend;
               }
             }
           }
@@ -279,6 +486,13 @@ public:
         }, "Pedalboard processBlock", i);
       }
     }
+
+    const float outL = measurePeak(buffer.getReadPointer(0), numSamp);
+    const float outR = numCh > 1 ? measurePeak(buffer.getReadPointer(1), numSamp) : outL;
+    outputPeakL.store(std::max(outL, outputPeakL.load(std::memory_order_relaxed) * 0.85f),
+                      std::memory_order_relaxed);
+    outputPeakR.store(std::max(outR, outputPeakR.load(std::memory_order_relaxed) * 0.85f),
+                      std::memory_order_relaxed);
   }
 
   // ---- Message-thread pedal management ----
@@ -302,9 +516,14 @@ public:
       ps.plugin = std::move(newPlugin);
       ps.name = displayName;
       ps.path = fileOrId;
+      ps.namPath.clear();
+      ps.irPath.clear();
       ps.uid = uidVal;
       ps.cachedStateBase64.clear();
       ps.mix.store(1.0f);
+      ps.trails.store(false);
+      ps.bypassGain = 1.0f;
+      ps.mixPickedUp = true;
       if (ps.plugin != nullptr)
         ps.enabled.store(true);
     }
@@ -326,13 +545,75 @@ public:
       ps.nativeState = std::move(st);
       ps.name = nativeFxDisplayName(type);
       ps.path = nativeFxId(type);
+      ps.namPath.clear();
+      ps.irPath = (type == NativeFxType::DynCabIr) ? "builtin://warm_cab_2x12" : juce::String();
       ps.uid = 0;
       ps.cachedStateBase64.clear();
       ps.enabled.store(true);
+      ps.bypassGain = 1.0f;
+      ps.mixPickedUp = true;
+      ps.trails.store(type == NativeFxType::PingPongDelay ||
+                      type == NativeFxType::LushReverb);
       ps.mix.store(type == NativeFxType::Leslie122 ? 0.65f : 0.50f);
     }
     presetDirty = true;
     return oldPlugin;
+  }
+
+  bool setPedalNamPath(int index, const juce::String &path, juce::String *errOut = nullptr) {
+    if (index < 0 || index >= kMaxPedals)
+      return false;
+    juce::File f(path);
+    juce::String err;
+    {
+      juce::SpinLock::ScopedLockType sl(pluginLock);
+      auto &ps = pedals[(size_t)index];
+      if (ps.nativeType != NativeFxType::NamAmp || ps.nativeState == nullptr) {
+        if (errOut) *errOut = "Slot is not a NAM Amp pedal.";
+        return false;
+      }
+      if (!ps.nativeState->namEngine.loadModel(f, err)) {
+        if (errOut) *errOut = err;
+        return false;
+      }
+      ps.namPath = f.getFullPathName();
+      ps.name = "NAM: " + f.getFileNameWithoutExtension();
+    }
+    presetDirty = true;
+    return true;
+  }
+
+  juce::String getPedalNamPath(int index) const {
+    if (index < 0 || index >= kMaxPedals) return {};
+    juce::SpinLock::ScopedLockType sl(pluginLock);
+    return pedals[(size_t)index].namPath;
+  }
+
+  bool setPedalIrPath(int index, const juce::String &pathOrBuiltin) {
+    if (index < 0 || index >= kMaxPedals || pathOrBuiltin.isEmpty())
+      return false;
+    juce::SpinLock::ScopedLockType sl(pluginLock);
+    auto &ps = pedals[(size_t)index];
+    if (ps.nativeType != NativeFxType::DynCabIr || ps.nativeState == nullptr)
+      return false;
+    if (!ps.nativeState->cabIr.loadPathOrPreset(pathOrBuiltin))
+      return false;
+    ps.irPath = pathOrBuiltin;
+    if (FanfareDSP::ConvolutionReverb::isBuiltinPath(pathOrBuiltin)) {
+      const int idx = FanfareDSP::ConvolutionReverb::findBuiltinPresetIndex(pathOrBuiltin);
+      if (idx >= 0)
+        ps.name = FanfareDSP::ConvolutionReverb::getBuiltinPresets()[idx].displayName;
+    } else {
+      ps.name = "IR: " + juce::File(pathOrBuiltin).getFileNameWithoutExtension();
+    }
+    presetDirty = true;
+    return true;
+  }
+
+  juce::String getPedalIrPath(int index) const {
+    if (index < 0 || index >= kMaxPedals) return {};
+    juce::SpinLock::ScopedLockType sl(pluginLock);
+    return pedals[(size_t)index].irPath;
   }
 
   std::unique_ptr<juce::AudioPluginInstance> clearPedal(int index) {
@@ -347,11 +628,18 @@ public:
       ps.nativeType = NativeFxType::None;
       ps.name.clear();
       ps.path.clear();
+      ps.namPath.clear();
+      ps.irPath.clear();
       ps.uid = 0;
       ps.cachedStateBase64.clear();
       ps.enabled.store(true);
       ps.parallel.store(false);
       ps.mix.store(1.0f);
+      ps.bypassCc.store(-1);
+      ps.mixCc.store(-1);
+      ps.trails.store(false);
+      ps.bypassGain = 1.0f;
+      ps.mixPickedUp = true;
     }
     presetDirty = true;
     return oldPlugin;
@@ -368,14 +656,24 @@ public:
     std::swap(pa.nativeType, pb.nativeType);
     std::swap(pa.name, pb.name);
     std::swap(pa.path, pb.path);
+    std::swap(pa.namPath, pb.namPath);
+    std::swap(pa.irPath, pb.irPath);
     std::swap(pa.uid, pb.uid);
     std::swap(pa.cachedStateBase64, pb.cachedStateBase64);
+    std::swap(pa.bypassGain, pb.bypassGain);
+    std::swap(pa.mixPickedUp, pb.mixPickedUp);
     const bool ea = pa.enabled.load(), eb = pb.enabled.load();
     pa.enabled.store(eb); pb.enabled.store(ea);
     const bool pra = pa.parallel.load(), prb = pb.parallel.load();
     pa.parallel.store(prb); pb.parallel.store(pra);
     const float ma = pa.mix.load(), mb = pb.mix.load();
     pa.mix.store(mb); pb.mix.store(ma);
+    const int bca = pa.bypassCc.load(), bcb = pb.bypassCc.load();
+    pa.bypassCc.store(bcb); pb.bypassCc.store(bca);
+    const int mca = pa.mixCc.load(), mcb = pb.mixCc.load();
+    pa.mixCc.store(mcb); pb.mixCc.store(mca);
+    const bool ta = pa.trails.load(), tb = pb.trails.load();
+    pa.trails.store(tb); pb.trails.store(ta);
     presetDirty = true;
   }
 
@@ -390,12 +688,22 @@ public:
         ps.nativeType = NativeFxType::None;
         ps.name.clear();
         ps.path.clear();
+        ps.namPath.clear();
+        ps.irPath.clear();
         ps.uid = 0;
         ps.cachedStateBase64.clear();
         ps.enabled.store(true);
         ps.parallel.store(false);
         ps.mix.store(1.0f);
+        ps.bypassCc.store(-1);
+        ps.mixCc.store(-1);
+        ps.trails.store(false);
+        ps.bypassGain = 1.0f;
+        ps.mixPickedUp = true;
       }
+      for (auto &sc : scenes)
+        sc = PedalScene{};
+      activeScene.store(0);
     }
     for (auto &p : toDestroy) {
       if (p) {
@@ -428,6 +736,128 @@ public:
     juce::SpinLock::ScopedLockType sl(pluginLock);
     return pedals[(size_t)idx].nativeType != NativeFxType::None;
   }
+
+  NativeFxType getPedalNativeType(int idx) const {
+    if (idx < 0 || idx >= kMaxPedals) return NativeFxType::None;
+    juce::SpinLock::ScopedLockType sl(pluginLock);
+    return pedals[(size_t)idx].nativeType;
+  }
+
+  int getPedalBypassCc(int idx) const {
+    return (idx >= 0 && idx < kMaxPedals) ? pedals[(size_t)idx].bypassCc.load(std::memory_order_relaxed) : -1;
+  }
+  void setPedalBypassCc(int idx, int cc) {
+    if (idx >= 0 && idx < kMaxPedals) {
+      pedals[(size_t)idx].bypassCc.store((cc >= 0 && cc <= 127) ? cc : -1, std::memory_order_relaxed);
+      presetDirty = true;
+    }
+  }
+
+  int getPedalMixCc(int idx) const {
+    return (idx >= 0 && idx < kMaxPedals) ? pedals[(size_t)idx].mixCc.load(std::memory_order_relaxed) : -1;
+  }
+  void setPedalMixCc(int idx, int cc) {
+    if (idx >= 0 && idx < kMaxPedals) {
+      pedals[(size_t)idx].mixCc.store((cc >= 0 && cc <= 127) ? cc : -1, std::memory_order_relaxed);
+      presetDirty = true;
+    }
+  }
+
+  bool getPedalTrails(int idx) const {
+    return (idx >= 0 && idx < kMaxPedals) ? pedals[(size_t)idx].trails.load(std::memory_order_relaxed) : false;
+  }
+  void setPedalTrails(int idx, bool t) {
+    if (idx >= 0 && idx < kMaxPedals) {
+      pedals[(size_t)idx].trails.store(t, std::memory_order_relaxed);
+      presetDirty = true;
+    }
+  }
+
+  // ---- 4 Gapless Scenes (A/B/C/D) ----
+  void saveScene(int s) {
+    if (s < 0 || s >= 4) return;
+    auto &sc = scenes[(size_t)s];
+    for (int i = 0; i < kMaxPedals; ++i) {
+      sc.enabled[(size_t)i] = pedals[(size_t)i].enabled.load(std::memory_order_relaxed);
+      sc.mix[(size_t)i] = pedals[(size_t)i].mix.load(std::memory_order_relaxed);
+    }
+    sc.populated = true;
+    activeScene.store(s, std::memory_order_relaxed);
+    presetDirty = true;
+  }
+
+  bool recallScene(int s) {
+    if (s < 0 || s >= 4 || !scenes[(size_t)s].populated)
+      return false;
+    recallSceneInternal(s);
+    return true;
+  }
+
+  bool isScenePopulated(int s) const {
+    return (s >= 0 && s < 4) ? scenes[(size_t)s].populated : false;
+  }
+  int getActiveScene() const { return activeScene.load(std::memory_order_relaxed); }
+
+  int getSceneCc(int s) const {
+    return (s >= 0 && s < 4) ? sceneCc[(size_t)s].load(std::memory_order_relaxed) : -1;
+  }
+  void setSceneCc(int s, int cc) {
+    if (s >= 0 && s < 4) {
+      sceneCc[(size_t)s].store((cc >= 0 && cc <= 127) ? cc : -1, std::memory_order_relaxed);
+      presetDirty = true;
+    }
+  }
+
+  // ---- MIDI Learn & Control Accessors ----
+  void startMidiLearn(int kind, int index = -1) {
+    learnIndex.store(index, std::memory_order_relaxed);
+    learnKind.store(kind, std::memory_order_relaxed);
+  }
+  void cancelMidiLearn() {
+    learnKind.store(LearnNone, std::memory_order_relaxed);
+    learnIndex.store(-1, std::memory_order_relaxed);
+  }
+  int getLearnKind() const { return learnKind.load(std::memory_order_relaxed); }
+  int getLearnIndex() const { return learnIndex.load(std::memory_order_relaxed); }
+
+  int getTunerCc() const { return tunerCc.load(std::memory_order_relaxed); }
+  void setTunerCc(int cc) { tunerCc.store((cc >= 0 && cc <= 127) ? cc : -1, std::memory_order_relaxed); presetDirty = true; }
+  int getPrevPresetCc() const { return prevPresetCc.load(std::memory_order_relaxed); }
+  void setPrevPresetCc(int cc) { prevPresetCc.store((cc >= 0 && cc <= 127) ? cc : -1, std::memory_order_relaxed); presetDirty = true; }
+  int getNextPresetCc() const { return nextPresetCc.load(std::memory_order_relaxed); }
+  void setNextPresetCc(int cc) { nextPresetCc.store((cc >= 0 && cc <= 127) ? cc : -1, std::memory_order_relaxed); presetDirty = true; }
+
+  bool isSoftTakeover() const { return softTakeover.load(std::memory_order_relaxed); }
+  void setSoftTakeover(bool st) { softTakeover.store(st, std::memory_order_relaxed); presetDirty = true; }
+
+  void clearAllMidiMappings() {
+    for (auto &ps : pedals) {
+      ps.bypassCc.store(-1, std::memory_order_relaxed);
+      ps.mixCc.store(-1, std::memory_order_relaxed);
+    }
+    for (auto &sc : sceneCc)
+      sc.store(-1, std::memory_order_relaxed);
+    tunerCc.store(-1, std::memory_order_relaxed);
+    prevPresetCc.store(-1, std::memory_order_relaxed);
+    nextPresetCc.store(-1, std::memory_order_relaxed);
+    cancelMidiLearn();
+    presetDirty = true;
+  }
+
+  uint32_t getUiSyncCounter() const { return uiSyncCounter.load(std::memory_order_relaxed); }
+  int consumePendingPresetDelta() { return pendingPresetDelta.exchange(0, std::memory_order_relaxed); }
+
+  // ---- Tuner & Meters ----
+  void setTunerActive(bool on) { tunerActive.store(on, std::memory_order_relaxed); }
+  bool isTunerActive() const { return tunerActive.load(std::memory_order_relaxed); }
+  void setTunerMute(bool m) { tunerMute.store(m, std::memory_order_relaxed); }
+  bool isTunerMute() const { return tunerMute.load(std::memory_order_relaxed); }
+  float getTunerFreqHz() const { return tunerFreqHz.load(std::memory_order_relaxed); }
+  float getTunerConfidence() const { return tunerConfidence.load(std::memory_order_relaxed); }
+  float getInputPeakL() const { return inputPeakL.load(std::memory_order_relaxed); }
+  float getInputPeakR() const { return inputPeakR.load(std::memory_order_relaxed); }
+  float getOutputPeakL() const { return outputPeakL.load(std::memory_order_relaxed); }
+  float getOutputPeakR() const { return outputPeakR.load(std::memory_order_relaxed); }
 
   juce::String getPedalName(int idx) const {
     if (idx < 0 || idx >= kMaxPedals) return {};
@@ -491,9 +921,16 @@ public:
       po->setProperty("uid", ps.uid);
       if (ps.nativeType != NativeFxType::None)
         po->setProperty("nativeId", nativeFxId(ps.nativeType));
+      if (ps.namPath.isNotEmpty())
+        po->setProperty("namPath", ps.namPath);
+      if (ps.irPath.isNotEmpty())
+        po->setProperty("irPath", ps.irPath);
       po->setProperty("enabled", ps.enabled.load());
       po->setProperty("parallel", ps.parallel.load());
       po->setProperty("mix", (double)ps.mix.load());
+      po->setProperty("bypassCc", ps.bypassCc.load());
+      po->setProperty("mixCc", ps.mixCc.load());
+      po->setProperty("trails", ps.trails.load());
       if (ps.plugin) {
         juce::MemoryBlock blob;
         FanfareLog::safeExecutePluginCall([&]() {
@@ -506,7 +943,64 @@ public:
       arr.add(juce::var(po));
     }
     root->setProperty("pedals", arr);
+    root->setProperty("activeScene", activeScene.load());
+    root->setProperty("tunerCc", tunerCc.load());
+    root->setProperty("prevPresetCc", prevPresetCc.load());
+    root->setProperty("nextPresetCc", nextPresetCc.load());
+    root->setProperty("softTakeover", softTakeover.load());
+
+    juce::Array<juce::var> scCcArr;
+    for (int s = 0; s < 4; ++s)
+      scCcArr.add(sceneCc[(size_t)s].load());
+    root->setProperty("sceneCc", scCcArr);
+
+    juce::Array<juce::var> scArr;
+    for (int s = 0; s < 4; ++s) {
+      const auto &sc = scenes[(size_t)s];
+      auto *so = new juce::DynamicObject();
+      so->setProperty("populated", sc.populated);
+      juce::Array<juce::var> enA, mxA;
+      for (int i = 0; i < kMaxPedals; ++i) {
+        enA.add(sc.enabled[(size_t)i]);
+        mxA.add((double)sc.mix[(size_t)i]);
+      }
+      so->setProperty("enabled", enA);
+      so->setProperty("mix", mxA);
+      scArr.add(juce::var(so));
+    }
+    root->setProperty("scenes", scArr);
     return juce::var(root);
+  }
+
+  void applyBoardMetaState(const juce::var &state) {
+    if (!state.isObject())
+      return;
+    tunerCc.store((int)state.getProperty("tunerCc", -1), std::memory_order_relaxed);
+    prevPresetCc.store((int)state.getProperty("prevPresetCc", -1), std::memory_order_relaxed);
+    nextPresetCc.store((int)state.getProperty("nextPresetCc", -1), std::memory_order_relaxed);
+    softTakeover.store((bool)state.getProperty("softTakeover", true), std::memory_order_relaxed);
+    if (auto *scCcArr = state.getProperty("sceneCc", juce::var()).getArray()) {
+      for (int s = 0; s < 4 && s < scCcArr->size(); ++s)
+        sceneCc[(size_t)s].store((int)scCcArr->getReference(s), std::memory_order_relaxed);
+    }
+    if (auto *scArr = state.getProperty("scenes", juce::var()).getArray()) {
+      for (int s = 0; s < 4 && s < scArr->size(); ++s) {
+        const auto &sv = scArr->getReference(s);
+        if (!sv.isObject()) continue;
+        auto &sc = scenes[(size_t)s];
+        sc.populated = (bool)sv.getProperty("populated", false);
+        if (auto *enA = sv.getProperty("enabled", juce::var()).getArray()) {
+          for (int i = 0; i < kMaxPedals && i < enA->size(); ++i)
+            sc.enabled[(size_t)i] = (bool)enA->getReference(i);
+        }
+        if (auto *mxA = sv.getProperty("mix", juce::var()).getArray()) {
+          for (int i = 0; i < kMaxPedals && i < mxA->size(); ++i)
+            sc.mix[(size_t)i] = (float)(double)mxA->getReference(i);
+        }
+      }
+    }
+    activeScene.store(juce::jlimit(0, 3, (int)state.getProperty("activeScene", 0)),
+                      std::memory_order_relaxed);
   }
 
   static juce::File getPresetsDirectory() {
@@ -615,6 +1109,10 @@ private:
                        float *l, float *r, int n, float amt) noexcept {
     const float sr = (float)lastSampleRate;
     switch (type) {
+    case NativeFxType::NamAmp: {
+      st.namEngine.process(l, r, n, amt);
+      break;
+    }
     case NativeFxType::TubeDrive: {
       const float pre = 1.0f + amt * 9.0f;
       const float comp = 1.0f / (1.0f + amt * 1.4f);
@@ -749,7 +1247,114 @@ private:
     }
   }
 
+  void recallSceneInternal(int s) noexcept {
+    if (s < 0 || s >= 4 || !scenes[(size_t)s].populated)
+      return;
+    const auto &sc = scenes[(size_t)s];
+    for (int i = 0; i < kMaxPedals; ++i) {
+      auto &ps = pedals[(size_t)i];
+      ps.enabled.store(sc.enabled[(size_t)i], std::memory_order_relaxed);
+      ps.mix.store(juce::jlimit(0.0f, 1.0f, sc.mix[(size_t)i]), std::memory_order_relaxed);
+      ps.mixPickedUp = false;
+    }
+    activeScene.store(s, std::memory_order_relaxed);
+  }
+
+  void analyzeTunerPitch() noexcept {
+    constexpr int N = 2048;
+    constexpr int W = 1024;
+    const float sr = (float)lastSampleRate;
+    if (sr < 8000.0f) {
+      tunerFreqHz.store(0.0f, std::memory_order_relaxed);
+      tunerConfidence.store(0.0f, std::memory_order_relaxed);
+      return;
+    }
+    float energy = 0.0f;
+    for (int i = 0; i < W; ++i) {
+      const float x = tunerRing[(size_t)((tunerWritePos - W + i) & (N - 1))];
+      energy += x * x;
+    }
+    const float rms = std::sqrt(energy / (float)W);
+    if (rms < 0.004f) {
+      tunerConfidence.store(0.0f, std::memory_order_relaxed);
+      return;
+    }
+
+    const int minLag = juce::jmax(16, (int)(sr / 1100.0f));
+    const int maxLag = juce::jmin(900, (int)(sr / 55.0f));
+    float minCmnd = 10.0f;
+    int bestTau = -1;
+    float runningSum = 0.0f;
+    std::array<float, 902> cmnd{};
+    cmnd[0] = 1.0f;
+
+    for (int tau = 1; tau <= maxLag; ++tau) {
+      float diffSum = 0.0f;
+      for (int i = 0; i < W; ++i) {
+        const float a = tunerRing[(size_t)((tunerWritePos - W - tau + i) & (N - 1))];
+        const float b = tunerRing[(size_t)((tunerWritePos - W + i) & (N - 1))];
+        const float d = a - b;
+        diffSum += d * d;
+      }
+      runningSum += diffSum;
+      const float val = (runningSum > 1.0e-12f) ? (diffSum * (float)tau / runningSum) : 1.0f;
+      cmnd[(size_t)tau] = val;
+      if (tau >= minLag && val < 0.20f) {
+        if (bestTau < 0 || val < minCmnd) {
+          minCmnd = val;
+          bestTau = tau;
+        } else if (val > minCmnd + 0.05f) {
+          break; // found first deep valley
+        }
+      }
+    }
+
+    if (bestTau <= minLag || bestTau >= maxLag) {
+      tunerConfidence.store(0.0f, std::memory_order_relaxed);
+      return;
+    }
+
+    const float s0 = cmnd[(size_t)(bestTau - 1)];
+    const float s1 = cmnd[(size_t)bestTau];
+    const float s2 = cmnd[(size_t)(bestTau + 1)];
+    const float denom = 2.0f * (2.0f * s1 - s2 - s0);
+    float betterTau = (float)bestTau;
+    if (std::abs(denom) > 1.0e-6f)
+      betterTau += (s0 - s2) / denom;
+
+    if (betterTau > 10.0f) {
+      tunerFreqHz.store(sr / betterTau, std::memory_order_relaxed);
+      tunerConfidence.store(juce::jlimit(0.0f, 1.0f, 1.0f - minCmnd * 2.5f),
+                            std::memory_order_relaxed);
+    }
+  }
+
   std::array<PedalSlot, kMaxPedals> pedals{};
+  std::array<PedalScene, 4> scenes{};
+  std::atomic<int> activeScene{0};
+  std::array<std::atomic<int>, 4> sceneCc{};
+  std::atomic<int> tunerCc{-1};
+  std::atomic<int> prevPresetCc{-1};
+  std::atomic<int> nextPresetCc{-1};
+  std::atomic<bool> softTakeover{true};
+  std::atomic<int> learnKind{LearnNone};
+  std::atomic<int> learnIndex{-1};
+  std::atomic<uint32_t> uiSyncCounter{0};
+  std::atomic<int> pendingPresetDelta{0};
+  std::array<uint8_t, 128> lastCcVal{};
+
+  std::atomic<bool> tunerActive{false};
+  std::atomic<bool> tunerMute{true};
+  std::atomic<float> tunerFreqHz{0.0f};
+  std::atomic<float> tunerConfidence{0.0f};
+  std::atomic<float> inputPeakL{0.0f};
+  std::atomic<float> inputPeakR{0.0f};
+  std::atomic<float> outputPeakL{0.0f};
+  std::atomic<float> outputPeakR{0.0f};
+  std::array<float, 2048> tunerRing{};
+  int tunerWritePos = 0;
+  int tunerSamplesSinceAnalyze = 0;
+
   mutable juce::SpinLock pluginLock;
   juce::AudioBuffer<float> scratchBuffer;
   double lastSampleRate = 44100.0;

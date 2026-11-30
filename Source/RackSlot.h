@@ -548,6 +548,13 @@ public:
     bool consumedParamCCs[128] = {};
     applyCCMappings(midiMessages, consumedParamCCs);
 
+    for (int i = 0; i < kMaxChainSlots; ++i) {
+      if (chainIsPedalboard[i].load(std::memory_order_relaxed) &&
+          chainSettings[i].enabled.load(std::memory_order_relaxed)) {
+        chainPedalboards[i].processControlMidi(midiMessages);
+      }
+    }
+
     // Mixer-assigned and parameter-consumed CCs are dropped from the MIDI
     // stream before plugins see it (unless explicitly routed via passthrough).
     stripMixerCCs(midiMessages, consumedParamCCs);

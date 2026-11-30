@@ -10,10 +10,36 @@ if(APPLE)
         set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "macOS architectures" FORCE)
     endif()
 endif()
-project(Fanfare VERSION 1.8.10 LANGUAGES C CXX)
+project(Fanfare VERSION 1.8.11 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# Pull NeuralAmpModelerCore + Eigen header-only math for native .nam amp/pedal captures
+include(FetchContent)
+FetchContent_Declare(
+    nam_core
+    GIT_REPOSITORY https://github.com/sdatkinson/NeuralAmpModelerCore.git
+    GIT_TAG        main
+    GIT_SHALLOW    TRUE
+    GIT_SUBMODULES "Dependencies/eigen"
+)
+FetchContent_GetProperties(nam_core)
+if(NOT nam_core_POPULATED)
+    FetchContent_Populate(nam_core)
+endif()
+file(GLOB_RECURSE NAM_CORE_SOURCES CONFIGURE_DEPENDS "${nam_core_SOURCE_DIR}/NAM/*.cpp")
+add_library(nam_core STATIC ${NAM_CORE_SOURCES})
+target_compile_features(nam_core PUBLIC cxx_std_20)
+target_include_directories(nam_core PUBLIC
+    "${nam_core_SOURCE_DIR}"
+    "${nam_core_SOURCE_DIR}/Dependencies/eigen"
+    "${nam_core_SOURCE_DIR}/Dependencies/nlohmann"
+)
+target_compile_definitions(nam_core PUBLIC NAM_ENABLE_A2_FAST)
+if(MSVC)
+    target_compile_definitions(nam_core PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
 
 # Path to a JUCE checkout (cloned by CI, C:/JUCE on Windows, or ~/JUCE on macOS).
 if(NOT DEFINED JUCE_ROOT)
@@ -70,6 +96,7 @@ set(FANFARE_SHARED_SOURCES
     Source/RigTransitioner.cpp
     Source/AssetLoader.cpp
     Source/FanfareEngine.cpp
+    Source/NamEngine.cpp
     Source/Web/OpenRigWebServer.cpp
     Source/Web/PluginMirrorCapture.cpp
     Source/Web/PluginMirrorInput.cpp
@@ -156,8 +183,10 @@ if(NOT WIN32)
     endif()
 endif()
 
-target_link_libraries(Fanfare PRIVATE ${FANFARE_LINK_LIBS})
-target_link_libraries(selftest PRIVATE ${FANFARE_LINK_LIBS})
+set_source_files_properties(Source/NamEngine.cpp PROPERTIES CXX_STANDARD 20)
+
+target_link_libraries(Fanfare PRIVATE ${FANFARE_LINK_LIBS} nam_core)
+target_link_libraries(selftest PRIVATE ${FANFARE_LINK_LIBS} nam_core)
 
 if(WIN32)
     set_property(TARGET Fanfare PROPERTY VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
