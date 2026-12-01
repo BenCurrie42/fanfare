@@ -127,7 +127,8 @@ public:
 
   void panicNow() {
     engine_.panic();
-    heldNotes.reset();
+    physHeld.reset();
+    sustHeld.reset();
     activeVoicesCount.store(0);
   }
 
@@ -573,7 +574,8 @@ public:
       panicNow();
     if (allNotesOffPending.exchange(false, std::memory_order_acq_rel)) {
       engine_.allNotesOff();
-      heldNotes.reset();
+      physHeld.reset();
+      sustHeld.reset();
     }
 
     if (pendingToAudioDirty.load(std::memory_order_acquire)) {
@@ -614,15 +616,16 @@ public:
       const auto msg = meta.getMessage();
       if (msg.isNoteOn() && msg.getVelocity() > 0) {
         const int note = juce::jlimit(0, 127, msg.getNoteNumber());
-        if (sustainOn.load(std::memory_order_relaxed))
-          heldNotes.set((size_t)note, true);
+        physHeld.set((size_t)note, true);
+        sustHeld.set((size_t)note, false);
         engine_.noteOn(note, msg.getVelocity());
       } else if (msg.isNoteOff() || (msg.isNoteOn() && msg.getVelocity() == 0)) {
         const int note = juce::jlimit(0, 127, msg.getNoteNumber());
+        physHeld.set((size_t)note, false);
         if (sustainOn.load(std::memory_order_relaxed)) {
-          heldNotes.set((size_t)note, true);
+          sustHeld.set((size_t)note, true);
         } else {
-          heldNotes.set((size_t)note, false);
+          sustHeld.set((size_t)note, false);
           engine_.noteOff(note);
         }
       } else if (msg.isController()) {
@@ -631,7 +634,8 @@ public:
         engine_.setPitchBend(msg.getPitchWheelValue());
       } else if (msg.isAllNotesOff() || msg.isAllSoundOff()) {
         engine_.allNotesOff();
-        heldNotes.reset();
+        physHeld.reset();
+        sustHeld.reset();
       }
     }
 
@@ -672,7 +676,7 @@ public:
                    fx[fxDlyDamp].load(std::memory_order_relaxed), smDlyMix);
 
     smRevMix.setTarget(fx[fxRevMix].load(std::memory_order_relaxed));
-    const float revWet = smRevMix.advanceBlock(numSamples);
+    const float revWet = 0.5f * smRevMix.advanceBlock(numSamples);
     reverb_.processStereo(
         fxL, fxR, numSamples,
         juce::jlimit(
@@ -805,16 +809,17 @@ private:
       sustainOn.store(value >= 64, std::memory_order_relaxed);
       if (value < 64) {
         for (size_t n = 0; n < 128; ++n) {
-          if (heldNotes.test(n))
+          if (sustHeld.test(n) && !physHeld.test(n))
             engine_.noteOff((int)n);
         }
-        heldNotes.reset();
+        sustHeld.reset();
       }
       break;
     case 120:
     case 123:
       engine_.allNotesOff();
-      heldNotes.reset();
+      physHeld.reset();
+      sustHeld.reset();
       break;
     default:
       break;
@@ -914,5 +919,6 @@ private:
   std::vector<PresetEntry> catalog;
   std::vector<PresetEntry> importedBank_;
   std::map<juce::String, int> ccMap_;
-  std::bitset<128> heldNotes;
+  std::bitset<128> physHeld;
+  std::bitset<128> sustHeld;
 };

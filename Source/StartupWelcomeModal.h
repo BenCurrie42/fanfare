@@ -133,7 +133,8 @@ private:
 };
 
 //==============================================================================
-// Persists "Show on startup" toggle in ui_settings.json (default: true).
+// Persists "Show on startup" toggle in ui_settings.json (default: true),
+// plus the last version whose "What's New" panel was shown automatically.
 struct WelcomePrefs {
     static bool getShowOnStartup() {
         return Fanfare::AppSettings::getInstance().getBool("showWelcomeOnStartup", true);
@@ -141,6 +142,14 @@ struct WelcomePrefs {
 
     static void setShowOnStartup(bool show) {
         Fanfare::AppSettings::getInstance().setBool("showWelcomeOnStartup", show);
+    }
+
+    static bool shouldAutoShowWhatsNew() {
+        return Fanfare::AppSettings::getInstance().getString("lastSeenWhatsNewVersion") != OPENRIG_VERSION_STRING;
+    }
+
+    static void markWhatsNewSeen() {
+        Fanfare::AppSettings::getInstance().setString("lastSeenWhatsNewVersion", OPENRIG_VERSION_STRING);
     }
 };
 
@@ -162,6 +171,9 @@ public:
         : actions(std::move(acts)), numPlugins(availablePluginCount) {
         setWantsKeyboardFocus(true);
         recentEntries = RecentSongs::load();
+        showingWhatsNew = WelcomePrefs::shouldAutoShowWhatsNew() || recentEntries.empty();
+        if (showingWhatsNew)
+            WelcomePrefs::markWhatsNewSeen();
 
         // Top-right close 'x' button
         addAndMakeVisible(closeBtn);
@@ -216,11 +228,12 @@ public:
             resized();
             repaint();
         };
+        whatsNewLink.setText(showingWhatsNew ? "Recent songs" : "What's New");
         addAndMakeVisible(docsLink);
         addAndMakeVisible(settingsLink);
         addAndMakeVisible(whatsNewLink);
 
-        recentList.setVisible(!recentEntries.empty());
+        recentList.setVisible(!showingWhatsNew && !recentEntries.empty());
     }
 
     ~StartupWelcomeModal() override {

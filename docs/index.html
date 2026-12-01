@@ -8,7 +8,7 @@
 		<title>Fanfare: Live Windows &amp; macOS VST3 / AU Host for Keyboard Players</title>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<meta name="description" content="Fanfare v1.8 is a dedicated Windows &amp; macOS (Universal Apple Silicon + Intel) VST3 and AudioUnit host for keyboard players who gig. Includes the built-in HotelBar Electric Piano (Room 73 Rhodes &amp; Room 200A Wurlitzer with Tube Drive, Tremolo, Phaser, Chorus, Leslie 122, Delay &amp; Room), 24-bit FOH Main Output WAV Recorder &amp; Audition Player, Fanfare B3 91-Tonewheel Organ + Dual Leslie 122, BLEEP-216 16-voice Analog + 20-Bank Wavetable synthesizer (96 presets), CoplanDX 6-op/4-op FM synthesizer (558 presets), Snapshots Rail, LushReverb, Rig Doctor, separate FOH &amp; IEM mixes, dual-deck DJ player, tablet HUD, and a panic button that works." />
+		<meta name="description" content="Fanfare v1.8 is a dedicated Windows &amp; macOS (Universal Apple Silicon + Intel) VST3 and AudioUnit host for keyboard players who gig. Includes the built-in HotelBar Electric Piano (Room 73 Rhodes &amp; Room 200A Wurlitzer with Tube Drive, Tremolo, Phaser, Chorus, Leslie 122, Delay &amp; Room), 24-bit FOH Main Output WAV Recorder &amp; Audition Player, Doo-B 91-Tonewheel B3 Organ + Dual Leslie 122, Hairspray 16-voice Analog + 20-Bank Wavetable synthesizer (96 presets), Poloshirt FM 6-op/4-op FM synthesizer (558 presets), Snapshots Rail, LushReverb, Rig Doctor, separate FOH &amp; IEM mixes, dual-deck DJ player, tablet HUD, and a panic button that works." />
 		<link rel="canonical" href="https://openrig-host.github.io/fanfare/" />
 		<link rel="icon" type="image/png" href="Fanfare_Icon.png" />
 		<meta property="og:site_name" content="Fanfare" />
@@ -55,26 +55,53 @@
 			}
 			.showcase-tabs {
 				display: flex;
-				gap: 0.5em;
-				overflow-x: auto;
+				flex-wrap: wrap;
+				gap: 0.45em;
 				margin: 0 0 1em 0;
-				padding-bottom: 0.6em;
+				padding-bottom: 0.75em;
 				border-bottom: solid 1px rgba(255, 255, 255, 0.15);
 			}
 			.tab-btn {
 				background: transparent;
-				border: solid 1px rgba(255, 255, 255, 0.15);
+				border: solid 1px rgba(255, 255, 255, 0.18);
 				color: #ffffff;
-				padding: 0.45em 1em;
+				padding: 0.38em 0.82em;
 				border-radius: 4px;
 				font-family: inherit;
-				font-size: 0.8em;
+				font-size: 0.76em;
 				font-weight: 600;
+				line-height: 1.3;
+				height: auto;
+				letter-spacing: 0.04em;
+				text-transform: none;
 				cursor: pointer;
 				white-space: nowrap;
 			}
 			.tab-btn.active {
-				background: rgba(255, 255, 255, 0.12);
+				background: rgba(242, 169, 59, 0.16);
+				border-color: #f2a93b;
+			}
+			.screenshot-audio-bar {
+				display: none;
+				align-items: center;
+				flex-wrap: wrap;
+				gap: 0.55rem;
+				margin-top: 0.9rem;
+				padding: 0.7rem 0.9rem;
+				border: solid 1px rgba(242, 169, 59, 0.35);
+				border-radius: 4px;
+				background: rgba(242, 169, 59, 0.06);
+			}
+			.screenshot-audio-bar.is-visible {
+				display: flex;
+			}
+			.screenshot-audio-bar-label {
+				font-size: 0.74rem;
+				font-weight: 600;
+				letter-spacing: 0.08rem;
+				text-transform: uppercase;
+				color: #f2a93b;
+				margin-right: 0.25rem;
 			}
 			.showcase-img { width: 100%; height: auto; display: none; cursor: zoom-in; }
 			.showcase-img.portrait { width: auto; max-width: 360px; max-height: 74vh; margin: 0 auto; border-radius: 6px; border: solid 1px rgba(255, 255, 255, 0.15); }
@@ -200,6 +227,184 @@
 					font-size: 0.72rem;
 				}
 			}
+
+			/* Audio Showcase (Hero quick-audition bar + #listen article) */
+			.hero-audio-bar {
+				margin-top: 1.4rem;
+				padding-top: 1.1rem;
+				border-top: solid 1px rgba(255, 255, 255, 0.15);
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				gap: 0.65rem;
+			}
+			.hero-audio-label {
+				font-size: 0.72rem;
+				letter-spacing: 0.16rem;
+				text-transform: uppercase;
+				color: rgba(255, 255, 255, 0.7);
+			}
+			.hero-audio-chips {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.5rem;
+			}
+			.audio-chip {
+				display: inline-flex;
+				align-items: center;
+				gap: 0.45rem;
+				background: rgba(255, 255, 255, 0.06);
+				border: solid 1px rgba(255, 255, 255, 0.24);
+				border-radius: 999px;
+				color: #ffffff;
+				font-family: inherit;
+				font-size: 0.74rem;
+				font-weight: 600;
+				letter-spacing: 0.04rem;
+				line-height: 1;
+				height: auto;
+				padding: 0.52rem 0.95rem;
+				cursor: pointer;
+				text-transform: none;
+				transition: background-color 0.18s ease, border-color 0.18s ease;
+			}
+			.audio-chip:hover {
+				background: rgba(255, 255, 255, 0.14);
+				border-color: rgba(255, 255, 255, 0.5);
+			}
+			.audio-chip.is-playing {
+				background: rgba(242, 169, 59, 0.18);
+				border-color: #f2a93b;
+				color: #ffffff;
+			}
+			.audio-chip-more {
+				font-size: 0.72rem;
+				color: rgba(255, 255, 255, 0.75);
+				text-decoration: none;
+				border-bottom: dotted 1px rgba(255, 255, 255, 0.4);
+				padding-bottom: 1px;
+			}
+			.audio-chip-more:hover {
+				color: #ffffff;
+				border-bottom-color: #ffffff;
+			}
+			.synth-group {
+				margin-bottom: 1.5rem;
+			}
+			.synth-group:last-of-type {
+				margin-bottom: 0.5rem;
+			}
+			.synth-group-head {
+				display: flex;
+				align-items: baseline;
+				justify-content: space-between;
+				flex-wrap: wrap;
+				gap: 0.4rem;
+				margin-bottom: 0.65rem;
+				padding-bottom: 0.35rem;
+				border-bottom: solid 1px rgba(255, 255, 255, 0.14);
+			}
+			.synth-group-head h3 {
+				margin: 0;
+				font-size: 0.92rem;
+				letter-spacing: 0.12rem;
+				color: #ffffff;
+			}
+			.synth-group-sub {
+				font-size: 0.76rem;
+				color: rgba(255, 255, 255, 0.55);
+			}
+			.track-list {
+				display: flex;
+				flex-direction: column;
+				gap: 0.6rem;
+			}
+			.track-row {
+				display: grid;
+				grid-template-columns: auto 1fr auto;
+				align-items: center;
+				gap: 0.85rem;
+				padding: 0.75rem 0.95rem;
+				border: solid 1px rgba(255, 255, 255, 0.15);
+				border-radius: 4px;
+				background: rgba(255, 255, 255, 0.03);
+				transition: border-color 0.18s ease, background-color 0.18s ease;
+			}
+			.track-row.is-playing {
+				border-color: #f2a93b;
+				background: rgba(242, 169, 59, 0.08);
+			}
+			.track-play-btn {
+				width: 2.35rem;
+				height: 2.35rem;
+				min-width: 2.35rem;
+				padding: 0;
+				border-radius: 50%;
+				border: solid 1px rgba(255, 255, 255, 0.35);
+				background: rgba(255, 255, 255, 0.06);
+				color: #ffffff;
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				cursor: pointer;
+				font-size: 0.8rem;
+				line-height: 1;
+				transition: background-color 0.18s ease, border-color 0.18s ease;
+			}
+			.track-play-btn:hover {
+				background: rgba(255, 255, 255, 0.16);
+				border-color: #ffffff;
+			}
+			.track-row.is-playing .track-play-btn {
+				background: #f2a93b;
+				border-color: #f2a93b;
+				color: #16181d;
+			}
+			.track-meta {
+				min-width: 0;
+			}
+			.track-title {
+				font-weight: 600;
+				font-size: 0.88rem;
+				color: #ffffff;
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+			.track-desc {
+				font-size: 0.76rem;
+				color: rgba(255, 255, 255, 0.58);
+				margin-top: 0.15rem;
+			}
+			.track-progress {
+				margin-top: 0.45rem;
+				height: 5px;
+				width: 100%;
+				border-radius: 999px;
+				background: rgba(255, 255, 255, 0.14);
+				cursor: pointer;
+				overflow: hidden;
+			}
+			.track-progress-fill {
+				height: 100%;
+				width: 0%;
+				background: #f2a93b;
+				border-radius: 999px;
+				transition: width 0.08s linear;
+			}
+			.track-time {
+				font-family: monospace;
+				font-size: 0.76rem;
+				color: rgba(255, 255, 255, 0.68);
+				white-space: nowrap;
+			}
+			.track-status {
+				font-size: 0.74rem;
+				color: #f2a93b;
+				margin-top: 0.25rem;
+				min-height: 1em;
+			}
 		</style>
 	</head>
 	<body class="is-preload">
@@ -218,11 +423,22 @@
 								<p>Your new musical partner on stage and in the studio.<br />
 								A versatile, open source Windows &amp; macOS VST3 / AU host for keyboard players.<br />
 								Free, in every sense of the word.</p>
+								<div class="hero-audio-bar" aria-label="Built-in synth audio previews">
+									<span class="hero-audio-label">Hear the Built-in Synths, B3, Rhodes and Wurli &mdash; Zero External VSTs</span>
+									<div class="hero-audio-chips">
+										<button type="button" class="audio-chip" data-audio-src="audio/doo-b-b3.mp3" data-track-id="doo-b-b3"><span class="icon solid fa-play" aria-hidden="true"></span><span>Doo-B B3</span></button>
+										<button type="button" class="audio-chip" data-audio-src="audio/hotelbar-rhodes.mp3" data-track-id="hotelbar-rhodes"><span class="icon solid fa-play" aria-hidden="true"></span><span>HotelBar Rhodes</span></button>
+										<button type="button" class="audio-chip" data-audio-src="audio/poloshirt-fm-dx7-piano.mp3" data-track-id="poloshirt-fm-dx7-piano"><span class="icon solid fa-play" aria-hidden="true"></span><span>Poloshirt FM</span></button>
+										<button type="button" class="audio-chip" data-audio-src="audio/hairspray-jump.mp3" data-track-id="hairspray-jump"><span class="icon solid fa-play" aria-hidden="true"></span><span>Hairspray Jump</span></button>
+									</div>
+									<a href="#listen" class="audio-chip-more">Listen to all 7 studio demos &rarr;</a>
+								</div>
 							</div>
 						</div>
 						<nav>
 							<ul>
 								<li><a href="#intro">Intro</a></li>
+								<li><a href="#listen">Listen</a></li>
 								<li><a href="#features">Features</a></li>
 								<li><a href="#screenshots">Screenshots</a></li>
 								<li><a href="#architecture">Architecture</a></li>
@@ -244,9 +460,10 @@
 									<span id="badge-release-text">Latest Release (v1.8) &middot; Windows x64 &amp; macOS Universal</span>
 								</a>
 								<p><strong>Fanfare</strong> is a dedicated <strong>Windows &amp; macOS</strong> app that makes your live keyboard rig easy to set up and then stays out of your way on stage. You play music. You don't run an IT desk.</p>
-								<p>Four built-in stage instruments (<strong>HotelBar Rhodes &amp; Wurlitzer</strong>, <strong>Fanfare B3 Organ</strong>, <strong>BLEEP-216 Analog + Wavetable</strong>, and <strong>CoplanDX FM</strong>), a one-click <strong>24-bit FOH WAV Recorder</strong>, splits, sample triggers, arpeggiators, and atomic background song preloading &mdash; all in one lightweight app.</p>
+								<p>Four built-in stage instruments (<strong>HotelBar Rhodes &amp; Wurlitzer</strong>, <strong>Doo-B B3 Organ</strong>, <strong>Hairspray Analog + Wavetable</strong>, and <strong>Poloshirt FM</strong>), a one-click <strong>24-bit FOH WAV Recorder</strong>, splits, sample triggers, arpeggiators, and atomic background song preloading &mdash; all in one lightweight app.</p>
 								<ul class="actions intro-actions">
 									<li class="intro-primary"><a href="https://apps.microsoft.com/detail/9mw95413hg69?hl=en-US&amp;gl=CA" class="button primary icon solid fa-shopping-bag" target="_blank" rel="noopener">Get it on Microsoft Store (Signed)</a></li>
+									<li><a href="#listen" class="button icon solid fa-headphones">Hear the Synths, B3, Rhodes &amp; Wurli</a></li>
 									<li><a href="https://github.com/openrig-host/fanfare/releases/latest" class="button icon solid fa-download" target="_blank" rel="noopener">GitHub Releases (Latest)</a></li>
 									<li><a href="manual.html" class="button icon solid fa-book">User's Manual</a></li>
 									<li><a href="https://github.com/openrig-host/fanfare" class="button icon brands fa-github" target="_blank" rel="noopener">Source Code</a></li>
@@ -254,6 +471,117 @@
 								<p style="font-size:0.82em; color:rgba(255,255,255,0.68); text-align:center; margin-top:-0.8rem;"><strong>Two ways to install:</strong> The <strong>Microsoft Store</strong> build is signed and installs smoothly with no SmartScreen warning, though Store certification takes a few days. <strong>GitHub Releases</strong> are always the most current builds, but are unsigned and will trigger a Windows SmartScreen prompt (<em>More info &rarr; Run anyway</em>).</p>
 								<span class="image main meter-card"><img src="vu_meters_card.png" width="136" height="195" loading="lazy" decoding="async" alt="Analog peak VU metering and dual FOH/IEM bus routing" /></span>
 								<p>Separate master faders and VU meters for <strong>FOH</strong> (front of house) and <strong>IEM</strong> (in-ear monitors), plus per-strip <strong>IEM Trim</strong> (<code>-inf</code> to <code>+6 dB</code>) so you can turn up your Rhodes in your ears without touching what the room hears.</p>
+							</article>
+
+						<!-- Listen -->
+							<article id="listen">
+								<h2 class="major">Hear the Built-in Synths, B3, Rhodes and Wurli</h2>
+								<p>Every clip below was captured straight from Fanfare's built-in <strong>24-bit FOH WAV Recorder</strong> using <strong>zero external VSTs</strong> &mdash; just the four onboard stage instruments.</p>
+
+								<div class="synth-group">
+									<div class="synth-group-head">
+										<h3>Doo-B Organ</h3>
+										<span class="synth-group-sub">91-Tonewheel B3 &amp; Dual Leslie 122</span>
+									</div>
+									<div class="track-list">
+										<div class="track-row" data-track-id="doo-b-b3" data-audio-src="audio/doo-b-b3.mp3" data-duration="0:54">
+											<button type="button" class="track-play-btn" aria-label="Play Doo-B B3 with Just Enough Dirt"><span class="icon solid fa-play" aria-hidden="true"></span></button>
+											<div class="track-meta">
+												<div class="track-title">Doo-B B3 &mdash; With Just Enough Dirt</div>
+												<div class="track-desc">AO-28 tube grit, drawbar bite, and Dual Leslie 122 slow-to-fast spin-up.</div>
+												<div class="track-progress" role="slider" aria-label="Seek audio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="track-progress-fill"></div></div>
+											</div>
+											<div class="track-time">0:54</div>
+										</div>
+									</div>
+								</div>
+
+								<div class="synth-group">
+									<div class="synth-group-head">
+										<h3>HotelBar Electric Piano</h3>
+										<span class="synth-group-sub">Physical-Modeling Room 73 Rhodes &amp; Room 200A Wurlitzer</span>
+									</div>
+									<div class="track-list">
+										<div class="track-row" data-track-id="hotelbar-rhodes" data-audio-src="audio/hotelbar-rhodes.mp3" data-duration="0:44">
+											<button type="button" class="track-play-btn" aria-label="Play HotelBar Rhodes"><span class="icon solid fa-play" aria-hidden="true"></span></button>
+											<div class="track-meta">
+												<div class="track-title">HotelBar Rhodes (Room 73)</div>
+												<div class="track-desc">Bell-like tine warmth on soft touch, opening into organic tube bark when digging in.</div>
+												<div class="track-progress" role="slider" aria-label="Seek audio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="track-progress-fill"></div></div>
+											</div>
+											<div class="track-time">0:44</div>
+										</div>
+										<div class="track-row" data-track-id="hotelbar-wurli" data-audio-src="audio/hotelbar-wurli.mp3" data-duration="0:15">
+											<button type="button" class="track-play-btn" aria-label="Play HotelBar Wurli"><span class="icon solid fa-play" aria-hidden="true"></span></button>
+											<div class="track-meta">
+												<div class="track-title">HotelBar Wurli (Room 200A) &mdash; Clean, Bark &amp; Leslie</div>
+												<div class="track-desc">Electrostatic reed snap pushed through overdrive and rotary speaker swirl.</div>
+												<div class="track-progress" role="slider" aria-label="Seek audio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="track-progress-fill"></div></div>
+											</div>
+											<div class="track-time">0:15</div>
+										</div>
+									</div>
+								</div>
+
+								<div class="synth-group">
+									<div class="synth-group-head">
+										<h3>Poloshirt FM</h3>
+										<span class="synth-group-sub">16-Voice DX7 / DX21 / TX81Z Engine</span>
+									</div>
+									<div class="track-list">
+										<div class="track-row" data-track-id="poloshirt-fm-dx7-piano" data-audio-src="audio/poloshirt-fm-dx7-piano.mp3" data-duration="0:22">
+											<button type="button" class="track-play-btn" aria-label="Play Poloshirt FM DX-7 Piano"><span class="icon solid fa-play" aria-hidden="true"></span></button>
+											<div class="track-meta">
+												<div class="track-title">Poloshirt FM &mdash; DX-7 Electric Piano</div>
+												<div class="track-desc">Classic 6-operator glassy 80s FM tines with stereo chorus and LushReverb.</div>
+												<div class="track-progress" role="slider" aria-label="Seek audio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="track-progress-fill"></div></div>
+											</div>
+											<div class="track-time">0:22</div>
+										</div>
+									</div>
+								</div>
+
+								<div class="synth-group">
+									<div class="synth-group-head">
+										<h3>Hairspray Analog</h3>
+										<span class="synth-group-sub">16-Voice Analog + 20-Bank Wavetable Synth</span>
+									</div>
+									<div class="track-list">
+										<div class="track-row" data-track-id="hairspray-jump" data-audio-src="audio/hairspray-jump.mp3" data-duration="0:11">
+											<button type="button" class="track-play-btn" aria-label="Play Hairspray Jump"><span class="icon solid fa-play" aria-hidden="true"></span></button>
+											<div class="track-meta">
+												<div class="track-title">Hairspray &mdash; 1984 Jump Brass</div>
+												<div class="track-desc">Punchy dual-DCO OB-Xa-style polysynth brass stab.</div>
+												<div class="track-progress" role="slider" aria-label="Seek audio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="track-progress-fill"></div></div>
+											</div>
+											<div class="track-time">0:11</div>
+										</div>
+										<div class="track-row" data-track-id="hairspray-polysynth" data-audio-src="audio/hairspray-polysynth.mp3" data-duration="0:21">
+											<button type="button" class="track-play-btn" aria-label="Play Hairspray Polysynth"><span class="icon solid fa-play" aria-hidden="true"></span></button>
+											<div class="track-meta">
+												<div class="track-title">Hairspray &mdash; Arpeggiated Polysynth</div>
+												<div class="track-desc">Wide BBD-chorused 80s sequenced polysynth with ping-pong delay.</div>
+												<div class="track-progress" role="slider" aria-label="Seek audio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="track-progress-fill"></div></div>
+											</div>
+											<div class="track-time">0:21</div>
+										</div>
+										<div class="track-row" data-track-id="hairspray-analog-pad" data-audio-src="audio/hairspray-analog-pad.mp3" data-duration="0:26">
+											<button type="button" class="track-play-btn" aria-label="Play Hairspray Analog Pad"><span class="icon solid fa-play" aria-hidden="true"></span></button>
+											<div class="track-meta">
+												<div class="track-title">Hairspray &mdash; Analog Pad</div>
+												<div class="track-desc">Warm Juno-inspired stereo pad swell through LushReverb.</div>
+												<div class="track-progress" role="slider" aria-label="Seek audio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="track-progress-fill"></div></div>
+											</div>
+											<div class="track-time">0:26</div>
+										</div>
+									</div>
+								</div>
+
+								<p class="track-status" id="audio-showcase-status" aria-live="polite"></p>
+								<ul class="actions" style="justify-content:center; margin-top:1.2rem;">
+									<li><a href="#download" class="button primary icon solid fa-download">Download Fanfare Free</a></li>
+									<li><a href="#screenshots" class="button">View Synth Screenshots</a></li>
+								</ul>
 							</article>
 
 						<!-- Features -->
@@ -273,16 +601,16 @@
 										<p>Record your rehearsal, soundcheck, or live show directly from the <strong>Master FOH send</strong> in one click. Lock-free <strong>24-bit stereo WAV</strong> capture runs completely off the audio thread with a live timer, paired with a built-in <strong>Take Manager &amp; Audition Player</strong> (play/pause/scrub, custom take names, Load WAV, Save As, Rename, Delete, and Reveal in Finder/Explorer).</p>
 									</div>
 									<div>
-										<h3>Fanfare B3 Organ &amp; Dual Leslie 122</h3>
+										<h3>Doo-B Organ &amp; Dual Leslie 122</h3>
 										<p>A native 91-tonewheel organ in a photorealistic walnut &amp; brushed-bronze console: magnetic reluctance tonewheels, palladium key-click stagger, post-scanner Harmonic Percussion, LC Scanner V/C, 4x-oversampled AO-28 tube preamp, Dual Asynchronous Leslie 122 (zero-cancellation mono-to-stereo <code>SPREAD</code>, creamy slow cabinet-reflection swirl, <code>WARMTH</code>, and <code>ROOM</code>), retuned 10-band studio voicing, Wood Room IR, Ping-Pong Delay, external <code>SAT</code>/<code>LESLIE</code> VST3 inserts, and hardware Drawbar CC Learn.</p>
 									</div>
 									<div>
-										<h3>BLEEP-216 Analog + Wavetable Synth</h3>
+										<h3>Hairspray Analog + Wavetable Synth</h3>
 										<p>A 16-voice Juno/Jupiter-inspired polyphonic synthesizer built directly into every strip &mdash; dual PolyBLEP DCOs + <strong>20 mipmapped 64-frame wavetable banks</strong> (morphable via Manual, LFO, or Envelope), Sub + Noise, HPF, 12/24 dB resonant VCF, dual ADSRs, BBD Chorus I/II/I+II, stereo delay, <strong>LushReverb</strong> tank, and <strong>96 stage-ready presets</strong> with zero external VSTs required.</p>
 									</div>
 									<div>
-										<h3>CoplanDX FM Synth &amp; 1984 Hybrid Rig</h3>
-										<p>A native 16-voice Yamaha FM synthesizer in every strip slot &mdash; 5 hardware topologies (<strong>DX7</strong> 6-op, <strong>DX100/DX21</strong> 4-op, <strong>TX81Z</strong> 8-waveform 4-op, <strong>2x4 OP</strong>, and <strong>2x6 OP</strong>), <strong>558 categorized vintage presets</strong>, <code>.syx</code> bank import, and <strong>11 hybrid FM + Analog strip presets</strong> that layer metallic FM mallets and bells over lush BLEEP-216 flute and PWM pads on a single strip.</p>
+										<h3>Poloshirt FM Synth &amp; 1984 Hybrid Rig</h3>
+										<p>A native 16-voice Yamaha FM synthesizer in every strip slot &mdash; 5 hardware topologies (<strong>DX7</strong> 6-op, <strong>DX100/DX21</strong> 4-op, <strong>TX81Z</strong> 8-waveform 4-op, <strong>2x4 OP</strong>, and <strong>2x6 OP</strong>), <strong>558 categorized vintage presets</strong>, <code>.syx</code> bank import, and <strong>11 hybrid FM + Analog strip presets</strong> that layer metallic FM mallets and bells over lush Hairspray flute and PWM pads on a single strip.</p>
 									</div>
 									<div>
 										<h3>Permanent Setlist Bar &amp; Far-Right Snapshots Rail</h3>
@@ -357,9 +685,9 @@
 								<div class="showcase-tabs">
 									<button type="button" class="tab-btn active" onclick="switchTab(0)">Full Live Rig</button>
 									<button type="button" class="tab-btn" onclick="switchTab(1)">HotelBar EP</button>
-									<button type="button" class="tab-btn" onclick="switchTab(2)">Fanfare B3 Organ</button>
-									<button type="button" class="tab-btn" onclick="switchTab(3)">BLEEP-216 Synth</button>
-									<button type="button" class="tab-btn" onclick="switchTab(4)">CoplanDX FM Synth</button>
+									<button type="button" class="tab-btn" onclick="switchTab(2)">Doo-B Organ</button>
+									<button type="button" class="tab-btn" onclick="switchTab(3)">Hairspray Synth</button>
+									<button type="button" class="tab-btn" onclick="switchTab(4)">Poloshirt FM</button>
 									<button type="button" class="tab-btn" onclick="switchTab(5)">Tablet Stage HUD</button>
 									<button type="button" class="tab-btn" onclick="switchTab(6)">HUD Touch Mixer</button>
 									<button type="button" class="tab-btn" onclick="switchTab(7)">Channel Strip DSP</button>
@@ -373,9 +701,9 @@
 								<div>
 									<img src="fanfare_v1_8_console.jpg" width="1024" height="632" decoding="async" class="showcase-img active" alt="Fanfare v1.8 Studio live mixer interface on macOS with FOH WAV Recorder" />
 									<img src="hotelbar_ep.jpg" width="847" height="549" loading="lazy" decoding="async" class="showcase-img" alt="Built-in HotelBar Electric Piano — Room 73 Rhodes &amp; Room 200A Wurlitzer with Tube Drive, Tremolo, Phaser, Chorus, Leslie 122, Delay &amp; Room" />
-									<img src="fanfare_b3_organ.jpg" width="1024" height="560" loading="lazy" decoding="async" class="showcase-img" alt="Built-in Fanfare B3 91-Tonewheel Organ and Dual Leslie 122 rotary speaker console with Studio FX and external VST3 insert slots" />
-									<img src="bleep_216_wavetables.jpg" width="1024" height="539" loading="lazy" decoding="async" class="showcase-img" alt="Built-in BLEEP-216 16-voice polyphonic analog and 20-bank 64-frame wavetable synthesizer" />
-									<img src="coplandx_fm_synth.jpg" width="1024" height="590" loading="lazy" decoding="async" class="showcase-img" alt="Built-in CoplanDX 16-voice FM synthesizer with 5 hardware modes, 558 vintage presets, and real-time algorithm routing" />
+									<img src="fanfare_b3_organ.jpg" width="1024" height="560" loading="lazy" decoding="async" class="showcase-img" alt="Built-in Doo-B 91-Tonewheel B3 Organ and Dual Leslie 122 rotary speaker console with Studio FX and external VST3 insert slots" />
+									<img src="bleep_216_wavetables.jpg" width="1024" height="539" loading="lazy" decoding="async" class="showcase-img" alt="Built-in Hairspray 16-voice polyphonic analog and 20-bank 64-frame wavetable synthesizer" />
+									<img src="coplandx_fm_synth.jpg" width="1024" height="590" loading="lazy" decoding="async" class="showcase-img" alt="Built-in Poloshirt FM 16-voice FM synthesizer with 5 hardware modes, 558 vintage presets, and real-time algorithm routing" />
 									<img src="tablet_stage_hud.png" width="966" height="471" loading="lazy" decoding="async" class="showcase-img" alt="Fanfare Tablet Stage HUD Songs view over Wi-Fi SoftAP" />
 									<img src="tablet_touch_mixer.png" width="471" height="966" loading="lazy" decoding="async" class="showcase-img portrait" alt="Fanfare mobile Touch Mixer with dual FOH and IEM faders" />
 									<img src="channel_strip_dsp.png" width="1024" height="524" loading="lazy" decoding="async" class="showcase-img" alt="Channel strip processing and convolution panel" />
@@ -386,6 +714,7 @@
 									<img src="break_music_player.png" width="1024" height="765" loading="lazy" decoding="async" class="showcase-img" alt="Dual-deck break-music player with YouTube download" />
 									<img src="snapshots_rail.png" width="406" height="514" loading="lazy" decoding="async" class="showcase-img portrait" alt="Stationary far-right Snapshots Rail beside Master FOH/IEM VU meters, IEM Click Track, and Panic" />
 								</div>
+								<div class="screenshot-audio-bar" id="screenshot-audio-bar" aria-label="Listen to this instrument"></div>
 								<p class="showcase-caption" id="tab-caption-text">Full Studio live mixer interface with Vertical Ribbon sidebar, dual FOH/IEM mixes, and peak VU metering. Click an image to expand.</p>
 							</article>
 
@@ -486,9 +815,9 @@
 				const captions = [
 					"Full Studio live mixer interface (v1.8) with Vertical Ribbon sidebar, Snapshots Rail, dual FOH/IEM mixes, scrollable 24-strip rack, peak VU metering, and the new built-in REC / WAV FOH recorder.",
 					"Built-in HotelBar Electric Piano (v1.8): physical-modeling Room 73 Rhodes &amp; Room 200A Wurlitzer with Tube Drive, Optical Tremolo, 6-Stage Phaser, Chorus, Leslie 122, Ping-Pong Delay, and Room Reverb.",
-					"Built-in Fanfare B3 91-Tonewheel Organ and Dual Leslie 122 rotary speaker console with walnut/brushed-bronze UI, AO-28 tube preamp, Studio FX with ping-pong delay, external SAT/LESLIE VST3 insert slots, and toggleable 61-key waterfall manual.",
-					"Built-in BLEEP-216 16-voice analog + wavetable synthesizer on every strip: dual DCOs + 20 64-frame wavetable banks, Sub + Noise, 12/24 dB VCF with singing IR3109 resonance, dual ADSRs, BBD Chorus I/II/I+II, stereo delay, LushReverb tank, and 96 presets.",
-					"Built-in CoplanDX 16-voice FM synthesizer: DX7 (6-op), DX21/DX100 (4-op), TX81Z (8-waveform), and Dual Layer modes with 558 categorized vintage presets, algorithm diagram, and BBD FX.",
+					"Built-in Doo-B 91-Tonewheel B3 Organ and Dual Leslie 122 rotary speaker console with walnut/brushed-bronze UI, AO-28 tube preamp, Studio FX with ping-pong delay, external SAT/LESLIE VST3 insert slots, and toggleable 61-key waterfall manual.",
+					"Built-in Hairspray 16-voice analog + wavetable synthesizer on every strip: dual DCOs + 20 64-frame wavetable banks, Sub + Noise, 12/24 dB VCF with singing IR3109 resonance, dual ADSRs, BBD Chorus I/II/I+II, stereo delay, LushReverb tank, and 96 presets.",
+					"Built-in Poloshirt FM 16-voice FM synthesizer: DX7 (6-op), DX21/DX100 (4-op), TX81Z (8-waveform), and Dual Layer modes with 558 categorized vintage presets, algorithm diagram, and BBD FX.",
 					"Touchscreen Tablet Stage HUD running over Wi-Fi / SoftAP with color-coded song tags, favorites, Bright/Dark toggle, guarded Panic, and 3ms WebSocket sync.",
 					"Portrait mobile Touch Mixer in the Stage HUD: independent multi-touch gold FOH and cyan IEM faders per strip, Master faders, and live stereo VU meters.",
 					"Channel strip DSP: noise gate, 10-band Curve-Link EQ, compressor, stereo/ping-pong/tape delay with tap tempo, LushReverb tank, musette detuner, IR loader, and per-strip IEM trim.",
@@ -500,6 +829,55 @@
 					"Stationary far-right Snapshots Rail (v1.73): instant 0 ms recall of strip mutes, FOH/IEM levels, key ranges, DSP, and CCs with color-coded tiles and zero VST reloads, right beside the Master VU meters, IEM Click Track, and Panic."
 				];
 
+				const screenshotAudioMap = {
+					1: {
+						label: "Listen to HotelBar EP",
+						tracks: [
+							{ id: "hotelbar-rhodes", src: "audio/hotelbar-rhodes.mp3", name: "Rhodes (0:44)" },
+							{ id: "hotelbar-wurli", src: "audio/hotelbar-wurli.mp3", name: "Wurli + Leslie (0:15)" }
+						]
+					},
+					2: {
+						label: "Listen to Doo-B",
+						tracks: [
+							{ id: "doo-b-b3", src: "audio/doo-b-b3.mp3", name: "Doo-B B3 with Dirt (0:54)" }
+						]
+					},
+					3: {
+						label: "Listen to Hairspray",
+						tracks: [
+							{ id: "hairspray-jump", src: "audio/hairspray-jump.mp3", name: "Jump Brass (0:11)" },
+							{ id: "hairspray-polysynth", src: "audio/hairspray-polysynth.mp3", name: "Polysynth (0:21)" },
+							{ id: "hairspray-analog-pad", src: "audio/hairspray-analog-pad.mp3", name: "Analog Pad (0:26)" }
+						]
+					},
+					4: {
+						label: "Listen to Poloshirt FM",
+						tracks: [
+							{ id: "poloshirt-fm-dx7-piano", src: "audio/poloshirt-fm-dx7-piano.mp3", name: "DX-7 Piano (0:22)" }
+						]
+					}
+				};
+
+				function renderScreenshotAudioBar(index) {
+					const bar = document.getElementById('screenshot-audio-bar');
+					if (!bar) return;
+					const cfg = screenshotAudioMap[index];
+					if (!cfg) {
+						bar.classList.remove('is-visible');
+						bar.innerHTML = '';
+						return;
+					}
+					let html = `<span class="screenshot-audio-bar-label">${cfg.label}</span>`;
+					cfg.tracks.forEach(t => {
+						html += `<button type="button" class="audio-chip" data-audio-src="${t.src}" data-track-id="${t.id}"><span class="icon solid fa-play" aria-hidden="true"></span><span>${t.name}</span></button>`;
+					});
+					html += `<a href="#listen" class="audio-chip-more">All 7 demos &rarr;</a>`;
+					bar.innerHTML = html;
+					bar.classList.add('is-visible');
+					if (window._fanfareBindAudioChips) window._fanfareBindAudioChips(bar);
+				}
+
 				function switchTab(index) {
 					const tabs = document.querySelectorAll('.tab-btn');
 					const imgs = document.querySelectorAll('.showcase-img');
@@ -509,6 +887,7 @@
 						imgs[i].classList.toggle('active', i === index);
 					});
 					caption.textContent = captions[index];
+					renderScreenshotAudioBar(index);
 				}
 
 				const lightbox = document.getElementById('lightbox');
@@ -535,6 +914,139 @@
 					} catch (e) {}
 				}
 				fetchLatestRelease();
+
+				// Shared single-active audio player for hero chips and #listen showcase
+				(function initAudioShowcase() {
+					const player = new Audio();
+					player.preload = 'none';
+					let activeId = null;
+					const statusEl = document.getElementById('audio-showcase-status');
+
+					function fmtTime(sec) {
+						if (!isFinite(sec) || sec < 0) return '0:00';
+						const m = Math.floor(sec / 60);
+						const s = Math.floor(sec % 60);
+						return m + ':' + (s < 10 ? '0' : '') + s;
+					}
+
+					function setIcon(el, iconName) {
+						const ic = el.querySelector('.icon');
+						if (!ic) return;
+						ic.classList.remove('fa-play', 'fa-pause', 'fa-spinner');
+						ic.classList.add(iconName);
+					}
+
+					function syncUi() {
+						const playing = activeId && !player.paused && !player.ended;
+						document.querySelectorAll('.audio-chip').forEach(btn => {
+							const match = playing && btn.dataset.trackId === activeId;
+							btn.classList.toggle('is-playing', !!match);
+							setIcon(btn, match ? 'fa-pause' : 'fa-play');
+						});
+						document.querySelectorAll('.track-row').forEach(row => {
+							const isCurrent = row.dataset.trackId === activeId;
+							const match = playing && isCurrent;
+							row.classList.toggle('is-playing', !!match);
+							const btn = row.querySelector('.track-play-btn');
+							if (btn) setIcon(btn, match ? 'fa-pause' : 'fa-play');
+							if (!isCurrent) {
+								const fill = row.querySelector('.track-progress-fill');
+								if (fill) fill.style.width = '0%';
+								const t = row.querySelector('.track-time');
+								if (t && row.dataset.duration) t.textContent = row.dataset.duration;
+							}
+						});
+					}
+
+					function toggleTrack(trackId, src) {
+						if (statusEl) statusEl.textContent = '';
+						if (activeId === trackId) {
+							if (player.paused) {
+								player.play().catch(() => {
+									if (statusEl) statusEl.textContent = 'Unable to play audio clip.';
+								});
+							} else {
+								player.pause();
+							}
+							syncUi();
+							return;
+						}
+						activeId = trackId;
+						player.src = src;
+						player.currentTime = 0;
+						player.play().catch(() => {
+							if (statusEl) statusEl.textContent = 'Unable to load audio clip.';
+							activeId = null;
+							syncUi();
+						});
+						syncUi();
+					}
+
+					function bindAudioChips(root) {
+						(root || document).querySelectorAll('.audio-chip').forEach(btn => {
+							if (btn.dataset.bound) return;
+							btn.dataset.bound = '1';
+							btn.addEventListener('click', (e) => {
+								e.stopPropagation();
+								toggleTrack(btn.dataset.trackId, btn.dataset.audioSrc);
+							});
+						});
+						syncUi();
+					}
+					window._fanfareBindAudioChips = bindAudioChips;
+					bindAudioChips(document);
+
+					document.querySelectorAll('.track-row').forEach(row => {
+						const btn = row.querySelector('.track-play-btn');
+						const bar = row.querySelector('.track-progress');
+						if (btn) {
+							btn.addEventListener('click', () => {
+								toggleTrack(row.dataset.trackId, row.dataset.audioSrc);
+							});
+						}
+						if (bar) {
+							bar.addEventListener('click', (e) => {
+								const rect = bar.getBoundingClientRect();
+								const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+								if (activeId !== row.dataset.trackId) {
+									toggleTrack(row.dataset.trackId, row.dataset.audioSrc);
+									player.addEventListener('loadedmetadata', () => {
+										if (isFinite(player.duration)) player.currentTime = frac * player.duration;
+									}, { once: true });
+								} else if (isFinite(player.duration)) {
+									player.currentTime = frac * player.duration;
+								}
+							});
+						}
+					});
+
+					player.addEventListener('timeupdate', () => {
+						if (!activeId) return;
+						const row = document.querySelector(`.track-row[data-track-id="${activeId}"]`);
+						if (!row) return;
+						const pct = isFinite(player.duration) && player.duration > 0
+							? (player.currentTime / player.duration) * 100
+							: 0;
+						const fill = row.querySelector('.track-progress-fill');
+						if (fill) fill.style.width = pct.toFixed(1) + '%';
+						const bar = row.querySelector('.track-progress');
+						if (bar) bar.setAttribute('aria-valuenow', String(Math.round(pct)));
+						const t = row.querySelector('.track-time');
+						if (t) t.textContent = fmtTime(player.currentTime) + ' / ' + (isFinite(player.duration) ? fmtTime(player.duration) : (row.dataset.duration || '0:00'));
+					});
+
+					player.addEventListener('play', syncUi);
+					player.addEventListener('pause', syncUi);
+					player.addEventListener('ended', () => {
+						activeId = null;
+						syncUi();
+					});
+					player.addEventListener('error', () => {
+						if (statusEl) statusEl.textContent = 'Audio file could not be loaded.';
+						activeId = null;
+						syncUi();
+					});
+				})();
 			</script>
 
 	</body>

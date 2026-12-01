@@ -1214,7 +1214,7 @@ private:
     delay.process(L, R, numSamples, s[ParamId::dlyTime], s[ParamId::dlyFb],
                   s[ParamId::dlyDamp], smoothers[SmDelayMix]);
 
-    const float revWet = smoothers[SmReverbMix].advanceBlock(numSamples);
+    const float revWet = 0.5f * smoothers[SmReverbMix].advanceBlock(numSamples);
     const int rType = juce::jlimit(0, 2, (int)std::lround(s[ParamId::revType]));
     reverb.processStereo(L, R, numSamples, rType, s[ParamId::revSize],
                          s[ParamId::revDamp], revWet, 1.0f - 0.28f * revWet);
