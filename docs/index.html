@@ -1,4 +1,4 @@
-<!DOCTYPE HTML>
+﻿<!DOCTYPE HTML>
 <!--
 	Design based on "Dimension" by HTML5 UP (html5up.net | @ajlkn),
 	free for personal and commercial use under the CCA 3.0 license.
@@ -15,7 +15,7 @@
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://openrig-host.github.io/fanfare/" />
 		<meta property="og:title" content="Fanfare: Live Windows &amp; macOS VST3 / AU Host for Keyboard Players" />
-		<meta property="og:description" content="Your new musical partner on stage and in the studio. A versatile, open source Windows &amp; macOS VST3 / AU host for keyboard players — with built-in Rhodes/Wurli EP, B3 Organ, Analog/FM Synths &amp; FOH WAV Recorder. Free, in every sense of the word." />
+		<meta property="og:description" content="Your new musical partner on stage and in the studio. A versatile, open source Windows &amp; macOS VST3 / AU host for keyboard players â€” with built-in Rhodes/Wurli EP, B3 Organ, Analog/FM Synths &amp; FOH WAV Recorder. Free, in every sense of the word." />
 		<meta property="og:image" content="https://openrig-host.github.io/fanfare/fanfare_v1_4_console.jpg" />
 		<meta name="twitter:card" content="summary_large_image" />
 		<link rel="preload" as="image" href="hero_bg.jpg" />
@@ -699,8 +699,8 @@
 									<button type="button" class="tab-btn" onclick="switchTab(13)">Snapshots Rail</button>
 								</div>
 								<div>
-									<img src="fanfare_v1_8_console.jpg" width="1024" height="632" decoding="async" class="showcase-img active" alt="Fanfare v1.8 Studio live mixer interface on macOS with FOH WAV Recorder" />
-									<img src="hotelbar_ep.jpg" width="847" height="549" loading="lazy" decoding="async" class="showcase-img" alt="Built-in HotelBar Electric Piano — Room 73 Rhodes &amp; Room 200A Wurlitzer with Tube Drive, Tremolo, Phaser, Chorus, Leslie 122, Delay &amp; Room" />
+									<img src="fanfare_v1_8_console.jpg" width="1024" height="584" decoding="async" class="showcase-img active" alt="Fanfare Studio live mixer interface" />
+									<img src="hotelbar_ep.jpg" width="847" height="549" loading="lazy" decoding="async" class="showcase-img" alt="Built-in HotelBar Electric Piano â€” Room 73 Rhodes &amp; Room 200A Wurlitzer with Tube Drive, Tremolo, Phaser, Chorus, Leslie 122, Delay &amp; Room" />
 									<img src="fanfare_b3_organ.jpg" width="1024" height="560" loading="lazy" decoding="async" class="showcase-img" alt="Built-in Doo-B 91-Tonewheel B3 Organ and Dual Leslie 122 rotary speaker console with Studio FX and external VST3 insert slots" />
 									<img src="bleep_216_wavetables.jpg" width="1024" height="539" loading="lazy" decoding="async" class="showcase-img" alt="Built-in Hairspray 16-voice polyphonic analog and 20-bank 64-frame wavetable synthesizer" />
 									<img src="coplandx_fm_synth.jpg" width="1024" height="590" loading="lazy" decoding="async" class="showcase-img" alt="Built-in Poloshirt FM 16-voice FM synthesizer with 5 hardware modes, 558 vintage presets, and real-time algorithm routing" />
@@ -724,21 +724,21 @@
 								<div class="diagram-container">
 <pre>
                       Keyboard (MIDI Hardware Controller)
-                                    │  MIDI Input
-                                    ▼
-        ┌────────────────────────────────────────────────────────┐
-        │                    Fanfare Engine                      │
-        │   ┌──────┬──────┬──────┬──────┬──────┬──────┐          │
-        │   │ S0   │ S1   │ S2   │ S3   │ S4   │ ...  │          │  ← Linear rack
-        │   │ Piano│ Organ│ Synth│ Brass│ Aux  │      │          │
-        │   └──────┴──────┴──────┴──────┴──────┴──────┘          │
-        │          │ FOH Bus          │ IEM Bus                  │  ← Dual independent mixes
-        │          ▼                  ▼                          │
-        │     Master FOH         Master IEM                      │
-        │       DSP FX             DSP FX                        │
-        └──────────┬──────────────────┬──────────────────────────┘
-                   │                  │
-                   ▼                  ▼
+                                    â”‚  MIDI Input
+                                    â–¼
+        â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+        â”‚                    Fanfare Engine                      â”‚
+        â”‚   â”Œâ”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”          â”‚
+        â”‚   â”‚ S0   â”‚ S1   â”‚ S2   â”‚ S3   â”‚ S4   â”‚ ...  â”‚          â”‚  â† Linear rack
+        â”‚   â”‚ Pianoâ”‚ Organâ”‚ Synthâ”‚ Brassâ”‚ Aux  â”‚      â”‚          â”‚
+        â”‚   â””â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”˜          â”‚
+        â”‚          â”‚ FOH Bus          â”‚ IEM Bus                  â”‚  â† Dual independent mixes
+        â”‚          â–¼                  â–¼                          â”‚
+        â”‚     Master FOH         Master IEM                      â”‚
+        â”‚       DSP FX             DSP FX                        â”‚
+        â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                   â”‚                  â”‚
+                   â–¼                  â–¼
              Main FOH Output    Stage IEM Output
 </pre>
 								</div>
@@ -909,7 +909,7 @@
 						const data = await res.json();
 						const badgeText = document.getElementById('badge-release-text');
 						if (data.tag_name && badgeText) {
-							badgeText.textContent = `Latest: ${data.tag_name} · Windows & macOS VST3/AU Host`;
+							badgeText.textContent = `Latest: ${data.tag_name} Â· Windows & macOS VST3/AU Host`;
 						}
 					} catch (e) {}
 				}
