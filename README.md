@@ -8,7 +8,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20Universal-blue.svg)](https://github.com/openrig-host/fanfare/releases)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
 
-A rack-based Windows & macOS VST3 / AudioUnit host and MIDI router for playing live. No dropouts, no stuck notes, no failed song changes.
+A rack-based Windows & macOS VST3 / AudioUnit host and MIDI router for playing live. It's completely free - forever - and worth every penny.
 
 [Download](#download) · [Audio Demos](#hear-the-built-in-synths-b3-rhodes-and-wurli) · [Getting Started](GETTING_STARTED.md) · [Features](#features) · [How It Works](#how-it-works) · [VST3 Plugins](#vst3-plugins) · [Make It Yours](#make-it-yours)
 
