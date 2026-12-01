@@ -28,7 +28,9 @@ A rack-based Windows & macOS VST3 / AudioUnit host and MIDI router for playing l
 
 ## Hear the Built-in Synths, B3, Rhodes and Wurli
 
-Zero external VSTs — every clip below was recorded straight out of Fanfare's built-in **24-bit FOH WAV Recorder** using only the four onboard stage instruments.
+Although Fanfare is designed to drive your collection of VST instruments for live use, it comes with its own bread-and-butter synth modules that rival paid VSTs: Poloshirt - a DX7 sysex-compatible FM synth, Hairspray - a multi-oscillator intended to do Juno-ish stuff, Doo-B - a very usable B3 sim I'm quite proud of, and HotelBar, a rhodes+wurli electric piano sim. 
+
+Have a listen! Zero external VSTs in these recordings. Every clip below was recorded straight out of Fanfare's built-in **24-bit FOH WAV Recorder** using only those four onboard stage instruments. This is me playing kind of sloppily, live to the recording, to show how they sound.
 
 **[Open the interactive audio player →](https://openrig-host.github.io/fanfare/#listen)** *(GitHub README strips embedded `<audio>` tags, so click any clip below or open the interactive player above.)*
 
