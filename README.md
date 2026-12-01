@@ -10,7 +10,7 @@
 
 A rack-based Windows & macOS VST3 / AudioUnit host and MIDI router for playing live. No dropouts, no stuck notes, no failed song changes.
 
-[Download](#download) · [Getting Started](GETTING_STARTED.md) · [Features](#features) · [How It Works](#how-it-works) · [VST3 Plugins](#vst3-plugins) · [Make It Yours](#make-it-yours)
+[Download](#download) · [Audio Demos](#hear-the-built-in-synths-b3-rhodes-and-wurli) · [Getting Started](GETTING_STARTED.md) · [Features](#features) · [How It Works](#how-it-works) · [VST3 Plugins](#vst3-plugins) · [Make It Yours](#make-it-yours)
 
 <br/>
 
@@ -23,6 +23,24 @@ A rack-based Windows & macOS VST3 / AudioUnit host and MIDI router for playing l
 > Fanfare runs your rig like a rack of hardware. Fixed channels, real-time audio threads that never wait on a lock, memory allocated up front, and song changes that either finish completely or don't happen at all.
 >
 > DAWs are for writing. This is for playing.
+
+---
+
+## Hear the Built-in Synths, B3, Rhodes and Wurli
+
+Zero external VSTs — every clip below was recorded straight out of Fanfare's built-in **24-bit FOH WAV Recorder** using only the four onboard stage instruments.
+
+**[Open the interactive audio player →](https://openrig-host.github.io/fanfare/#listen)** *(GitHub README strips embedded `<audio>` tags, so click any clip below or open the interactive player above.)*
+
+| Instrument | Demo | Length |
+| :--- | :--- | ---: |
+| **Doo-B Organ** *(91-Tonewheel B3 + Dual Leslie 122)* | [Doo-B B3 — With Just Enough Dirt](https://openrig-host.github.io/fanfare/audio/doo-b-b3.mp3) | 0:54 |
+| **HotelBar Electric Piano** *(Room 73 Rhodes)* | [HotelBar Rhodes](https://openrig-host.github.io/fanfare/audio/hotelbar-rhodes.mp3) | 0:44 |
+| **HotelBar Electric Piano** *(Room 200A Wurlitzer)* | [HotelBar Wurli — Clean & Fast Leslie](https://openrig-host.github.io/fanfare/audio/hotelbar-wurli.mp3) | 0:45 |
+| **Poloshirt FM** *(16-Voice DX7 / DX21 / TX81Z)* | [Poloshirt FM — DX-7 Electric Piano](https://openrig-host.github.io/fanfare/audio/poloshirt-fm-dx7-piano.mp3) | 0:22 |
+| **Hairspray Analog** *(16-Voice Analog + Wavetable)* | [Hairspray — 1984 Jump Brass](https://openrig-host.github.io/fanfare/audio/hairspray-jump.mp3) | 0:11 |
+| **Hairspray Analog** *(16-Voice Analog + Wavetable)* | [Hairspray — Arpeggiated Polysynth](https://openrig-host.github.io/fanfare/audio/hairspray-polysynth.mp3) | 0:21 |
+| **Hairspray Analog** *(16-Voice Analog + Wavetable)* | [Hairspray — Analog Pad](https://openrig-host.github.io/fanfare/audio/hairspray-analog-pad.mp3) | 0:26 |
 
 ---
 
@@ -54,7 +72,7 @@ It's not a DAW. It's an instrument.
      - **First-launch Gatekeeper note:** Because the GitHub release isn't Apple-notarized, macOS may say *"Fanfare cannot be opened because Apple cannot check it for malicious software."* To allow it: **Right-click (or Control-click) `Fanfare.app` → Open → Open**, or open **System Settings → Privacy & Security → Open Anyway**.
      - **macOS Microphone Authorization:** macOS requires explicit Microphone permission before any audio app can receive audio from your USB audio interface (for `Monitor In` or full-duplex CoreAudio). Click **Allow** when macOS prompts *"Fanfare would like to access the microphone."* If you clicked Don't Allow or never saw the prompt, go to **System Settings → Privacy & Security → Microphone** and toggle **Fanfare** ON, then relaunch.
 2. **Set up audio and MIDI.** From the Startup Welcome screen or **`Rig → Audio & MIDI settings...`**, pick your **ASIO** driver (Windows) or **CoreAudio** interface (macOS) and enable your MIDI controller.
-3. **Load a song or fill a slot.** Pick a recent song on the Welcome screen, double-click a song in the left **Songs** sidebar, or click **`+`** on any channel strip slot to load a VST3 / AU plugin or any of Fanfare's 4 built-in instruments (**B3 Organ**, **HotelBar Electric Piano**, **BLEEP-216**, **CoplanDX**).
+3. **Load a song or fill a slot.** Pick a recent song on the Welcome screen, double-click a song in the left **Songs** sidebar, or click **`+`** on any channel strip slot to load a VST3 / AU plugin or any of Fanfare's 4 built-in instruments (**Doo-B Organ**, **HotelBar Electric Piano**, **Hairspray**, **Poloshirt FM**).
 4. **Set key ranges and MIDI mappings.** Open the strip **`...`** menu for **Note range & transpose**, or click **`CC`** to open the CC Assignment Manager and apply your global **Controller Profile**.
 
 > The full walkthrough is in **[GETTING_STARTED.md](GETTING_STARTED.md)** and the **[Stage Survival Manual](https://openrig-host.github.io/fanfare/manual.html)**.
