@@ -487,12 +487,12 @@ private:
     void paintWhatsNew(juce::Graphics& g, juce::Rectangle<int> area, const Theme& t) const {
         struct Bullet { const char* title; const char* detail; };
         static constexpr Bullet kItems[] = {
+            {"Bigger Font & UI Scaling + Snake-Wise Pedalboard (v1.813)",
+             "Text Size now scales up to +60% and UI Scale up to 175% with adaptive focused faders; Pedalboard chains meander snake-wise across rows."},
+            {"Poloshirt FM Sustain Fix & Tamed Synth Reverb (v1.813)",
+             "FM sustain tracks physically held vs. sustained notes properly, and default FM/Hairspray reverb wet mix is cut by 50% for cleaner stage mixes."},
             {"Native NAM Amp Captures & TONE3000 Browser (v1.811)",
              "Built-in Neural Amp Modeler (.nam) & Cab IR (.wav) engine with direct TONE3000 search/download, Chromatic Tuner, 4 Scenes (A-D) & MIDI Learn."},
-            {"Boutique Pedaltrain UI, LED Meters & 4-Slot Strips (v1.811)",
-             "Slatted Pedaltrain deck, color-coded stompboxes, segmented IN/OUT LED meters, clickless bypass/trails, adaptive grid & 4 aligned strip slots."},
-            {"UI Scale, Text Size & Custom Text Color (v1.81)",
-             "Settings includes UI Scale (100%-150% for 32\"/4K monitors), Text Size boost (+12%/+22%), and Text Color presets + custom color picker."},
             {"macOS Universal, HotelBar EP & FOH WAV Recorder (v1.8)",
              "arm64+x86_64 macOS with VST3/AU, physical-modeling Room 73 Rhodes & Room 200A Wurli faceplates, and lock-free 24-bit FOH WAV recording."},
         };

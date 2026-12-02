@@ -37,6 +37,8 @@ ConfigModalOverlay::ConfigModalOverlay(Actions a) : actions(std::move(a)) {
   uiScaleCombo.addItem("125% (32\" QHD/4K)", 125);
   uiScaleCombo.addItem("140%", 140);
   uiScaleCombo.addItem("150%", 150);
+  uiScaleCombo.addItem("165%", 165);
+  uiScaleCombo.addItem("175% (Max)", 175);
   uiScaleCombo.setSelectedId(juce::roundToInt(ThemeManager::getInstance().getUiScale() * 100.0f),
                              juce::dontSendNotification);
   if (uiScaleCombo.getSelectedId() == 0)
@@ -54,6 +56,9 @@ ConfigModalOverlay::ConfigModalOverlay(Actions a) : actions(std::move(a)) {
   fontSizeCombo.addItem("Normal (100%)", 100);
   fontSizeCombo.addItem("Large (+12%)", 112);
   fontSizeCombo.addItem("XL (+22%)", 122);
+  fontSizeCombo.addItem("XXL (+35%)", 135);
+  fontSizeCombo.addItem("Huge (+50%)", 150);
+  fontSizeCombo.addItem("Max (+60%)", 160);
   fontSizeCombo.setSelectedId(juce::roundToInt(ThemeManager::getInstance().getFontScale() * 100.0f),
                               juce::dontSendNotification);
   if (fontSizeCombo.getSelectedId() == 0)

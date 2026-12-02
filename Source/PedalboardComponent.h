@@ -305,7 +305,7 @@ public:
         drawSlat(yBot - slatH);
       }
 
-      // Braided glowing signal-path patch cable connecting rows/columns
+      // Braided glowing signal-path patch cable meandering snake-wise across rows
       const bool active = board.enabled.load();
       const juce::Colour cableGlow = active ? t.accent.withAlpha(0.28f) : t.hairline.withAlpha(0.14f);
       const juce::Colour cableCore = active ? t.accent.withAlpha(0.75f) : t.hairline.withAlpha(0.30f);
@@ -313,9 +313,12 @@ public:
         const int rowStart = r * gridCols;
         const int rowEnd = juce::jmin(PedalboardProcessor::kMaxPedals - 1, rowStart + gridCols - 1);
         if (rowStart >= PedalboardProcessor::kMaxPedals) break;
+        const bool leftToRight = (r % 2 == 0);
+        const int leftIdx = leftToRight ? rowStart : rowEnd;
+        const int rightIdx = leftToRight ? rowEnd : rowStart;
         const float y = (float)cards[(size_t)rowStart]->getBounds().getCentreY();
-        const float xL = (float)cards[(size_t)rowStart]->getX() - 4.0f;
-        const float xR = (float)cards[(size_t)rowEnd]->getRight() + 4.0f;
+        const float xL = (float)cards[(size_t)leftIdx]->getX() - 4.0f;
+        const float xR = (float)cards[(size_t)rightIdx]->getRight() + 4.0f;
         g.setColour(cableGlow);
         g.drawLine(xL, y, xR, y, 6.0f);
         g.setColour(cableCore);
@@ -324,10 +327,11 @@ public:
           const int nextStart = (r + 1) * gridCols;
           if (nextStart < PedalboardProcessor::kMaxPedals) {
             const float yNext = (float)cards[(size_t)nextStart]->getBounds().getCentreY();
+            const float turnX = leftToRight ? xR : xL;
             g.setColour(cableGlow);
-            g.drawLine(xR, y, xR, yNext, 6.0f);
+            g.drawLine(turnX, y, turnX, yNext, 6.0f);
             g.setColour(cableCore);
-            g.drawLine(xR, y, xR, yNext, 2.2f);
+            g.drawLine(turnX, y, turnX, yNext, 2.2f);
           }
         }
       }
@@ -423,10 +427,12 @@ public:
     const int cardW = (grid.getWidth() - (gridCols - 1) * gapX) / gridCols;
     const int cardH = (grid.getHeight() - (gridRows - 1) * gapY) / gridRows;
     for (int r = 0; r < gridRows; ++r) {
+      const bool leftToRight = (r % 2 == 0);
       for (int c = 0; c < gridCols; ++c) {
         const int idx = r * gridCols + c;
         if (idx < PedalboardProcessor::kMaxPedals) {
-          cards[(size_t)idx]->setBounds(grid.getX() + c * (cardW + gapX),
+          const int visualCol = leftToRight ? c : (gridCols - 1 - c);
+          cards[(size_t)idx]->setBounds(grid.getX() + visualCol * (cardW + gapX),
                                         grid.getY() + r * (cardH + gapY),
                                         cardW, cardH);
         }

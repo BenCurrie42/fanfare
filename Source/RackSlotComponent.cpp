@@ -1928,8 +1928,19 @@ void RackSlotComponent::resized() {
 
     // 5. Fixed 4-slot Inline Layers Stack (LAYERS · 1–4) — keeps all 24 strip faders level!
     if (!isReturn && !isMonitorIn) {
-      const int stackH = isFocused ? 254 : 114;
-      studioStackBounds = inner.removeFromBottom(juce::jmin(stackH, juce::jmax(114, inner.getHeight() - 80)));
+      constexpr int kBaseStackH = 114;
+      constexpr int kFocusedStackH = 192;
+      constexpr int kMinFaderAreaH = 150;
+      const bool fitFocusDetail =
+          isFocused && (inner.getHeight() - kFocusedStackH >= kMinFaderAreaH);
+      layerTrimSlider.setVisible(fitFocusDetail);
+      layerChangeLinkBtn.setVisible(fitFocusDetail);
+      keyboardRangeBtn.setVisible(fitFocusDetail);
+      changeInstBtn.setVisible(fitFocusDetail);
+      editLayerGuiBtn.setVisible(fitFocusDetail);
+
+      const int stackH = fitFocusDetail ? kFocusedStackH : kBaseStackH;
+      studioStackBounds = inner.removeFromBottom(juce::jmin(stackH, juce::jmax(kBaseStackH, inner.getHeight() - kMinFaderAreaH)));
       auto sb = studioStackBounds.reduced(4, 3);
       sb.removeFromTop(14); // "LAYERS · 1–4" header
       for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
@@ -1941,25 +1952,24 @@ void RackSlotComponent::resized() {
         r.removeFromRight(2);
         studioLayerEditBounds[i] = r.removeFromRight(22).reduced(0, 2);
       }
-      if (isFocused) {
+      if (fitFocusDetail) {
         sb.removeFromTop(4);
         auto hdrRow = sb.removeFromTop(14);
         layerChangeLinkBtn.setBounds(hdrRow.removeFromRight(52));
         sb.removeFromTop(2);
-        studioSelRangeBounds = sb.removeFromTop(20);
+        studioSelRangeBounds = sb.removeFromTop(15);
         sb.removeFromTop(3);
-        auto trimRow = sb.removeFromTop(18);
+        auto trimRow = sb.removeFromTop(16);
         trimRow.removeFromLeft(30); // "TRIM" label
         layerTrimSlider.setBounds(trimRow);
         sb.removeFromTop(3);
-        auto row1 = sb.removeFromTop(22);
-        keyboardRangeBtn.setBounds(row1);
-        int half = (row1.getWidth() - 4) / 2;
-        sb.removeFromTop(3);
-        auto row2 = sb.removeFromTop(22);
-        changeInstBtn.setBounds(row2.removeFromLeft(half));
-        row2.removeFromLeft(4);
-        editLayerGuiBtn.setBounds(row2);
+        auto actionRow = sb.removeFromTop(20);
+        const int thirdW = (actionRow.getWidth() - 6) / 3;
+        keyboardRangeBtn.setBounds(actionRow.removeFromLeft(thirdW));
+        actionRow.removeFromLeft(3);
+        changeInstBtn.setBounds(actionRow.removeFromLeft(thirdW));
+        actionRow.removeFromLeft(3);
+        editLayerGuiBtn.setBounds(actionRow);
         syncFocusedLayerControls();
       } else {
         studioSelRangeBounds = {};

@@ -51,7 +51,7 @@ public:
     }
 
     void setFontScale(float scale) {
-        scale = juce::jlimit(0.90f, 1.35f, scale);
+        scale = juce::jlimit(0.90f, 1.60f, scale);
         if (std::abs(scale - fontScale) < 0.005f)
             return;
         fontScale = scale;
@@ -98,7 +98,7 @@ public:
                 if (obj->hasProperty("uiScale"))
                     uiScale = juce::jlimit(0.85f, 1.75f, (float)obj->getProperty("uiScale"));
                 if (obj->hasProperty("fontScale"))
-                    fontScale = juce::jlimit(0.90f, 1.35f, (float)obj->getProperty("fontScale"));
+                    fontScale = juce::jlimit(0.90f, 1.60f, (float)obj->getProperty("fontScale"));
                 if (obj->hasProperty("textColorHex")) {
                     const auto hex = obj->getProperty("textColorHex").toString().trim();
                     textColorArgb = hex.isNotEmpty() ? (juce::uint32)hex.getHexValue32() : 0u;
