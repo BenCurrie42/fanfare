@@ -1530,6 +1530,7 @@ void RackSlotComponent::paint(juce::Graphics &g) {
                  juce::Justification::centredLeft, false);
 
       const bool showRangeCol = getWidth() >= 126;
+      const bool compactLayers = !showRangeCol;
       for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
         auto row = studioLayerRowBounds[i];
         if (row.isEmpty()) continue;
@@ -1546,17 +1547,26 @@ void RackSlotComponent::paint(juce::Graphics &g) {
           g.drawRoundedRectangle(row.toFloat(), 2.5f, 1.0f);
         }
 
-        // Layer index badge (1..3)
-        auto idBox = row.withWidth(14).reduced(0, 3);
-        g.setColour(t.panelAlt);
-        g.fillRoundedRectangle(idBox.toFloat(), 2.0f);
-        g.setColour(t.textFaint);
-        g.setFont(BoutiqueLookAndFeel::monoFont(8.5f, false));
-        g.drawText(juce::String(i + 1), idBox, juce::Justification::centred, false);
+        int nameLeft = row.getX() + 6;
+        if (compactLayers) {
+          // Compact 3px colored left accent bar replaces number badge + dot, reclaiming ~21px for the plugin name
+          g.setColour(empty ? juce::Colour(0xFF3A3B3F) : getLayerColor(i));
+          g.fillRoundedRectangle((float)row.getX() + 1.0f, (float)row.getY() + 3.0f,
+                                 3.0f, (float)row.getHeight() - 6.0f, 1.5f);
+        } else {
+          // Layer index badge (1..4)
+          auto idBox = row.withWidth(14).reduced(0, 3);
+          g.setColour(t.panelAlt);
+          g.fillRoundedRectangle(idBox.toFloat(), 2.0f);
+          g.setColour(t.textFaint);
+          g.setFont(BoutiqueLookAndFeel::monoFont(8.5f, false));
+          g.drawText(juce::String(i + 1), idBox, juce::Justification::centred, false);
 
-        // Color dot
-        g.setColour(empty ? juce::Colour(0xFF3A3B3F) : getLayerColor(i));
-        g.fillEllipse((float)idBox.getRight() + 3.0f, (float)row.getCentreY() - 3.5f, 7.0f, 7.0f);
+          // Color dot
+          g.setColour(empty ? juce::Colour(0xFF3A3B3F) : getLayerColor(i));
+          g.fillEllipse((float)idBox.getRight() + 3.0f, (float)row.getCentreY() - 3.5f, 7.0f, 7.0f);
+          nameLeft = idBox.getRight() + 13;
+        }
 
         // Enable check box on far right
         auto enBox = studioLayerEnableBounds[i];
@@ -1567,12 +1577,12 @@ void RackSlotComponent::paint(juce::Graphics &g) {
           g.drawRoundedRectangle(enBox.toFloat(), 2.0f, 1.0f);
           if (!empty && enabled) {
             g.setColour(t.foh);
-            g.setFont(BoutiqueLookAndFeel::uiFont(10.0f, true));
+            g.setFont(BoutiqueLookAndFeel::uiFont(compactLayers ? 8.5f : 10.0f, true));
             g.drawText(juce::String::fromUTF8("\xe2\x9c\x93"), enBox, juce::Justification::centred, false);
           }
         }
 
-        // E button (edit GUI)
+        // E button (edit GUI) — shown on wide/focused strips
         auto edBox = studioLayerEditBounds[i];
         if (!empty && !edBox.isEmpty()) {
           g.setColour(t.panelAlt);
@@ -1584,7 +1594,6 @@ void RackSlotComponent::paint(juce::Graphics &g) {
           g.drawText("E", edBox, juce::Justification::centred, false);
         }
 
-        int nameLeft = idBox.getRight() + 13;
         int nameRight = (!edBox.isEmpty() && !empty) ? edBox.getX() - 2
                                                      : (!enBox.isEmpty() ? enBox.getX() - 2 : row.getRight() - 2);
         if (showRangeCol && !empty) {
@@ -1597,7 +1606,7 @@ void RackSlotComponent::paint(juce::Graphics &g) {
           nameRight -= (rngW + 2);
         }
 
-        if (!empty && cs.parallel.load()) {
+        if (!empty && !compactLayers && cs.parallel.load()) {
           auto pBadge = juce::Rectangle<int>(nameRight - 14, row.getY() + 3, 13, row.getHeight() - 6);
           g.setColour(t.iem.withAlpha(0.22f));
           g.fillRoundedRectangle(pBadge.toFloat(), 2.0f);
@@ -1607,19 +1616,21 @@ void RackSlotComponent::paint(juce::Graphics &g) {
           nameRight -= 16;
         }
 
-        auto nameRect = juce::Rectangle<int>(nameLeft, row.getY() + 2,
-                                             juce::jmax(10, nameRight - nameLeft), row.getHeight() - 4);
-        if (empty) {
-          g.setColour(t.borderStrong);
-          g.drawRoundedRectangle(nameRect.toFloat(), 2.0f, 0.8f);
-          g.setColour(t.accent);
-          g.setFont(BoutiqueLookAndFeel::uiFont(9.0f, false));
-          g.drawFittedText("+ Load instrument", nameRect.reduced(2, 0),
-                           juce::Justification::centredLeft, 1, 0.8f);
-        } else {
-          g.setColour(enabled ? t.textDim : t.textFaint);
-          g.setFont(BoutiqueLookAndFeel::uiFont(9.5f, false));
-          g.drawFittedText(lName, nameRect, juce::Justification::centredLeft, 1, 0.8f);
+        const int nameW = juce::jmax(0, nameRight - nameLeft);
+        if (nameW > 4) {
+          auto nameRect = juce::Rectangle<int>(nameLeft, row.getY() + 2, nameW, row.getHeight() - 4);
+          if (empty) {
+            g.setColour(t.borderStrong);
+            g.drawRoundedRectangle(nameRect.toFloat(), 2.0f, 0.8f);
+            g.setColour(t.accent);
+            g.setFont(BoutiqueLookAndFeel::uiFont(compactLayers ? 8.5f : 9.0f, false));
+            g.drawFittedText(compactLayers ? "+ Add" : "+ Load instrument", nameRect.reduced(2, 0),
+                             juce::Justification::centredLeft, 1, 0.72f);
+          } else {
+            g.setColour(enabled ? t.text : t.textFaint);
+            g.setFont(BoutiqueLookAndFeel::uiFont(compactLayers ? 9.0f : 9.5f, false));
+            g.drawFittedText(lName, nameRect, juce::Justification::centredLeft, 1, 0.72f);
+          }
         }
       }
 
@@ -1943,14 +1954,20 @@ void RackSlotComponent::resized() {
       studioStackBounds = inner.removeFromBottom(juce::jmin(stackH, juce::jmax(kBaseStackH, inner.getHeight() - kMinFaderAreaH)));
       auto sb = studioStackBounds.reduced(4, 3);
       sb.removeFromTop(14); // "LAYERS · 1–4" header
+      const bool compactLayers = getWidth() < 126;
       for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
         studioLayerRowBounds[i] = sb.removeFromTop(21);
         if (i + 1 < RackSlot::kMaxChainSlots)
           sb.removeFromTop(2);
         auto r = studioLayerRowBounds[i];
-        studioLayerEnableBounds[i] = r.removeFromRight(18).reduced(0, 2);
-        r.removeFromRight(2);
-        studioLayerEditBounds[i] = r.removeFromRight(22).reduced(0, 2);
+        if (compactLayers) {
+          studioLayerEnableBounds[i] = r.removeFromRight(14).reduced(0, 3);
+          studioLayerEditBounds[i] = {};
+        } else {
+          studioLayerEnableBounds[i] = r.removeFromRight(18).reduced(0, 2);
+          r.removeFromRight(2);
+          studioLayerEditBounds[i] = r.removeFromRight(22).reduced(0, 2);
+        }
       }
       if (fitFocusDetail) {
         sb.removeFromTop(4);
@@ -2204,11 +2221,32 @@ void RackSlotComponent::mouseExit(const juce::MouseEvent &) {
 void RackSlotComponent::mouseMove(const juce::MouseEvent &e) {
   if (isCollapsed && isUnusedEmptyStrip()) {
     setMouseCursor(juce::MouseCursor::PointingHandCursor);
-  } else if (!isCollapsed && e.x >= getWidth() - 6) {
-    setMouseCursor(juce::MouseCursor::LeftRightResizeCursor);
-  } else {
-    setMouseCursor(juce::MouseCursor::NormalCursor);
+    return;
   }
+  if (!isCollapsed && e.x >= getWidth() - 6) {
+    setMouseCursor(juce::MouseCursor::LeftRightResizeCursor);
+    return;
+  }
+  if (!isCollapsed && ThemeManager::isStudio()) {
+    const auto pt = e.getPosition();
+    for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
+      if (studioLayerRowBounds[i].contains(pt)) {
+        const juce::String lName = getLayerDisplayName(i);
+        if (lName.isNotEmpty()) {
+          const auto &cs = slot.getChainSlotSettings(i);
+          setTooltip("L" + juce::String(i + 1) + ": " + lName + " (" +
+                     midiNoteName(cs.lowNote.load()) + " - " +
+                     midiNoteName(cs.highNote.load()) + ")");
+        } else {
+          setTooltip("Layer " + juce::String(i + 1) + ": Click to load an instrument or FX");
+        }
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        return;
+      }
+    }
+    setTooltip(juce::String());
+  }
+  setMouseCursor(juce::MouseCursor::NormalCursor);
 }
 
 void RackSlotComponent::mouseWheelMove(const juce::MouseEvent &e,

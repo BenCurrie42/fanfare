@@ -66,6 +66,7 @@ public:
 
     FanfareSplashScreen() {
         activeInstance() = this;
+        shownAtMs = juce::Time::getMillisecondCounter();
         setOpaque(true);
         setSize(kWidth, kHeight);
 
@@ -109,13 +110,15 @@ public:
         forceImmediatePaint();
     }
 
-    // Smoothly completes the bar, holds briefly so the splash never flashes
-    // abruptly, and fades out over ~240ms.
+    // Smoothly completes the bar, ensures the splash stays visible for at least
+    // ~2 seconds total from launch, and fades out over ~240ms.
     void finishAndDismiss() {
         targetProgress = 1.0f;
         stageLabel = "Ready";
         closingPhase = Phase::Completing;
-        holdFrames = 16; // ~260ms at 60 Hz
+        const auto elapsedMs = juce::Time::getMillisecondCounter() - shownAtMs;
+        const auto remainingMs = juce::jmax<juce::int64>(260, kMinDisplayMs - elapsedMs);
+        holdFrames = (int)juce::jlimit<juce::int64>(16, 150, (remainingMs * 60) / 1000);
         startTimerHz(60);
     }
 
@@ -200,9 +203,11 @@ public:
 private:
     static constexpr int kWidth  = 620;
     static constexpr int kHeight = 380;
+    static constexpr juce::int64 kMinDisplayMs = 2000;
 
     enum class Phase { Idle, Completing, Holding, Fading };
     Phase closingPhase = Phase::Idle;
+    juce::int64 shownAtMs = 0;
     float displayedProgress = 0.10f;
     float targetProgress = 0.10f;
     float windowAlpha = 1.0f;
