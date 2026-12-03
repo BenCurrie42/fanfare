@@ -422,17 +422,6 @@ You'll need the build setup from [BUILDING.md](BUILDING.md): Visual Studio and J
 
 ---
 
-## Roadmap
-
-- [x] **Themes.** Five to choose from, including a light theme
-- [x] **Parallel plugin loading**, with GUI-thread restore for NI plugins
-- [x] **CC latch and toggle, mute toggles, long-press learn, instrument swap**
-- [ ] **HiDPI layout** for high-resolution stage screens
-- [ ] **Out-of-process plugin hosting**, so each plugin runs in its own process
-- [ ] **Touch mode** for a tablet as a second screen
-
----
-
 ## License
 
 **Fanfare is licensed under the [GNU General Public License v3.0](LICENSE).**
