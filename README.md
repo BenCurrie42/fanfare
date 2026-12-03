@@ -14,7 +14,7 @@ A rack-based Windows & macOS VST3 / AudioUnit host and MIDI router for playing l
 
 <br/>
 
-![Fanfare Live Mixer Interface](docs/fanfare_v1_8_console.jpg)
+![Fanfare Live Mixer Interface](docs/fanfare_v1_82_console.jpg)
 
 </div>
 
@@ -82,6 +82,8 @@ It's not a DAW. It's an instrument.
 ---
 
 ## What's New in v1.82: Plugin Manager, LV2 Support, Searchable Picker & Synth Polish
+
+![Fanfare v1.82 Plugin Manager — Custom VST3 & LV2 Scan Folders, Search & Enable/Disable](docs/plugin_manager_v1_82.png)
 
 - **Plugin Manager (`Rig → Plugin manager...`):** Add and remove custom **VST3 / LV2** scan folders alongside system defaults, search by plugin name/manufacturer/path, filter `All / Enabled / Disabled`, enable or disable any plugin individually (or `Enable All` / `Disable All`) to keep clutter out of your live picker, and run `Rescan Now` right from the manager.
 - **Searchable Plugin Picker & One-Click Slot Removal:** Clicking any of a strip's 4 slots opens an auto-focused **Searchable Plugin Picker** with `All / Built-in / VST3 & LV2` tabs, a **Manufacturer** filter dropdown, direct `Browse .vst3...` loading, and a prominent **Remove / Clear Slot** button (plus **Remove / Clear layer** in layer right-click menus).
