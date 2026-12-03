@@ -2,6 +2,7 @@
 // FanfareEngine.h mechanically (see nov8mistral.md). Hot path (processAudio)
 // and small inline getters remain in the header.
 #include "FanfareEngine.h"
+#include "AppSettings.h"
 #include "StripStateLive.h"
 
 FanfareEngine::FanfareEngine() 
@@ -14,6 +15,9 @@ FanfareEngine::FanfareEngine()
 #endif
 #if JUCE_PLUGINHOST_VST3
     formatManager.addFormat(std::make_unique<juce::VST3PluginFormat>());
+#endif
+#if JUCE_PLUGINHOST_LV2
+    formatManager.addFormat(std::make_unique<juce::LV2PluginFormat>());
 #endif
 #if JUCE_PLUGINHOST_AU
     formatManager.addFormat(std::make_unique<juce::AudioUnitPluginFormat>());
@@ -514,6 +518,21 @@ void FanfareEngine::prepareToPlay(int samplesPerBlockExpected, double sampleRate
   
 
 namespace {
+juce::String inferManufacturerFromPath(const juce::String &path) {
+  if (FanfareConstants::isAudioUnitIdentifier(path))
+    return "AudioUnit";
+  if (FanfareConstants::isLv2Identifier(path))
+    return "LV2";
+  const juce::File f(path);
+  const juce::File parent = f.getParentDirectory();
+  const juce::String pName = parent.getFileName().trim();
+  if (pName.isEmpty() || pName.equalsIgnoreCase("VST3") ||
+      pName.equalsIgnoreCase("Plug-Ins") || pName.equalsIgnoreCase("Common Files") ||
+      pName.equalsIgnoreCase("Audio"))
+    return "Other";
+  return pName;
+}
+
 void collectVst3Bundles(
     const juce::File &dir,
     std::vector<FanfareEngine::PluginInfo> &out,
@@ -527,7 +546,9 @@ void collectVst3Bundles(
     const juce::File f = entry.getFile();
     const juce::String name = f.getFileName();
     if (name.endsWithIgnoreCase(".vst3")) {
-      out.push_back({f.getFileNameWithoutExtension(), f.getFullPathName()});
+      const juce::String fullPath = f.getFullPathName();
+      out.push_back({f.getFileNameWithoutExtension(), fullPath,
+                     inferManufacturerFromPath(fullPath), true});
     } else if (f.isDirectory() && !name.endsWithIgnoreCase(".component") &&
                !name.endsWithIgnoreCase(".app")) {
       collectVst3Bundles(f, out, alive);
@@ -576,7 +597,7 @@ juce::String normalizeVst3StemForMatch(const juce::String &leafName) {
 
 void FanfareEngine::scanForPlugins() 
 {
-    const auto vstDirs = FanfareConstants::getVst3SearchDirectories();
+    const auto vstDirs = getAllPluginSearchDirectories();
     bool hasAnyVstDir = false;
     for (const auto &d : vstDirs) {
       if (d.exists() && d.isDirectory()) {
@@ -627,6 +648,32 @@ void FanfareEngine::scanForPlugins()
             if (auName.isEmpty())
               auName = id;
             appendUniquePluginInfo(foundPlugins, {auName + " (AU)", id});
+          }
+        }
+      }
+#endif
+
+#if JUCE_PLUGINHOST_LV2
+      if (alive->load()) {
+        juce::AudioPluginFormat *lv2Format = nullptr;
+        for (int i = 0; i < formatManager.getNumFormats(); ++i) {
+          if (formatManager.getFormat(i)->getName() == "LV2") {
+            lv2Format = formatManager.getFormat(i);
+            break;
+          }
+        }
+        if (lv2Format != nullptr) {
+          juce::FileSearchPath lv2Paths = lv2Format->getDefaultLocationsToSearch();
+          for (const auto &d : getCustomPluginDirectories())
+            lv2Paths.addIfNotAlreadyThere(d);
+          const juce::StringArray lv2Ids =
+              lv2Format->searchPathsForPlugins(lv2Paths, true, false);
+          for (const auto &id : lv2Ids) {
+            if (!alive->load()) return;
+            juce::String lv2Name = lv2Format->getNameOfPluginFromIdentifier(id);
+            if (lv2Name.isEmpty())
+              lv2Name = id;
+            appendUniquePluginInfo(foundPlugins, {lv2Name + " (LV2)", id, "LV2", true});
           }
         }
       }
@@ -734,6 +781,11 @@ void FanfareEngine::savePluginList()
       auto *obj = new juce::DynamicObject();
       obj->setProperty("name", p.name);
       obj->setProperty("path", p.path);
+      obj->setProperty("manufacturer",
+                       p.manufacturer.isNotEmpty()
+                           ? p.manufacturer
+                           : inferManufacturerFromPath(p.path));
+      obj->setProperty("enabled", p.enabled);
       pluginNodes.add(juce::var(obj));
     }
 
@@ -744,6 +796,132 @@ void FanfareEngine::savePluginList()
       hasSavedPluginList = true;
     }
   }
+
+juce::Array<juce::File> FanfareEngine::getCustomPluginDirectories() const {
+  juce::Array<juce::File> dirs;
+  const juce::String raw =
+      Fanfare::AppSettings::getInstance().getString("customPluginDirs");
+  juce::StringArray lines;
+  lines.addLines(raw);
+  for (const auto &line : lines) {
+    const juce::String trimmed = line.trim();
+    if (trimmed.isNotEmpty())
+      dirs.addIfNotAlreadyThere(juce::File(trimmed));
+  }
+  return dirs;
+}
+
+void FanfareEngine::setCustomPluginDirectories(const juce::Array<juce::File> &dirs) {
+  juce::StringArray lines;
+  for (const auto &d : dirs) {
+    const juce::String p = d.getFullPathName().trim();
+    if (p.isNotEmpty())
+      lines.addIfNotAlreadyThere(p, true);
+  }
+  Fanfare::AppSettings::getInstance().setString("customPluginDirs",
+                                                lines.joinIntoString("\n"));
+}
+
+void FanfareEngine::addCustomPluginDirectory(const juce::File &dir) {
+  if (!dir.isDirectory())
+    return;
+  auto dirs = getCustomPluginDirectories();
+  dirs.addIfNotAlreadyThere(dir);
+  setCustomPluginDirectories(dirs);
+}
+
+void FanfareEngine::removeCustomPluginDirectory(const juce::File &dir) {
+  auto dirs = getCustomPluginDirectories();
+  const juce::String target = dir.getFullPathName();
+  for (int i = dirs.size() - 1; i >= 0; --i) {
+    if (dirs[i].getFullPathName().equalsIgnoreCase(target))
+      dirs.remove(i);
+  }
+  setCustomPluginDirectories(dirs);
+}
+
+juce::Array<juce::File> FanfareEngine::getAllPluginSearchDirectories() const {
+  auto dirs = FanfareConstants::getVst3SearchDirectories();
+  for (const auto &custom : getCustomPluginDirectories()) {
+    bool exists = false;
+    for (const auto &d : dirs) {
+      if (d.getFullPathName().equalsIgnoreCase(custom.getFullPathName())) {
+        exists = true;
+        break;
+      }
+    }
+    if (!exists)
+      dirs.add(custom);
+  }
+  return dirs;
+}
+
+bool FanfareEngine::isPluginEnabled(int index) const {
+  juce::ScopedLock sl(lock);
+  if (index < 0 || index >= (int)availablePlugins.size())
+    return false;
+  return availablePlugins[(size_t)index].enabled;
+}
+
+void FanfareEngine::setPluginEnabled(int index, bool enabled) {
+  {
+    juce::ScopedLock sl(lock);
+    if (index < 0 || index >= (int)availablePlugins.size())
+      return;
+    availablePlugins[(size_t)index].enabled = enabled;
+  }
+  savePluginList();
+}
+
+void FanfareEngine::setAllPluginsEnabled(bool enabled) {
+  {
+    juce::ScopedLock sl(lock);
+    for (auto &p : availablePlugins)
+      p.enabled = enabled;
+  }
+  savePluginList();
+}
+
+juce::String FanfareEngine::getAvailablePluginManufacturer(int index) const {
+  juce::ScopedLock sl(lock);
+  if (index < 0 || index >= (int)availablePlugins.size())
+    return {};
+  const auto &p = availablePlugins[(size_t)index];
+  return p.manufacturer.isNotEmpty() ? p.manufacturer
+                                     : inferManufacturerFromPath(p.path);
+}
+
+int FanfareEngine::addOrFindPluginByFile(const juce::File &file) {
+  const juce::String fullPath = file.getFullPathName().trim();
+  if (fullPath.isEmpty() || !file.exists())
+    return -1;
+  {
+    juce::ScopedLock sl(lock);
+    for (size_t i = 0; i < availablePlugins.size(); ++i) {
+      if (availablePlugins[i].path.equalsIgnoreCase(fullPath)) {
+        availablePlugins[i].enabled = true;
+        return (int)i;
+      }
+    }
+    PluginInfo info;
+    info.name = file.getFileNameWithoutExtension();
+    info.path = fullPath;
+    info.manufacturer = inferManufacturerFromPath(fullPath);
+    info.enabled = true;
+    availablePlugins.push_back(std::move(info));
+    std::sort(availablePlugins.begin(), availablePlugins.end(),
+              [](const PluginInfo &a, const PluginInfo &b) {
+                return a.name.compareIgnoreCase(b.name) < 0;
+              });
+  }
+  savePluginList();
+  juce::ScopedLock sl(lock);
+  for (size_t i = 0; i < availablePlugins.size(); ++i) {
+    if (availablePlugins[i].path.equalsIgnoreCase(fullPath))
+      return (int)i;
+  }
+  return -1;
+}
 
   
 
@@ -760,8 +938,13 @@ void FanfareEngine::loadPluginList()
         availablePlugins.clear();
         for (int i = 0; i < arr->size(); ++i) {
           auto v = arr->getReference(i);
+          const juce::String pPath = v.getProperty("path", "").toString();
+          juce::String mfg = v.getProperty("manufacturer", "").toString().trim();
+          if (mfg.isEmpty())
+            mfg = inferManufacturerFromPath(pPath);
+          const bool en = v.hasProperty("enabled") ? (bool)v.getProperty("enabled", true) : true;
           availablePlugins.push_back({v.getProperty("name", "").toString(),
-                                      v.getProperty("path", "").toString()});
+                                      pPath, mfg, en});
         }
         hasSavedPluginList = true;
         return; // Success

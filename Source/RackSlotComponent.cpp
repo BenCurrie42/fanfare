@@ -1962,7 +1962,8 @@ void RackSlotComponent::resized() {
         auto r = studioLayerRowBounds[i];
         if (compactLayers) {
           studioLayerEnableBounds[i] = r.removeFromRight(14).reduced(0, 3);
-          studioLayerEditBounds[i] = {};
+          r.removeFromRight(2);
+          studioLayerEditBounds[i] = r.removeFromRight(16).reduced(0, 3);
         } else {
           studioLayerEnableBounds[i] = r.removeFromRight(18).reduced(0, 2);
           r.removeFromRight(2);
@@ -2345,6 +2346,8 @@ void RackSlotComponent::mouseDown(const juce::MouseEvent &e) {
           lm.addItem(2, "Edit plugin GUI...");
           lm.addItem(3, "Parallel FX blend (PAR)", true, slot.getChainSlotSettings(i).parallel.load());
           lm.addItem(4, "Layer range / level config...");
+          lm.addSeparator();
+          lm.addItem(5, "Remove / Clear layer");
         }
         juce::Component::SafePointer<RackSlotComponent> safe(this);
         lm.showMenuAsync(juce::PopupMenu::Options(), [safe, i](int r) {
@@ -2356,6 +2359,7 @@ void RackSlotComponent::mouseDown(const juce::MouseEvent &e) {
             cs.parallel.store(!cs.parallel.load());
             safe->repaint();
           } else if (r == 4) safe->showPluginConfigMenu(i);
+          else if (r == 5 && safe->onClearLayer) safe->onClearLayer(i);
         });
         return;
       }

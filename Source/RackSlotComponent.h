@@ -31,6 +31,7 @@ public:
   juce::Rectangle<int> getNoteRangeButtonBounds();
 
   std::function<void(int)> onShowPluginMenu;
+  std::function<void(int)> onClearLayer;
   std::function<void(int)> onOpenEditor;
   std::function<void(int)> onEditMidiOut; // edit a chain slot's MIDI OUT destination
   std::function<void(int)> onShowCCDialog; // 0 = none, 1 = FOH, 2 = IEM, 3 = mute learn to arm

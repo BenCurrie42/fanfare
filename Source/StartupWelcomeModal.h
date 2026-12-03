@@ -487,14 +487,14 @@ private:
     void paintWhatsNew(juce::Graphics& g, juce::Rectangle<int> area, const Theme& t) const {
         struct Bullet { const char* title; const char* detail; };
         static constexpr Bullet kItems[] = {
-            {"Readable Narrow Strips, Bigger Scaling & 2s Splash (v1.814)",
-             "Compact narrow-strip layer rows keep plugin names readable with full tooltips, Text Size scales to +60% / UI Scale to 175%, and splash holds 2s."},
-            {"Snake-Wise Pedalboard & FM Sustain / Reverb Polish (v1.813)",
-             "12-slot Pedalboard meanders snake-wise across rows; Poloshirt FM sustain tracks held vs. sustained keys and default FM/Hairspray reverb is halved."},
-            {"Native NAM Amp Captures & TONE3000 Browser (v1.811)",
-             "Built-in Neural Amp Modeler (.nam) & Cab IR (.wav) engine with direct TONE3000 search/download, Chromatic Tuner, 4 Scenes (A-D) & MIDI Learn."},
+            {"Plugin Manager, Searchable Picker & LV2 Support (v1.82)",
+             "Choose custom VST3/LV2 scan folders, enable/disable plugins, filter by manufacturer, browse .vst3 directly, and clear any slot in one click."},
+            {"Synth Minimize & Opacity + 32-Voice Poloshirt FM (v1.82)",
+             "Built-in synths now minimize to a compact bottom dock bar with 100%/82%/65% opacity; Poloshirt FM jumps to 32 voices with fixed key-sync & sustain."},
+            {"Readable Narrow Strips, +60% Text & Snake Pedalboard (v1.814)",
+             "Compact narrow-strip layer rows with E button & tooltips, +60% Text / 175% UI scaling, 2s splash screen, and snake-wise 12-slot Pedalboard."},
             {"macOS Universal, HotelBar EP & FOH WAV Recorder (v1.8)",
-             "arm64+x86_64 macOS with VST3/AU, physical-modeling Room 73 Rhodes & Room 200A Wurli faceplates, and lock-free 24-bit FOH WAV recording."},
+             "arm64+x86_64 macOS with VST3/AU/LV2, physical-modeling Room 73 Rhodes & Room 200A Wurli, and lock-free 24-bit FOH WAV recording."},
         };
 
         int y = area.getY();

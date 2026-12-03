@@ -84,6 +84,30 @@ public:
     panicBtn.onClick = [this] { proc.requestPanic(); };
     addAndMakeVisible(panicBtn);
 
+    opacityBtn.setButtonText("100%");
+    opacityBtn.setTooltip("Cycle window opacity (100% / 82% / 65%)");
+    opacityBtn.onClick = [this] {
+      opacityStep = (opacityStep + 1) % 3;
+      static constexpr float kAlphas[3] = {1.0f, 0.82f, 0.65f};
+      static constexpr const char *kLabels[3] = {"100%", "82%", "65%"};
+      setAlpha(kAlphas[opacityStep]);
+      opacityBtn.setButtonText(kLabels[opacityStep]);
+    };
+    addAndMakeVisible(opacityBtn);
+
+    minBtn.setButtonText("_");
+    minBtn.setTooltip("Minimize / restore HotelBar editor");
+    minBtn.onClick = [this] {
+      minimized = !minimized;
+      minBtn.setButtonText(minimized ? "+" : "_");
+      if (auto *p = getParentComponent())
+        updateForHostBounds(p->getLocalBounds());
+      else
+        resized();
+      repaint();
+    };
+    addAndMakeVisible(minBtn);
+
     closeBtn.setButtonText("X");
     closeBtn.setTooltip("Close HotelBar editor");
     closeBtn.onClick = [this] {
@@ -165,6 +189,13 @@ public:
   }
 
   void updateForHostBounds(juce::Rectangle<int> host) {
+    lastHostBounds = host;
+    if (minimized) {
+      const int w = juce::jmin(800, juce::jmax(480, host.getWidth() - 24));
+      const int h = 48;
+      setBounds(host.getCentreX() - w / 2, host.getBottom() - h - 28, w, h);
+      return;
+    }
     const int w = juce::jmin(800, juce::jmax(360, host.getWidth() - 16));
     const int h = juce::jmin(520, juce::jmax(320, host.getHeight() - 16));
     setBounds(host.withSizeKeepingCentre(w, h));
@@ -199,6 +230,11 @@ public:
     g.drawRoundedRectangle(b.reduced(0.5f), 10.0f, 1.2f);
 
     // Subtle brushed-aluminum horizontal hairline rule below header
+    if (minimized) {
+      g.setColour(juce::Colour(0xFF3A342B));
+      g.drawRoundedRectangle(b.reduced(0.5f), 10.0f, 1.5f);
+      return;
+    }
     const float headerRuleY = 48.0f;
     g.setColour(brass.withAlpha(0.32f));
     g.drawLine(plate.getX() + 10.0f, headerRuleY, plate.getRight() - 10.0f, headerRuleY, 1.0f);
@@ -257,20 +293,34 @@ public:
   }
 
   void resized() override {
-    auto b = getLocalBounds().reduced(14);
+    auto b = getLocalBounds().reduced(minimized ? 9 : 14);
     auto header = b.removeFromTop(30);
-    titleLbl.setBounds(header.removeFromLeft(160));
-    powerBtn.setBounds(header.removeFromLeft(46).reduced(2));
-    header.removeFromLeft(6);
-    prevBtn.setBounds(header.removeFromLeft(26));
-    nextBtn.setBounds(header.removeFromLeft(26));
+    titleLbl.setBounds(header.removeFromLeft(152));
+    powerBtn.setBounds(header.removeFromLeft(44).reduced(2));
     header.removeFromLeft(4);
-    presetBox.setBounds(header.removeFromLeft(195));
-    header.removeFromLeft(6);
-    saveBtn.setBounds(header.removeFromLeft(52).reduced(2));
-    header.removeFromLeft(6);
-    panicBtn.setBounds(header.removeFromLeft(64).reduced(2));
-    closeBtn.setBounds(header.removeFromRight(30).reduced(2));
+    prevBtn.setBounds(header.removeFromLeft(24));
+    nextBtn.setBounds(header.removeFromLeft(24));
+    header.removeFromLeft(4);
+    presetBox.setBounds(header.removeFromLeft(178));
+    header.removeFromLeft(4);
+    saveBtn.setBounds(header.removeFromLeft(48).reduced(2));
+    header.removeFromLeft(4);
+    panicBtn.setBounds(header.removeFromLeft(58).reduced(2));
+    closeBtn.setBounds(header.removeFromRight(28).reduced(2));
+    minBtn.setBounds(header.removeFromRight(28).reduced(2));
+    opacityBtn.setBounds(header.removeFromRight(42).reduced(2));
+
+    const bool showBody = !minimized;
+    roomKeyFob.setVisible(showBody);
+    keyboard.setVisible(showBody);
+    octUpBtn.setVisible(showBody);
+    octDownBtn.setVisible(showBody);
+    for (int i = 0; i < 14; ++i) {
+      knobs[(size_t)i].setVisible(showBody);
+      knobLabels[(size_t)i].setVisible(showBody);
+    }
+    if (!showBody)
+      return;
 
     b.removeFromTop(6);
     auto modeRow = b.removeFromTop(62);
@@ -679,7 +729,10 @@ private:
   HotelBarKnobLnf knobLnf;
   juce::Label titleLbl;
   juce::ToggleButton powerBtn;
-  juce::TextButton prevBtn, nextBtn, saveBtn, panicBtn, closeBtn, octDownBtn, octUpBtn;
+  juce::TextButton prevBtn, nextBtn, saveBtn, panicBtn, opacityBtn, minBtn, closeBtn, octDownBtn, octUpBtn;
+  bool minimized = false;
+  int opacityStep = 0;
+  juce::Rectangle<int> lastHostBounds;
   juce::ComboBox presetBox;
   RoomKeyFob roomKeyFob;
   std::array<juce::Slider, 14> knobs;

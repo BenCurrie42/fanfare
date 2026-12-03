@@ -193,283 +193,249 @@ void MainComponent::setupSlotComponents() {
       };
     };
 
-    // Plugin selection menu callback
+    // Safe clear-layer helper (shared by right-click "Remove / Clear layer" and Plugin Picker)
+    comp->onClearLayer = [this, i, slot, comp](int chainIndex) {
+      synthOverlay.reset();
+      fmOverlay.reset();
+      b3Overlay.reset();
+      epOverlay.reset();
+      pedalboardOverlay.reset();
+      if (slot == nullptr)
+        return;
+      if (auto *oldInstance = slot->getPluginInstance(chainIndex))
+        closePluginWindowForInstance(oldInstance);
+      engine.clearSlotChainMidiOut(i, chainIndex);
+      slot->clearChainSlotSynth(chainIndex);
+      slot->clearChainSlotFm(chainIndex);
+      slot->clearChainSlotB3(chainIndex);
+      slot->clearChainSlotEp(chainIndex);
+      slot->clearChainSlotPedalboard(chainIndex);
+      std::vector<std::unique_ptr<juce::AudioPluginInstance>> displaced;
+      {
+        juce::ScopedLock sl(engine.getCallbackLock());
+        slot->setPluginInChain(chainIndex, nullptr, &displaced);
+      }
+      for (auto &oldPlug : displaced) {
+        if (oldPlug) {
+          if (engine.onBeforePluginDestroyed)
+            engine.onBeforePluginDestroyed(oldPlug.get());
+          FanfareLog::safeExecutePluginCall([&]() {
+            oldPlug->releaseResources();
+            oldPlug.reset();
+          }, "unloaded plugin releaseResources/reset");
+        }
+      }
+      comp->repaint();
+    };
+
+    // Plugin selection overlay callback (searchable, filterable by manufacturer / type)
     comp->onShowPluginMenu = [this, i, slot, comp,
                               isMonitorIn, wireB3Ext](int chainIndex) {
-      juce::PopupMenu menu;
-      menu.addSectionHeader("Select Plugin for Chain " +
-                            juce::String(chainIndex + 1));
-      if (!isMonitorIn) {
-        menu.addItem(-4, "Hairspray Polysynth (Built-in)", true,
-                     slot != nullptr && slot->isChainSlotSynth(chainIndex));
-        menu.addItem(-5, "Poloshirt FM (Built-in)", true,
-                     slot != nullptr && slot->isChainSlotFm(chainIndex));
-        menu.addItem(-6, "Doo-B Organ (Built-In)", true,
-                     slot != nullptr && slot->isChainSlotB3(chainIndex));
-        menu.addItem(-7, "HotelBar E-Piano (Built-in)", true,
-                     slot != nullptr && slot->isChainSlotEp(chainIndex));
-        menu.addItem(-8, "Pedalboard FX Chain (Built-in)", true,
-                     slot != nullptr && slot->isChainSlotPedalboard(chainIndex));
-        menu.addSeparator();
-      }
-      if (engine.getNumAvailablePlugins() == 0) {
-        menu.addItem(-3, "Scan for VST3 Plugins...");
-      } else {
-        for (int p = 0; p < engine.getNumAvailablePlugins(); ++p)
-          menu.addItem(p + 1, engine.getAvailablePluginName(p));
-      }
-      menu.addSeparator();
-      menu.addItem(-2, "Send MIDI OUT...",
-                   slot != nullptr && !slot->isChainSlotMidiOut(chainIndex));
-      menu.addItem(-1, "(No Plugin)");
-
       juce::Component::SafePointer<MainComponent> safeThis(this);
       juce::Component::SafePointer<RackSlotComponent> safeComp(comp);
-      menu.showMenuAsync(
-          juce::PopupMenu::Options(),
-          [safeThis, i, slot, safeComp, chainIndex, wireB3Ext](int result) {
+
+      juce::String currentName;
+      if (slot != nullptr) {
+        if (slot->isChainSlotSynth(chainIndex)) currentName = "Hairspray Polysynth";
+        else if (slot->isChainSlotFm(chainIndex)) currentName = "Poloshirt FM";
+        else if (slot->isChainSlotB3(chainIndex)) currentName = "Doo-B Organ";
+        else if (slot->isChainSlotEp(chainIndex)) currentName = "HotelBar Electric Piano";
+        else if (slot->isChainSlotPedalboard(chainIndex)) currentName = "Pedalboard FX Chain";
+        else if (slot->isChainSlotMidiOut(chainIndex)) currentName = "MIDI OUT";
+        else currentName = slot->getPluginName(chainIndex);
+      }
+      const bool hasExisting = currentName.isNotEmpty();
+
+      Fanfare::PluginPickerOverlay::Callbacks cbs;
+      cbs.onSelectBuiltin = [safeThis, i, slot, safeComp, chainIndex, wireB3Ext](int result) {
+        if (safeThis == nullptr || slot == nullptr)
+          return;
+        auto dismissBuiltinOverlays = [&]() {
+          safeThis->synthOverlay.reset();
+          safeThis->fmOverlay.reset();
+          safeThis->b3Overlay.reset();
+          safeThis->epOverlay.reset();
+          safeThis->pedalboardOverlay.reset();
+        };
+        dismissBuiltinOverlays();
+        if (auto *oldInstance = slot->getPluginInstance(chainIndex))
+          safeThis->closePluginWindowForInstance(oldInstance);
+        safeThis->engine.clearSlotChainMidiOut(i, chainIndex);
+
+        auto ensureExpanded = [&]() {
+          if (safeComp != nullptr) {
+            if (safeComp->getIsCollapsed()) {
+              safeComp->setCollapsed(false);
+              safeThis->resized();
+            }
+            safeComp->repaint();
+          }
+        };
+
+        if (result == -4) {
+          slot->setChainSlotSynth(chainIndex, true);
+          ensureExpanded();
+          safeThis->synthOverlay.reset(new FanfareSynthComponent(
+              *slot,
+              [safeThis] {
+                if (safeThis != nullptr) {
+                  safeThis->synthOverlay.reset();
+                  safeThis->resized();
+                }
+              },
+              chainIndex));
+          safeThis->addAndMakeVisible(safeThis->synthOverlay.get());
+          safeThis->synthOverlay->updateForHostBounds(safeThis->getLocalBounds());
+        } else if (result == -5) {
+          slot->setChainSlotFm(chainIndex, true);
+          ensureExpanded();
+          safeThis->fmOverlay.reset(new FmSynthComponent(
+              *slot,
+              [safeThis] {
+                if (safeThis != nullptr) {
+                  safeThis->fmOverlay.reset();
+                  safeThis->resized();
+                }
+              },
+              chainIndex));
+          safeThis->addAndMakeVisible(safeThis->fmOverlay.get());
+          safeThis->fmOverlay->updateForHostBounds(safeThis->getLocalBounds());
+        } else if (result == -6) {
+          slot->setChainSlotB3(chainIndex, true);
+          ensureExpanded();
+          safeThis->b3Overlay.reset(new B3OrganComponent(
+              *slot,
+              [safeThis] {
+                if (safeThis != nullptr) {
+                  safeThis->b3Overlay.reset();
+                  safeThis->resized();
+                }
+              },
+              chainIndex));
+          safeThis->b3Overlay->onOpenNoteRange = [safeThis, slot, safeComp] {
             if (safeThis == nullptr)
               return;
-            auto dismissBuiltinOverlays = [&]() {
-              safeThis->synthOverlay.reset();
-              safeThis->fmOverlay.reset();
-              safeThis->b3Overlay.reset();
-              safeThis->epOverlay.reset();
-              safeThis->pedalboardOverlay.reset();
-            };
-            if (result == -4) {
-              if (slot != nullptr) {
-                dismissBuiltinOverlays();
-                if (auto *oldInstance = slot->getPluginInstance(chainIndex))
-                  safeThis->closePluginWindowForInstance(oldInstance);
-                safeThis->engine.clearSlotChainMidiOut(i, chainIndex);
-                slot->setChainSlotSynth(chainIndex, true);
-                if (safeComp != nullptr) {
-                  if (safeComp->getIsCollapsed()) {
-                    safeComp->setCollapsed(false);
-                    safeThis->resized();
-                  }
-                  safeComp->repaint();
+            auto *nrComp = new NoteRangeComponent(*slot);
+            nrComp->setSize(860, 358);
+            safeThis->setActiveMidiNoteLearner(nrComp);
+            auto targetArea = safeThis->b3Overlay != nullptr
+                                  ? safeThis->b3Overlay->getMidiButtonScreenBounds()
+                                  : (safeComp != nullptr ? safeComp->getScreenBounds()
+                                                         : safeThis->getScreenBounds());
+            auto &box = juce::CallOutBox::launchAsynchronously(
+                std::unique_ptr<juce::Component>(nrComp), targetArea,
+                safeThis.getComponent());
+            box.setDismissalMouseClicksAreAlwaysConsumed(true);
+          };
+          safeThis->b3Overlay->onOpenCCDialog = [safeThis, slot, safeComp] {
+            if (safeThis == nullptr)
+              return;
+            auto *ccComp = new CCMappingComponent(*slot, 0);
+            ccComp->setSize(660, 510);
+            auto targetArea = safeThis->b3Overlay != nullptr
+                                  ? safeThis->b3Overlay->getMidiButtonScreenBounds()
+                                  : (safeComp != nullptr ? safeComp->getScreenBounds()
+                                                         : safeThis->getScreenBounds());
+            auto &box = juce::CallOutBox::launchAsynchronously(
+                std::unique_ptr<juce::Component>(ccComp), targetArea,
+                safeThis.getComponent());
+            box.setDismissalMouseClicksAreAlwaysConsumed(true);
+          };
+          if (safeComp != nullptr)
+            safeThis->b3Overlay->onOpenMidiEffects = safeComp->onShowArpeggiator;
+          wireB3Ext(chainIndex);
+          safeThis->addAndMakeVisible(safeThis->b3Overlay.get());
+          safeThis->b3Overlay->updateForHostBounds(safeThis->getLocalBounds());
+        } else if (result == -7) {
+          slot->setChainSlotEp(chainIndex, true);
+          ensureExpanded();
+          safeThis->epOverlay.reset(new EpPianoComponent(
+              *slot,
+              [safeThis] {
+                if (safeThis != nullptr) {
+                  safeThis->epOverlay.reset();
+                  safeThis->resized();
                 }
-                safeThis->synthOverlay.reset(new FanfareSynthComponent(
-                    *slot,
-                    [safeThis] {
-                      if (safeThis != nullptr) {
-                        safeThis->synthOverlay.reset();
-                        safeThis->resized();
-                      }
-                    },
-                    chainIndex));
-                safeThis->addAndMakeVisible(safeThis->synthOverlay.get());
-                safeThis->synthOverlay->updateForHostBounds(
-                    safeThis->getLocalBounds());
-              }
-              return;
-            }
-            if (result == -5) {
-              if (slot != nullptr) {
-                dismissBuiltinOverlays();
-                if (auto *oldInstance = slot->getPluginInstance(chainIndex))
-                  safeThis->closePluginWindowForInstance(oldInstance);
-                safeThis->engine.clearSlotChainMidiOut(i, chainIndex);
-                slot->setChainSlotFm(chainIndex, true);
-                if (safeComp != nullptr) {
-                  if (safeComp->getIsCollapsed()) {
-                    safeComp->setCollapsed(false);
-                    safeThis->resized();
-                  }
-                  safeComp->repaint();
-                }
-                safeThis->fmOverlay.reset(new FmSynthComponent(
-                    *slot,
-                    [safeThis] {
-                      if (safeThis != nullptr) {
-                        safeThis->fmOverlay.reset();
-                        safeThis->resized();
-                      }
-                    },
-                    chainIndex));
-                safeThis->addAndMakeVisible(safeThis->fmOverlay.get());
-                safeThis->fmOverlay->updateForHostBounds(
-                    safeThis->getLocalBounds());
-              }
-              return;
-            }
-            if (result == -6) {
-              if (slot != nullptr) {
-                dismissBuiltinOverlays();
-                if (auto *oldInstance = slot->getPluginInstance(chainIndex))
-                  safeThis->closePluginWindowForInstance(oldInstance);
-                safeThis->engine.clearSlotChainMidiOut(i, chainIndex);
-                slot->setChainSlotB3(chainIndex, true);
-                if (safeComp != nullptr) {
-                  if (safeComp->getIsCollapsed()) {
-                    safeComp->setCollapsed(false);
-                    safeThis->resized();
-                  }
-                  safeComp->repaint();
-                }
-                safeThis->b3Overlay.reset(new B3OrganComponent(
-                    *slot,
-                    [safeThis] {
-                      if (safeThis != nullptr) {
-                        safeThis->b3Overlay.reset();
-                        safeThis->resized();
-                      }
-                    },
-                    chainIndex));
-                safeThis->b3Overlay->onOpenNoteRange = [safeThis, slot, safeComp] {
-                  if (safeThis == nullptr)
-                    return;
-                  auto *nrComp = new NoteRangeComponent(*slot);
-                  nrComp->setSize(860, 358);
-                  safeThis->setActiveMidiNoteLearner(nrComp);
-                  auto targetArea = safeThis->b3Overlay != nullptr
-                                        ? safeThis->b3Overlay->getMidiButtonScreenBounds()
-                                        : (safeComp != nullptr ? safeComp->getScreenBounds()
-                                                               : safeThis->getScreenBounds());
-                  auto &box = juce::CallOutBox::launchAsynchronously(
-                      std::unique_ptr<juce::Component>(nrComp), targetArea,
-                      safeThis.getComponent());
-                  box.setDismissalMouseClicksAreAlwaysConsumed(true);
-                };
-                safeThis->b3Overlay->onOpenCCDialog = [safeThis, slot, safeComp] {
-                  if (safeThis == nullptr)
-                    return;
-                  auto *ccComp = new CCMappingComponent(*slot, 0);
-                  ccComp->setSize(660, 510);
-                  auto targetArea = safeThis->b3Overlay != nullptr
-                                        ? safeThis->b3Overlay->getMidiButtonScreenBounds()
-                                        : (safeComp != nullptr ? safeComp->getScreenBounds()
-                                                               : safeThis->getScreenBounds());
-                  auto &box = juce::CallOutBox::launchAsynchronously(
-                      std::unique_ptr<juce::Component>(ccComp), targetArea,
-                      safeThis.getComponent());
-                  box.setDismissalMouseClicksAreAlwaysConsumed(true);
-                };
-                if (safeComp != nullptr)
-                  safeThis->b3Overlay->onOpenMidiEffects = safeComp->onShowArpeggiator;
-                wireB3Ext(chainIndex);
-                safeThis->addAndMakeVisible(safeThis->b3Overlay.get());
-                safeThis->b3Overlay->updateForHostBounds(
-                    safeThis->getLocalBounds());
-              }
-              return;
-            }
-            if (result == -7) {
-              if (slot != nullptr) {
-                dismissBuiltinOverlays();
-                if (auto *oldInstance = slot->getPluginInstance(chainIndex))
-                  safeThis->closePluginWindowForInstance(oldInstance);
-                safeThis->engine.clearSlotChainMidiOut(i, chainIndex);
-                slot->setChainSlotEp(chainIndex, true);
-                if (safeComp != nullptr) {
-                  if (safeComp->getIsCollapsed()) {
-                    safeComp->setCollapsed(false);
-                    safeThis->resized();
-                  }
-                  safeComp->repaint();
-                }
-                safeThis->epOverlay.reset(new EpPianoComponent(
-                    *slot,
-                    [safeThis] {
-                      if (safeThis != nullptr) {
-                        safeThis->epOverlay.reset();
-                        safeThis->resized();
-                      }
-                    },
-                    chainIndex));
-                safeThis->addAndMakeVisible(safeThis->epOverlay.get());
-                safeThis->epOverlay->updateForHostBounds(
-                    safeThis->getLocalBounds());
-              }
-              return;
-            }
-            if (result == -8) {
-              if (slot != nullptr) {
-                dismissBuiltinOverlays();
-                if (auto *oldInstance = slot->getPluginInstance(chainIndex))
-                  safeThis->closePluginWindowForInstance(oldInstance);
-                safeThis->engine.clearSlotChainMidiOut(i, chainIndex);
-                slot->setChainSlotPedalboard(chainIndex, true);
-                if (safeComp != nullptr) {
-                  if (safeComp->getIsCollapsed()) {
-                    safeComp->setCollapsed(false);
-                    safeThis->resized();
-                  }
-                  safeComp->repaint();
-                }
-                safeThis->openPedalboardOverlay(i, chainIndex);
-              }
-              return;
-            }
-            if (result == -3) {
-              if (safeThis->scanButton.onClick)
-                safeThis->scanButton.onClick();
-              return;
-            }
-            if (result == -2) {
-              dismissBuiltinOverlays();
-              safeThis->showSlotMidiOutDialog(i, chainIndex);
-              return;
-            }
-            if (result > 0 || result == -1) {
-              dismissBuiltinOverlays();
-              if (slot != nullptr) {
-                if (auto *oldInstance = slot->getPluginInstance(chainIndex)) {
-                  safeThis->closePluginWindowForInstance(oldInstance);
-                }
-              }
-            }
-            if (result > 0) {
-              safeThis->loadingOverlay.reset(new LoadingOverlay());
-              safeThis->addAndMakeVisible(safeThis->loadingOverlay.get());
-              safeThis->loadingOverlay->setBounds(safeThis->getLocalBounds());
+              },
+              chainIndex));
+          safeThis->addAndMakeVisible(safeThis->epOverlay.get());
+          safeThis->epOverlay->updateForHostBounds(safeThis->getLocalBounds());
+        } else if (result == -8) {
+          slot->setChainSlotPedalboard(chainIndex, true);
+          ensureExpanded();
+          safeThis->openPedalboardOverlay(i, chainIndex);
+        }
+      };
 
-              safeThis->engine.loadPluginIntoSlot(
-                  i, chainIndex, result - 1,
-                  [safeThis, safeComp](bool success, const juce::String &err) {
-                    if (safeThis == nullptr)
-                      return;
-                    safeThis->loadingOverlay.reset();
-                    if (!success)
-                      juce::AlertWindow::showMessageBoxAsync(
-                          juce::MessageBoxIconType::WarningIcon,
-                          "Plugin Load Failed", err);
-                    else if (safeComp != nullptr) {
-                      if (safeComp->getIsCollapsed()) {
-                        safeComp->setCollapsed(false);
-                        safeThis->resized();
-                      }
-                      safeComp->repaint();
-                    }
-                  });
-            } else if (result == -1 && slot != nullptr) {
-              safeThis->engine.clearSlotChainMidiOut(i, chainIndex);
-              slot->clearChainSlotSynth(chainIndex);
-              slot->clearChainSlotFm(chainIndex);
-              slot->clearChainSlotB3(chainIndex);
-              slot->clearChainSlotEp(chainIndex);
-              slot->clearChainSlotPedalboard(chainIndex);
-              std::vector<std::unique_ptr<juce::AudioPluginInstance>> displaced;
-              {
-                juce::ScopedLock sl(safeThis->engine.getCallbackLock());
-                slot->setPluginInChain(chainIndex, nullptr, &displaced);
-              }
-              for (auto &oldPlug : displaced) {
-                if (oldPlug) {
-                  if (safeThis->engine.onBeforePluginDestroyed)
-                    safeThis->engine.onBeforePluginDestroyed(oldPlug.get());
-                  FanfareLog::safeExecutePluginCall([&]() {
-                    oldPlug->releaseResources();
-                    oldPlug.reset();
-                  }, "unloaded plugin releaseResources/reset");
+      cbs.onSelectPluginIndex = [safeThis, i, slot, safeComp, chainIndex](int pluginIdx) {
+        if (safeThis == nullptr)
+          return;
+        safeThis->synthOverlay.reset();
+        safeThis->fmOverlay.reset();
+        safeThis->b3Overlay.reset();
+        safeThis->epOverlay.reset();
+        safeThis->pedalboardOverlay.reset();
+        if (slot != nullptr) {
+          if (auto *oldInstance = slot->getPluginInstance(chainIndex))
+            safeThis->closePluginWindowForInstance(oldInstance);
+        }
+        safeThis->loadingOverlay.reset(new LoadingOverlay());
+        safeThis->addAndMakeVisible(safeThis->loadingOverlay.get());
+        safeThis->loadingOverlay->setBounds(safeThis->getLocalBounds());
+
+        safeThis->engine.loadPluginIntoSlot(
+            i, chainIndex, pluginIdx,
+            [safeThis, safeComp](bool success, const juce::String &err) {
+              if (safeThis == nullptr)
+                return;
+              safeThis->loadingOverlay.reset();
+              if (!success)
+                juce::AlertWindow::showMessageBoxAsync(
+                    juce::MessageBoxIconType::WarningIcon,
+                    "Plugin Load Failed", err);
+              else if (safeComp != nullptr) {
+                if (safeComp->getIsCollapsed()) {
+                  safeComp->setCollapsed(false);
+                  safeThis->resized();
                 }
-              }
-              if (safeComp != nullptr)
                 safeComp->repaint();
-            }
-          });
+              }
+            });
+      };
+
+      cbs.onClearSlot = [safeComp, chainIndex]() {
+        if (safeComp != nullptr && safeComp->onClearLayer)
+          safeComp->onClearLayer(chainIndex);
+      };
+
+      cbs.onMidiOut = [safeThis, i, chainIndex]() {
+        if (safeThis == nullptr) return;
+        safeThis->synthOverlay.reset();
+        safeThis->fmOverlay.reset();
+        safeThis->b3Overlay.reset();
+        safeThis->epOverlay.reset();
+        safeThis->pedalboardOverlay.reset();
+        safeThis->showSlotMidiOutDialog(i, chainIndex);
+      };
+
+      cbs.onOpenManager = [safeThis]() {
+        if (safeThis != nullptr)
+          safeThis->showPluginManagerOverlay();
+      };
+
+      cbs.onClose = [safeThis]() {
+        if (safeThis != nullptr) {
+          safeThis->pluginPickerOverlay.reset();
+          safeThis->resized();
+          safeThis->repaint();
+        }
+      };
+
+      pluginPickerOverlay = std::make_unique<Fanfare::PluginPickerOverlay>(
+          engine, chainIndex, !isMonitorIn, hasExisting, currentName, std::move(cbs));
+      addAndMakeVisible(pluginPickerOverlay.get());
+      pluginPickerOverlay->setBounds(getLocalBounds());
+      pluginPickerOverlay->toFront(true);
     };
 
     // MIDI OUT destination editor (reuses the slot's chain config + dialog)
@@ -1261,10 +1227,12 @@ void MainComponent::setupSlotComponents() {
 
     comp->onShowPluginMenu = [this, i, slot, comp](int chainIndex) {
       juce::PopupMenu menu;
-      for (int p = 0; p < engine.getNumAvailablePlugins(); ++p)
-        menu.addItem(p + 1, engine.getAvailablePluginName(p));
+      for (int p = 0; p < engine.getNumAvailablePlugins(); ++p) {
+        if (engine.isPluginEnabled(p))
+          menu.addItem(p + 1, engine.getAvailablePluginName(p));
+      }
       menu.addSeparator();
-      menu.addItem(-1, "(No Plugin)");
+      menu.addItem(-1, "Remove / Clear Plugin");
 
       juce::Component::SafePointer<MainComponent> safeThis(this);
       juce::Component::SafePointer<RackSlotComponent> safeComp(comp);
@@ -1436,6 +1404,8 @@ void MainComponent::setupHeaderButtons() {
     scanButton.setButtonText("SCAN FOR PLUGINS");
     scanButton.setEnabled(true);
     engine.applyScanResults(results.newPlugins, results.missingPlugins);
+    if (pluginManagerOverlay != nullptr)
+      pluginManagerOverlay->refreshData();
     showScanResultsDialog(results);
   };
 

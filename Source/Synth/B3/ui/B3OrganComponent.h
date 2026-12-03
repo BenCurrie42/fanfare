@@ -1542,6 +1542,14 @@ public:
   }
 
   void updateForHostBounds(juce::Rectangle<int> host) {
+    if (minimized) {
+      const int w = juce::jmin(920, juce::jmax(560, host.getWidth() - 24));
+      const int h = 44;
+      applyingHostBounds = true;
+      setBounds(host.getCentreX() - w / 2, host.getBottom() - h - 28, w, h);
+      applyingHostBounds = false;
+      return;
+    }
     if (userDraggedCorner && getWidth() > 0 && getHeight() > 0) {
       const int maxW = juce::jmax(360, host.getWidth() - 16);
       const int maxH = juce::jmax(340, host.getHeight() - 16);
@@ -1681,6 +1689,33 @@ public:
       repaint();
     };
     addAndMakeVisible(keysToggle);
+
+    opacityBtn.setButtonText("100%");
+    opacityBtn.setTooltip("Cycle window opacity (100% / 82% / 65%)");
+    Fanfare::setButtonRole(opacityBtn, Fanfare::ButtonRole::Subtle);
+    opacityBtn.onClick = [this] {
+      opacityStep = (opacityStep + 1) % 3;
+      static constexpr float kAlphas[3] = {1.0f, 0.82f, 0.65f};
+      static constexpr const char *kLabels[3] = {"100%", "82%", "65%"};
+      setAlpha(kAlphas[opacityStep]);
+      opacityBtn.setButtonText(kLabels[opacityStep]);
+    };
+    addAndMakeVisible(opacityBtn);
+
+    minBtn.setButtonText("_");
+    minBtn.setTooltip("Minimize / restore Doo-B editor");
+    Fanfare::setButtonRole(minBtn, Fanfare::ButtonRole::Subtle);
+    minBtn.onClick = [this] {
+      minimized = !minimized;
+      minBtn.setButtonText(minimized ? "+" : "_");
+      if (resizer) resizer->setVisible(!minimized);
+      if (auto *p = getParentComponent())
+        updateForHostBounds(p->getLocalBounds());
+      else
+        resized();
+      repaint();
+    };
+    addAndMakeVisible(minBtn);
 
     closeBtn.setButtonText("X");
     Fanfare::setButtonRole(closeBtn, Fanfare::ButtonRole::Standard);
@@ -2137,6 +2172,8 @@ public:
     initBtn.setBounds(header.removeFromLeft(44).reduced(2, 2));
 
     closeBtn.setBounds(header.removeFromRight(28).reduced(2, 3));
+    minBtn.setBounds(header.removeFromRight(28).reduced(2, 3));
+    opacityBtn.setBounds(header.removeFromRight(42).reduced(2, 3));
     meterRect = header.removeFromRight(36).reduced(3, 4);
     keysToggle.setBounds(header.removeFromRight(52).reduced(2, 3));
     midiBtn.setBounds(header.removeFromRight(52).reduced(2, 2));
@@ -2304,7 +2341,9 @@ private:
   std::function<void()> closeCallback;
 
   juce::Label title, regBadge;
-  juce::TextButton prevPresetBtn, nextPresetBtn, saveBtn, initBtn, midiBtn, closeBtn;
+  juce::TextButton prevPresetBtn, nextPresetBtn, saveBtn, initBtn, midiBtn, opacityBtn, minBtn, closeBtn;
+  bool minimized = false;
+  int opacityStep = 0;
   juce::ComboBox presetBox, ccProfileBox;
   juce::ToggleButton invertToggle, octaveUpToggle, keysToggle;
 

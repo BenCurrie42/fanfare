@@ -139,11 +139,16 @@ inline juce::Array<juce::File> getVst3SearchDirectories() {
 inline bool isAudioUnitIdentifier(const juce::String& path) {
     return path.trim().startsWithIgnoreCase("AudioUnit:");
 }
+inline bool isLv2Identifier(const juce::String& path) {
+    const auto t = path.trim();
+    return t.startsWithIgnoreCase("http://") || t.startsWithIgnoreCase("https://") ||
+           t.startsWithIgnoreCase("urn:") || t.endsWithIgnoreCase(".lv2");
+}
 inline bool pluginExistsOnDisk(const juce::String& path) {
     const juce::String trimmed = path.trim();
     if (trimmed.isEmpty())
         return false;
-    if (isAudioUnitIdentifier(trimmed))
+    if (isAudioUnitIdentifier(trimmed) || isLv2Identifier(trimmed))
         return true;
     return juce::File(trimmed).exists();
 }

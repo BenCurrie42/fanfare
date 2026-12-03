@@ -210,6 +210,14 @@ public:
     };
     addAndMakeVisible(midiBtn);
 
+    opacityBtn.setButtonText("100%");
+    opacityBtn.setTooltip("Cycle window opacity (100% / 82% / 65%)");
+    addAndMakeVisible(opacityBtn);
+
+    minBtn.setButtonText("_");
+    minBtn.setTooltip("Minimize / restore Poloshirt FM editor");
+    addAndMakeVisible(minBtn);
+
     closeBtn.setButtonText("X");
     closeBtn.setTooltip("Close Poloshirt FM editor");
     addAndMakeVisible(closeBtn);
@@ -288,6 +296,10 @@ public:
     b.removeFromLeft(5);
 
     closeBtn.setBounds(b.removeFromRight(28).reduced(1, 3));
+    b.removeFromRight(2);
+    minBtn.setBounds(b.removeFromRight(28).reduced(1, 3));
+    b.removeFromRight(2);
+    opacityBtn.setBounds(b.removeFromRight(42).reduced(1, 3));
     b.removeFromRight(3);
     keysBtn.setBounds(b.removeFromRight(46).reduced(1, 3));
     b.removeFromRight(3);
@@ -310,7 +322,7 @@ public:
   juce::TextButton enableBtn;
   FmPatchLcd lcd;
   juce::TextButton prevBtn, nextBtn, syxBtn, compareBtn, initBtn, saveBtn,
-      delBtn, midiBtn, keysBtn, closeBtn;
+      delBtn, midiBtn, keysBtn, opacityBtn, minBtn, closeBtn;
 
 private:
   FmSynthProcessor &proc;

@@ -276,6 +276,14 @@ public:
     };
     addAndMakeVisible(midiBtn);
 
+    opacityBtn.setButtonText("100%");
+    opacityBtn.setTooltip("Cycle window opacity (100% / 82% / 65%)");
+    addAndMakeVisible(opacityBtn);
+
+    minBtn.setButtonText("_");
+    minBtn.setTooltip("Minimize / restore Hairspray editor");
+    addAndMakeVisible(minBtn);
+
     closeBtn.setButtonText("X");
     closeBtn.setTooltip("Close synth editor");
     addAndMakeVisible(closeBtn);
@@ -388,7 +396,11 @@ public:
     enableBtn.setBounds(b.removeFromLeft(90).reduced(1, 3));
     b.removeFromLeft(6);
 
-    closeBtn.setBounds(b.removeFromRight(30).reduced(1, 3));
+    closeBtn.setBounds(b.removeFromRight(28).reduced(1, 3));
+    b.removeFromRight(2);
+    minBtn.setBounds(b.removeFromRight(28).reduced(1, 3));
+    b.removeFromRight(2);
+    opacityBtn.setBounds(b.removeFromRight(42).reduced(1, 3));
     b.removeFromRight(3);
     keysBtn.setBounds(b.removeFromRight(48).reduced(1, 3));
     b.removeFromRight(4);
@@ -409,7 +421,7 @@ public:
   SynthKeyButton enableBtn;
   SynthPatchLcd lcd;
   SynthKeyButton prevBtn, nextBtn, compareBtn, initBtn, saveBtn, delBtn,
-      midiBtn, keysBtn, closeBtn;
+      midiBtn, keysBtn, opacityBtn, minBtn, closeBtn;
 
 private:
   FanfareSynthProcessor &proc;

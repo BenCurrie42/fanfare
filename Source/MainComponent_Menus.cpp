@@ -447,6 +447,8 @@ bool MainComponent::keyPressed(const juce::KeyPress &key,
                                juce::Component *originatingComponent) {
   if (key == juce::KeyPress::escapeKey) {
     auto closeTopOverlay = [this]() -> bool {
+      if (pluginPickerOverlay) { pluginPickerOverlay.reset(); return true; }
+      if (pluginManagerOverlay) { pluginManagerOverlay.reset(); return true; }
       if (welcomeOverlay) { welcomeOverlay.reset(); return true; }
       if (stageRemoteOverlay) { stageRemoteOverlay.reset(); return true; }
       if (rigDoctorOverlay) { rigDoctorOverlay.reset(); return true; }
@@ -631,6 +633,7 @@ enum MenuIds {
   miBus,
   miEngine,
   miControllerProfile,
+  miPluginManager,
   miScan,
   miResetAudio,
   miSettings,
@@ -796,6 +799,7 @@ juce::PopupMenu MainComponent::getMenuForIndex(int topLevelMenuIndex,
     m.addItem(menuItem(miControllerProfile, "Controller profile..."));
     m.addItem(menuItem(miEngine, "Engine & CPU tuning..."));
     m.addSeparator();
+    m.addItem(menuItem(miPluginManager, "Plugin manager..."));
     m.addItem(menuItem(miScan, "Scan for plugins"));
     m.addItem(menuItem(miResetAudio, "Reset audio driver"));
     m.addSeparator();
@@ -909,6 +913,9 @@ void MainComponent::menuItemSelected(int id, int) {
   case miEngine:
     showEngineTuningModal();
     break;
+  case miPluginManager:
+    showPluginManagerOverlay();
+    break;
   case miScan:
     click(scanButton);
     break;
@@ -998,6 +1005,24 @@ void MainComponent::showWelcomeModal() {
   addAndMakeVisible(welcomeOverlay.get());
   welcomeOverlay->setBounds(getLocalBounds());
   welcomeOverlay->toFront(true);
+}
+
+void MainComponent::showPluginManagerOverlay() {
+  pluginPickerOverlay.reset();
+  pluginManagerOverlay = std::make_unique<Fanfare::PluginManagerOverlay>(
+      engine,
+      [this] {
+        if (scanButton.onClick)
+          scanButton.onClick();
+      },
+      [this] {
+        pluginManagerOverlay.reset();
+        resized();
+        repaint();
+      });
+  addAndMakeVisible(pluginManagerOverlay.get());
+  pluginManagerOverlay->setBounds(getLocalBounds());
+  pluginManagerOverlay->toFront(true);
 }
 
 void MainComponent::showClickPopover() {

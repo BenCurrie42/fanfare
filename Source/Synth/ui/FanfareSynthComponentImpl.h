@@ -41,6 +41,14 @@ public:
 
   void updateForHostBounds(juce::Rectangle<int> hostBounds) {
     using namespace FanfareSynth::UiMetrics;
+    if (minimized) {
+      const int w = juce::jmin(920, juce::jmax(560, hostBounds.getWidth() - 24));
+      const int h = 48;
+      applyingHostBounds = true;
+      setBounds(hostBounds.getCentreX() - w / 2, hostBounds.getBottom() - h - 28, w, h);
+      applyingHostBounds = false;
+      return;
+    }
     if (userDraggedCorner && getWidth() > 0 && getHeight() > 0) {
       const int maxW = juce::jmax(320, hostBounds.getWidth() - 16);
       const int maxH = juce::jmax(280, hostBounds.getHeight() - 16);
@@ -87,6 +95,23 @@ public:
     };
     header.onOpenMidiDialog = [this] {
       showMidiRoutingDialog();
+    };
+    header.opacityBtn.onClick = [this] {
+      opacityStep = (opacityStep + 1) % 3;
+      static constexpr float kAlphas[3] = {1.0f, 0.82f, 0.65f};
+      static constexpr const char *kLabels[3] = {"100%", "82%", "65%"};
+      setAlpha(kAlphas[opacityStep]);
+      header.opacityBtn.setButtonText(kLabels[opacityStep]);
+    };
+    header.minBtn.onClick = [this] {
+      minimized = !minimized;
+      header.minBtn.setButtonText(minimized ? "+" : "_");
+      if (resizer) resizer->setVisible(!minimized);
+      if (auto *p = getParentComponent())
+        updateForHostBounds(p->getLocalBounds());
+      else
+        resized();
+      repaint();
     };
     header.closeBtn.onClick = [this] {
       if (closeCallback)
@@ -829,6 +854,8 @@ private:
   bool showKeyboard = false;
   bool applyingHostBounds = false;
   bool userDraggedCorner = false;
+  bool minimized = false;
+  int opacityStep = 0;
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FanfareSynthComponent)
 };

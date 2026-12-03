@@ -43,6 +43,8 @@
 #include "QueueTilesPanel.h"
 #include "SnapshotRailComponent.h"
 #include "StartupWelcomeModal.h"
+#include "PluginManagerOverlay.h"
+#include "PluginPickerOverlay.h"
 #include "BackupKeyboardMap.h"
 #include "Web/OpenRigWebServer.h"
 #include "Web/WebHostInterface.h"
@@ -103,6 +105,7 @@ public:
   void showAboutDialog();
   void showQuickStartDialog(bool isFirstRunPrompt = false);
   void showWelcomeModal();
+  void showPluginManagerOverlay();
   void onStartupSplashFinished();
   void resetToNewSong();
   bool saveRigToFile(const juce::File &targetFile);
@@ -419,6 +422,8 @@ private:
   // ===== Studio shell (Nov 2026): menu bar + tool rail + context sidebar =====
   std::unique_ptr<juce::MenuBarComponent> menuBar;
   std::unique_ptr<Fanfare::StartupWelcomeModal> welcomeOverlay;
+  std::unique_ptr<Fanfare::PluginManagerOverlay> pluginManagerOverlay;
+  std::unique_ptr<Fanfare::PluginPickerOverlay> pluginPickerOverlay;
   Fanfare::ToolRail toolRail;
   Fanfare::QueueTilesPanel queueTilesPanel;
   Fanfare::SnapshotRailComponent snapshotRail;

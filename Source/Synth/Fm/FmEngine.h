@@ -51,7 +51,7 @@ inline int fmModeMaxAlg(FmMode m) {
 
 class FmEngine {
 public:
-  static constexpr int kMaxVoices = 16;
+  static constexpr int kMaxVoices = 32;
   static constexpr int kDualLayerDetuneCents = 7;
 
   FmEngine() { resetPatch(); }
@@ -142,30 +142,39 @@ public:
   void noteOn(int note, int velocity) {
     const int nOps = numOps();
     const int alg = effectiveAlg();
+    const bool oscKeySync = (patch_.d[136] & 1) != 0;
+    auto resetVoicePhases = [](FmVoice *v) {
+      if (v != nullptr)
+        for (int op = 0; op < 6; ++op)
+          v->params_[op].phase = 0;
+    };
+
     if (fmModeIsDual(mode_)) {
-      // claim two voices per note: layer A centered, layer B detuned
+      // Claim layer A first and initialise it before allocating layer B so
+      // allocVoice() never returns the same uninitialised slot twice.
       FmVoice *a = allocVoice();
-      FmVoice *b = allocVoice();
       if (a == nullptr)
         return;
       a->init(patch_.d, note, velocity, nOps, alg, 0);
-      if (b != nullptr)
+      if (oscKeySync)
+        resetVoicePhases(a);
+
+      FmVoice *b = allocVoice();
+      if (b != nullptr && b != a) {
         b->init(patch_.d, note, velocity, nOps, alg, kDualLayerDetuneCents);
-      else
-        a->init(patch_.d, note, velocity, nOps, alg, 0); // monophonic fallback
+        if (oscKeySync)
+          resetVoicePhases(b);
+      }
     } else {
       FmVoice *v = allocVoice();
-      if (v != nullptr)
+      if (v != nullptr) {
         v->init(patch_.d, note, velocity, nOps, alg, 0);
+        if (oscKeySync)
+          resetVoicePhases(v);
+      }
     }
     if (patch_.d[141] & 1) // LFO key sync
       lfo_.keydown();
-    if (patch_.d[136] & 1) { // osc key sync: reset phases
-      for (auto &v : voices_)
-        if (v.initialised_)
-          for (int op = 0; op < 6; ++op)
-            v.params_[op].phase = 0;
-    }
   }
 
   void noteOff(int note) {

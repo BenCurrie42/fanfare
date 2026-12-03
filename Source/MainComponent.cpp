@@ -2117,6 +2117,10 @@ void MainComponent::resized() {
     stageRemoteOverlay->setBounds(getLocalBounds());
   if (welcomeOverlay)
     welcomeOverlay->setBounds(getLocalBounds());
+  if (pluginManagerOverlay)
+    pluginManagerOverlay->setBounds(getLocalBounds());
+  if (pluginPickerOverlay)
+    pluginPickerOverlay->setBounds(getLocalBounds());
   if (missingPluginsToast)
     updateMissingPluginsToastBounds();
 }

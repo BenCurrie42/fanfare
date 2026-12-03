@@ -43,11 +43,12 @@ inline void pinDllInMemory(const juce::String &path) {
 class FanfareEngine {
 public:
   // ========== KNOWN PLUGINS REGISTRY ==========
-  // These are the VST3 plugins available for loading into slots.
-  // Each entry is {Display Name, Full Path}
+  // These are the VST3 / AU plugins available for loading into slots.
   struct PluginInfo {
     juce::String name;
     juce::String path;
+    juce::String manufacturer;
+    bool enabled = true;
   };
 FanfareEngine();
 ~FanfareEngine();
@@ -171,6 +172,16 @@ void applyScanResults(const std::vector<PluginInfo> &toAdd,
                         const std::vector<PluginInfo> &toRemove);
 void savePluginList();
 bool hasEverScannedPlugins() const { return hasSavedPluginList; }
+juce::Array<juce::File> getCustomPluginDirectories() const;
+void setCustomPluginDirectories(const juce::Array<juce::File> &dirs);
+void addCustomPluginDirectory(const juce::File &dir);
+void removeCustomPluginDirectory(const juce::File &dir);
+juce::Array<juce::File> getAllPluginSearchDirectories() const;
+bool isPluginEnabled(int index) const;
+void setPluginEnabled(int index, bool enabled);
+void setAllPluginsEnabled(bool enabled);
+juce::String getAvailablePluginManufacturer(int index) const;
+int addOrFindPluginByFile(const juce::File &file);
 
   
 void loadPluginList();

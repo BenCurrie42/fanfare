@@ -81,6 +81,17 @@ It's not a DAW. It's an instrument.
 
 ---
 
+## What's New in v1.82: Plugin Manager, LV2 Support, Searchable Picker & Synth Polish
+
+- **Plugin Manager (`Rig → Plugin manager...`):** Add and remove custom **VST3 / LV2** scan folders alongside system defaults, search by plugin name/manufacturer/path, filter `All / Enabled / Disabled`, enable or disable any plugin individually (or `Enable All` / `Disable All`) to keep clutter out of your live picker, and run `Rescan Now` right from the manager.
+- **Searchable Plugin Picker & One-Click Slot Removal:** Clicking any of a strip's 4 slots opens an auto-focused **Searchable Plugin Picker** with `All / Built-in / VST3 & LV2` tabs, a **Manufacturer** filter dropdown, direct `Browse .vst3...` loading, and a prominent **Remove / Clear Slot** button (plus **Remove / Clear layer** in layer right-click menus).
+- **Native LV2 Plugin Support:** Fanfare now hosts and scans **LV2** plugins natively alongside **VST3** (and **AU** on macOS), with format badges in both the Plugin Manager and Plugin Picker.
+- **Built-In Synth Minimize & Opacity Controls:** All 4 built-in synths (**Doo-B Organ**, **HotelBar EP**, **Hairspray**, and **Poloshirt FM**) now include a `_` **Minimize** button (docks to a compact 44–48 px bar at the bottom of the mixer so you can see the full console while keeping preset controls active) and a `100% / 82% / 65%` **Opacity** toggle.
+- **Poloshirt FM 32-Voice Polyphony & Key-Sync / Sustain Fixes:** Doubled polyphony from 16 to **32 voices** for lush slow-release strings/pads, fixed Osc Key Sync resetting phases across already-playing notes, fixed Dual-layer voice aliasing, separated physically held vs. sustain-held notes, and cut default FM/Hairspray reverb wet mix by 50%.
+- **Readable Narrow Strips, Bigger Scaling & Snake-Wise Pedalboard:** Compact narrow-strip layer rows keep plugin names and the `E` editor button crisp with full tooltips, Text Size scales up to **+60%** / UI Scale to **175%** with adaptive focused faders, the 12-slot Pedalboard meanders snake-wise across rows, and the startup splash holds cleanly for 2 seconds.
+
+---
+
 ## What's New in v1.8: Native macOS, HotelBar Electric Pianos & Built-In FOH WAV Recorder
 
 ![HotelBar Electric Piano — Room 73 Rhodes & Room 200A Wurlitzer](docs/hotelbar_ep.jpg)
