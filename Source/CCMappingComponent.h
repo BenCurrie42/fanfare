@@ -8,6 +8,8 @@
 #include "RackSlot.h"
 #include "ThemeManager.h"
 #include <JuceHeader.h>
+#include <cmath>
+#include <map>
 
 
 /**
@@ -62,6 +64,26 @@ public:
     return (cc >= 0 && cc <= 127) ? juce::String(cc) : juce::String();
   }
 
+  // -1 = any channel, otherwise 1..16.
+  int learnChannelFilter() const {
+    const int id = learnChSelector.getSelectedId();
+    return id > 1 ? id - 1 : -1;
+  }
+
+  juce::String ccConflictNote(int cc) const {
+    auto existing = slot.getCCMappings();
+    auto it = existing.find(cc);
+    if (it == existing.end())
+      return {};
+    const auto &m = it->second;
+    auto names = slot.getParameterNames(m.chainIndex);
+    juce::String target =
+        (m.parameterIndex >= 0 && m.parameterIndex < names.size())
+            ? names[m.parameterIndex]
+            : juce::String("another control");
+    return " Replaced CC" + juce::String(cc) + " (was " + target + ").";
+  }
+
   CCMappingComponent(RackSlot &s, int autoArmLearn = 0) : slot(s) {
     paramDetector.safeOwner = this;
     // --- Fader CC row ---
@@ -76,10 +98,15 @@ public:
     closeBtn.onClick = [this] {
       disarmQuickLearn();
       LearnBus::getInstance().disarm();
-      if (auto *co = findParentComponentOfClass<juce::CallOutBox>())
+      if (auto *co = findParentComponentOfClass<juce::CallOutBox>()) {
         co->dismiss();
-      else if (auto *dw = findParentComponentOfClass<juce::DialogWindow>())
-        dw->exitModalState(0);
+      } else if (auto *dw = findParentComponentOfClass<juce::DialogWindow>()) {
+        juce::Component::SafePointer<juce::DialogWindow> safeDw(dw);
+        juce::MessageManager::callAsync([safeDw] {
+          if (safeDw != nullptr)
+            safeDw->userTriedToCloseWindow();
+        });
+      }
     };
     addAndMakeVisible(closeBtn);
     fohLabel.setText("FOH CC:", juce::dontSendNotification);
@@ -174,6 +201,20 @@ public:
       slot.setMidiChannelOverride(ov);
     };
 
+    // --- Learn channel filter ---
+    addAndMakeVisible(learnChLabel);
+    learnChLabel.setText("Learn Ch:", juce::dontSendNotification);
+    learnChLabel.setTooltip("Only capture learn CCs from this MIDI channel.");
+    addAndMakeVisible(learnChSelector);
+    learnChSelector.addItem("Any", 1);
+    for (int ch = 1; ch <= 16; ++ch)
+      learnChSelector.addItem("Ch " + juce::String(ch), 1 + ch);
+    {
+      const int ov = slot.getMidiChannelOverride();
+      learnChSelector.setSelectedId(ov >= 1 && ov <= 16 ? 1 + ov : 1,
+                                    juce::dontSendNotification);
+    }
+
     // --- Mapping list ---
     addAndMakeVisible(mappingList);
     mappingList.setModel(this);
@@ -210,6 +251,28 @@ public:
     ccLabel.setText("CC#:", juce::dontSendNotification);
     addAndMakeVisible(ccEditor);
     ccEditor.setInputRestrictions(3, "0123456789");
+
+    addAndMakeVisible(lastCCBtn);
+    lastCCBtn.setButtonText("LAST CC");
+    Fanfare::setButtonRole(lastCCBtn, Fanfare::ButtonRole::Standard);
+    lastCCBtn.setTooltip(
+        "Fill in the last CC that was received. Move a knob/fader/pad first, "
+        "then press this and MAP.");
+    lastCCBtn.onClick = [this] {
+      const auto cap = LearnBus::getInstance().lastCapture();
+      if (cap.ccNum < 0) {
+        statusLabel.setText(
+            "No CC seen yet - move a controller knob or press a pad first.",
+            juce::dontSendNotification);
+        return;
+      }
+      ccEditor.setText(juce::String(cap.ccNum), true);
+      statusLabel.setText("Using last CC" + juce::String(cap.ccNum) + "  (" +
+                              (cap.label.isNotEmpty() ? cap.label
+                                                      : juce::String("live")) +
+                              ")",
+                          juce::dontSendNotification);
+    };
 
     addAndMakeVisible(learnBtn);
     learnBtn.setButtonText("LEARN");
@@ -452,6 +515,7 @@ public:
     RackSlot *s = &slot;
     bool foh = isFoh;
     Fanfare::LearnTarget t;
+    t.channelFilter = learnChannelFilter();
     t.isFader = true;
     t.isFohFader = isFoh;
 
@@ -478,6 +542,7 @@ public:
   void armMuteLearn() {
     RackSlot *s = &slot;
     Fanfare::LearnTarget t;
+    t.channelFilter = learnChannelFilter();
     t.isFader = true;
 
     juce::Component::SafePointer<CCMappingComponent> safe(this);
@@ -547,6 +612,7 @@ public:
     }
     RackSlot *s = &slot;
     Fanfare::LearnTarget t;
+    t.channelFilter = learnChannelFilter();
     t.isFader = true;
 
     juce::Component::SafePointer<CCMappingComponent> safe(this);
@@ -591,6 +657,7 @@ public:
 
     RackSlot *s = &slot;
     Fanfare::LearnTarget t;
+    t.channelFilter = learnChannelFilter();
     t.isFader = false;
     t.chainIndex = chainIdx;
     t.paramId = paramId;
@@ -630,14 +697,31 @@ public:
     quickLearn.active = true;
     quickLearn.hasCC = false;
     quickLearn.hasParam = false;
+    quickLearn.armedAtMs = (juce::int64)juce::Time::getMillisecondCounter();
+    quickLearn.baseline.clear();
+    quickLearn.bestDelta = 0.0f;
+    quickLearn.bestChain = -1;
+    quickLearn.bestParam = -1;
+    quickLearn.commitPending = false;
 
-    // Attach parameter-change listeners to all plugins (ParamChangeDetector
-    // already dispatches via callAsync)
+    for (int i = 0; i < slot.getChainSize(); ++i) {
+      if (auto *p = slot.getPluginInstance(i)) {
+        auto &params = p->getParameters();
+        for (int j = 0; j < (int)params.size(); ++j)
+          quickLearn.baseline[i * 100000 + j] = params[j]->getValue();
+      }
+    }
+
     paramDetector.safeOwner = this;
     paramDetector.onParameterChanged = [this](juce::AudioProcessor *proc,
                                               int paramIdx) {
-      if (!quickLearn.active)
+      if (!quickLearn.active || quickLearn.hasParam)
         return;
+
+      if ((juce::int64)juce::Time::getMillisecondCounter() -
+              quickLearn.armedAtMs < 200)
+        return;
+
       int chainIdx = -1;
       for (int i = 0; i < slot.getChainSize(); ++i) {
         if (slot.getPluginInstance(i) == proc) {
@@ -647,8 +731,32 @@ public:
       }
       if (chainIdx < 0)
         return;
+      if (paramIdx < 0 || paramIdx >= (int)proc->getParameters().size())
+        return;
 
-      onParamWiggled(chainIdx, paramIdx);
+      const float now = proc->getParameters()[paramIdx]->getValue();
+      auto it = quickLearn.baseline.find(chainIdx * 100000 + paramIdx);
+      if (it == quickLearn.baseline.end())
+        return;
+
+      const float delta = std::abs(now - it->second);
+      if (delta < 0.004f)
+        return;
+
+      if (delta > quickLearn.bestDelta) {
+        quickLearn.bestDelta = delta;
+        quickLearn.bestChain = chainIdx;
+        quickLearn.bestParam = paramIdx;
+      }
+
+      if (!quickLearn.commitPending) {
+        quickLearn.commitPending = true;
+        juce::Component::SafePointer<CCMappingComponent> safe(this);
+        juce::Timer::callAfterDelay(180, [safe] {
+          if (safe != nullptr)
+            safe->commitQuickParam();
+        });
+      }
     };
 
     for (int i = 0; i < slot.getChainSize(); ++i) {
@@ -656,8 +764,8 @@ public:
         p->addListener(&paramDetector);
     }
 
-    // Arm the learn bus to capture CC (without auto-binding)
     Fanfare::LearnTarget t;
+    t.channelFilter = learnChannelFilter();
     t.isFader = false;
     t.label = "QUICK LEARN";
     juce::Component::SafePointer<CCMappingComponent> safe(this);
@@ -670,8 +778,17 @@ public:
     LearnBus::getInstance().arm(t, cb);
 
     statusLabel.setText(
-        "QUICK LEARN: wiggle a CC then a plugin knob (either order).",
+        "QUICK LEARN: move a plugin knob, then a CC (either order).",
         juce::dontSendNotification);
+  }
+
+  void commitQuickParam() {
+    quickLearn.commitPending = false;
+    if (!quickLearn.active || quickLearn.hasParam)
+      return;
+    if (quickLearn.bestChain < 0 || quickLearn.bestParam < 0)
+      return;
+    onParamWiggled(quickLearn.bestChain, quickLearn.bestParam);
   }
 
   void disarmQuickLearn() {
@@ -700,6 +817,7 @@ public:
                           juce::dontSendNotification);
       // Re-arm the bus to stay in learn mode
       Fanfare::LearnTarget t;
+      t.channelFilter = learnChannelFilter();
       t.isFader = false;
       t.label = "QUICK LEARN";
       juce::Component::SafePointer<CCMappingComponent> safe(this);
@@ -762,6 +880,7 @@ public:
       mx = 1.0f;
     bool inv = invBtn.getToggleState();
     bool tog = togBtn.getToggleState();
+    const juce::String conflict = ccConflictNote(cc);
     slot.mapCCToParameter(cc, chainIdx, paramId, paramIdx, mn, mx, inv, tog);
 
     disarmQuickLearn();
@@ -774,7 +893,7 @@ public:
     statusLabel.setText("QUICK LEARN bound: CC" + juce::String(cc) + " -> " +
                             slot.getPluginName(chainIdx) + " :" +
                             boundParamName + (inv ? " [INV]" : "") +
-                            (tog ? " [TOG]" : ""),
+                            (tog ? " [TOG]" : "") + conflict,
                         juce::dontSendNotification);
   }
 
@@ -904,6 +1023,7 @@ public:
     bool inv = invBtn.getToggleState();
     bool tog = togBtn.getToggleState();
     juce::String paramId = getParamId(chainIdx, paramIdx);
+    const juce::String conflict = ccConflictNote(cc);
     slot.mapCCToParameter(cc, chainIdx, paramId, paramIdx, mn, mx, inv, tog);
     updateMappingList();
     mappingList.updateContent();
@@ -911,7 +1031,7 @@ public:
     invBtn.setToggleState(false, juce::dontSendNotification);
     togBtn.setToggleState(false, juce::dontSendNotification);
     statusLabel.setText("Mapped CC" + juce::String(cc) + (inv ? " [INV]" : "") +
-                            (tog ? " [TOG]" : "") + ".",
+                            (tog ? " [TOG]" : "") + "." + conflict,
                         juce::dontSendNotification);
   }
 
@@ -1149,6 +1269,8 @@ public:
       ccLabel.setBounds(row.removeFromLeft(32));
       row.removeFromLeft(3);
       ccEditor.setBounds(row.removeFromLeft(40));
+      row.removeFromLeft(4);
+      lastCCBtn.setBounds(row.removeFromLeft(66).reduced(0, 1));
       row.removeFromLeft(6);
       minLabel.setBounds(row.removeFromLeft(32));
       row.removeFromLeft(3);
@@ -1179,6 +1301,16 @@ public:
       passToLabel.setBounds(row.removeFromLeft(18));
       row.removeFromLeft(4);
       passToEditor.setBounds(row.removeFromLeft(48));
+
+      if (row.getWidth() > 60) {
+        row.removeFromLeft(10);
+        learnChLabel.setBounds(row.removeFromLeft(48));
+        row.removeFromLeft(3);
+        learnChSelector.setBounds(row.removeFromLeft(70));
+      } else {
+        learnChLabel.setBounds({});
+        learnChSelector.setBounds({});
+      }
     }
 
     r.removeFromTop(gap);
@@ -1207,16 +1339,16 @@ private:
 
   juce::Label fohLabel, iemLabel, muteLabel, swapLabel, minLabel, maxLabel,
       selMinLabel, selMaxLabel, chLabel, ccLabel, statusLabel, passFromLabel,
-      passToLabel;
+      passToLabel, learnChLabel;
   juce::TextEditor fohCCEditor, iemCCEditor, muteCCEditor, swapCCEditor,
       minEditor, maxEditor, selMinEditor, selMaxEditor, ccEditor,
       passFromEditor, passToEditor;
   juce::ComboBox pluginSelector, paramSelector, chSelector, swapACombo,
-      swapBCombo;
+      swapBCombo, learnChSelector;
   juce::TextButton fohLearnBtn, iemLearnBtn, muteLearnBtn, swapLearnBtn,
       learnBtn, mapBtn, selLearnBtn, delBtn, passBtn, ck88PresetBtn,
       editProfileBtn, invBtn, togBtn, selInvBtn, selTogBtn, quickLearnBtn,
-      helpBtn, closeBtn;
+      lastCCBtn, helpBtn, closeBtn;
   juce::ListBox mappingList;
 
   struct MappingItem {
@@ -1239,6 +1371,12 @@ private:
     int paramIndex = -1;
     juce::String paramId;
     juce::String paramName;
+    juce::int64 armedAtMs = 0;
+    std::map<int, float> baseline;
+    float bestDelta = 0.0f;
+    int bestChain = -1;
+    int bestParam = -1;
+    bool commitPending = false;
   } quickLearn;
 
   // Detect duplicate/conflict for a candidate binding label. Returns a
@@ -1253,3 +1391,43 @@ private:
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CCMappingComponent)
 };
+
+class CCMappingDialogWindow final : public juce::DialogWindow {
+public:
+  CCMappingDialogWindow(CCMappingComponent *content, const juce::String &title)
+      : juce::DialogWindow(title, ThemeManager::get(Theme::Role::panel), true,
+                           true) {
+    setUsingNativeTitleBar(true);
+    setContentOwned(content, true);
+    setResizable(true, false);
+    setResizeLimits(620, 460, 2000, 1600);
+    centreWithSize(getWidth(), getHeight());
+  }
+
+  void closeButtonPressed() override {
+    if (deleting)
+      return;
+    deleting = true;
+    juce::MessageManager::callAsync([this] { delete this; });
+  }
+
+  bool escapeKeyPressed() override {
+    closeButtonPressed();
+    return true;
+  }
+
+private:
+  bool deleting = false;
+};
+
+inline void showCCMappingWindow(juce::Component * /*parent*/, RackSlot &slot,
+                                int autoArmLearn = 0,
+                                const juce::String &stripName = {}) {
+  auto *cc = new CCMappingComponent(slot, autoArmLearn);
+  cc->setSize(700, 560);
+  auto *d = new CCMappingDialogWindow(
+      cc, stripName.isNotEmpty() ? ("CC Assignment - " + stripName)
+                                 : juce::String("CC Assignment"));
+  d->setVisible(true);
+  d->toFront(true);
+}

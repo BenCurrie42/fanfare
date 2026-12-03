@@ -3,11 +3,15 @@
 #include "MainComponent.h"
 #include "Version.h"
 #include <JuceHeader.h>
+#include <chrono>
+#include <thread>
 
 #ifdef _WIN32
 #define NOMINMAX
 #include <Windows.h>
+#include <dwmapi.h>
 #pragma comment(lib, "winmm.lib")
+#pragma comment(lib, "dwmapi.lib")
 #else
 #include <csignal>
 #if JUCE_MAC
@@ -21,7 +25,7 @@ public:
 
   const juce::String getApplicationName() override { return "Fanfare"; }
   const juce::String getApplicationVersion() override { return OPENRIG_VERSION_STRING; }
-  bool moreThanOneInstanceAllowed() override { return true; }
+  bool moreThanOneInstanceAllowed() override { return false; }
 
   void initialise(const juce::String &commandLine) override {
     juce::ignoreUnused(commandLine);
@@ -68,12 +72,30 @@ public:
       if (auto *mc = dynamic_cast<MainComponent *>(mainWindow->getContentComponent()))
         mc->onStartupSplashFinished();
     }
+
+    appInitialised = true;
   }
 
   void shutdown() override {
-    LOG_INFO("Fanfare shutting down cleanly. Flushing log and terminating process...");
+    if (!appInitialised)
+      return;
+
+#ifdef _WIN32
+    // Start the watchdog BEFORE teardown so a wedged plugin cannot hold the
+    // process in RAM indefinitely.
+    std::thread([] {
+      std::this_thread::sleep_for(std::chrono::seconds(6));
+      TerminateProcess(GetCurrentProcess(), 0);
+    }).detach();
+#endif
+
+    LOG_INFO("Fanfare shutting down cleanly. Flushing log...");
     FanfareLog::flushLog();
     splashScreen = nullptr;
+    if (mainWindow != nullptr) {
+      mainWindow->setVisible(false);
+      mainWindow->removeFromDesktop();
+    }
     mainWindow = nullptr;
     // Clear cached SVG Drawables BEFORE JUCE tears down CoreTextTypeface static registry
     // (prevents static-destruction-order SIGABRT / "Fanfare Quit Unexpectedly" on macOS exit).
@@ -82,7 +104,6 @@ public:
 
 #ifdef _WIN32
     timeEndPeriod(1);
-    TerminateProcess(GetCurrentProcess(), 0);
 #elif JUCE_MAC
     if (hasMacPowerAssertion) {
       IOPMAssertionRelease(macPowerAssertionId);
@@ -92,7 +113,13 @@ public:
   }
 
   void systemRequestedQuit() override { quit(); }
-  void anotherInstanceStarted(const juce::String &commandLine) override { juce::ignoreUnused(commandLine); }
+  void anotherInstanceStarted(const juce::String &commandLine) override {
+    juce::ignoreUnused(commandLine);
+    if (mainWindow != nullptr) {
+      mainWindow->setVisible(true);
+      mainWindow->toFront(true);
+    }
+  }
 
   class MainWindow : public juce::DocumentWindow {
   public:
@@ -110,15 +137,15 @@ public:
       setFullScreen(true);
 #else
       setResizable(true, true);
-      setResizeLimits(960, 560, 16384, 16384);
+      setResizeLimits(760, 520, 16384, 16384);
 
       const auto *display =
           juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
       const juce::Rectangle<int> workArea =
           display != nullptr ? display->userArea : getParentMonitorArea();
 
-      const int maxClientW = juce::jmax(960, workArea.getWidth() - 16);
-      const int maxClientH = juce::jmax(560, workArea.getHeight() - 48);
+      const int maxClientW = juce::jmax(760, workArea.getWidth() - 16);
+      const int maxClientH = juce::jmax(520, workArea.getHeight() - 48);
       int initW = juce::jmin(getWidth(), maxClientW);
       int initH = juce::jmin(getHeight(), maxClientH);
 
@@ -133,7 +160,7 @@ public:
               v.getProperty("windowBounds", "").toString().trim();
           if (savedBounds.isNotEmpty()) {
             auto r = juce::Rectangle<int>::fromString(savedBounds);
-            if (r.getWidth() >= 960 && r.getHeight() >= 560) {
+            if (r.getWidth() >= 760 && r.getHeight() >= 520) {
               setBoundsConstrained(r);
               restoredSavedBounds = true;
             }
@@ -151,6 +178,10 @@ public:
       setVisible(true);
       if (auto *peer = getPeer())
         peer->setIcon(Fanfare::getAppIconImage());
+
+#ifdef _WIN32
+      applyDarkWindowFrame();
+#endif
 
 #if !(JUCE_IOS || JUCE_ANDROID)
       if (wantMaximised) {
@@ -171,6 +202,24 @@ public:
     void closeButtonPressed() override {
       saveWindowBoundsToSettings();
       JUCEApplication::getInstance()->systemRequestedQuit();
+    }
+
+    void applyDarkWindowFrame() {
+#ifdef _WIN32
+      if (auto *peer = getPeer()) {
+        if (HWND hwnd = static_cast<HWND>(peer->getNativeHandle())) {
+          const BOOL dark = TRUE;
+          DwmSetWindowAttribute(hwnd, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/,
+                                &dark, sizeof(dark));
+          const COLORREF border = RGB(0x15, 0x16, 0x18);
+          DwmSetWindowAttribute(hwnd, 34 /*DWMWA_BORDER_COLOR*/, &border,
+                                sizeof(border));
+          const COLORREF caption = RGB(0x15, 0x16, 0x18);
+          DwmSetWindowAttribute(hwnd, 35 /*DWMWA_CAPTION_COLOR*/, &caption,
+                                sizeof(caption));
+        }
+      }
+#endif
     }
 
     void clampNativeFrameToWorkArea() {
@@ -213,8 +262,8 @@ public:
       Fanfare::AppSettings::getInstance().update([this](juce::DynamicObject &obj) {
         const bool maximised = isFullScreen();
         obj.setProperty("windowMaximised", maximised);
-        if (!maximised && !isMinimised() && getWidth() >= 960 &&
-            getHeight() >= 560) {
+        if (!maximised && !isMinimised() && getWidth() >= 760 &&
+            getHeight() >= 520) {
           obj.setProperty("windowBounds", getBounds().toString());
         }
       });
@@ -226,6 +275,7 @@ public:
   };
 
 private:
+  bool appInitialised = false;
   std::unique_ptr<Fanfare::FanfareSplashScreen> splashScreen;
   std::unique_ptr<MainWindow> mainWindow;
 #if JUCE_MAC
@@ -246,7 +296,7 @@ static juce::JUCEApplicationBase *juce_CreateApplication() {
   return new FanfareApplication();
 }
 
-extern "C" int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR lpCmdLine, int) {
+extern "C" int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
   juce::JUCEApplicationBase::createInstance = &juce_CreateApplication;
 
   juce::ScopedJuceInitialiser_GUI libraryInitialiser;
@@ -254,13 +304,13 @@ extern "C" int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR lpCmdLine, int) {
       juce::JUCEApplicationBase::createInstance());
   jassert(app != nullptr);
 
-  app->initialise(juce::String(lpCmdLine));
+  if (!app->initialiseApp())
+    return app->shutdownApp();
 
   while (!juce::MessageManager::getInstance()->hasStopMessageBeenSent())
     runDispatchLoopSEH();
 
-  app->shutdown();
-  return 0;
+  return app->shutdownApp();
 }
 #else
 START_JUCE_APPLICATION(FanfareApplication)

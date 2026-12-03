@@ -3056,6 +3056,24 @@ void FanfareEngine::clearAllRacks()
     logToFile("TRACE: clearAllRacks() completed - all slot and master plugins unloaded.");
   }
 
+void FanfareEngine::clearSlotChain(int slotIdx) {
+    if (slotIdx < 0 || slotIdx >= (int)slots.size())
+      return;
+
+    struct ReapFlushOnExit {
+      FanfareEngine &eng;
+      ~ReapFlushOnExit() { eng.flushReapQueue(); }
+    } reapFlusher{*this};
+
+    ScopedAudioQuietWindow quietWindow(*this);
+
+    juce::ScopedLock sl(lock);
+    if (auto *s = slots[(size_t)slotIdx].get())
+      s->clearChain(&pendingReapPlugins);
+
+    logToFile("TRACE: clearSlotChain(" + juce::String(slotIdx) + ") completed.");
+  }
+
   
 
 // --- MIDI OUT device management ---

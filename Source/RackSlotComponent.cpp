@@ -2558,6 +2558,9 @@ void RackSlotComponent::showStripActionsMenu() {
   menu.addSeparator();
   menu.addItem(10, "Rename strip...");
   menu.addItem(11, "Strip colour...");
+  menu.addSeparator();
+  if (onClearStrip)
+    menu.addItem(16, "Clear strip (unload plugins + CCs)...");
 
   juce::Component::SafePointer<RackSlotComponent> safe(this);
   menu.showMenuAsync(
@@ -2578,6 +2581,7 @@ void RackSlotComponent::showStripActionsMenu() {
           case 9: safe->showLoadStripMenu(); break;
           case 10: safe->showRenameDialog(); break;
           case 11: safe->showColorPalette(); break;
+          case 16: if (safe->onClearStrip) safe->onClearStrip(); break;
           case 12: if (safe->onShowFm) safe->onShowFm(); break;
           case 13: if (safe->onShowB3) safe->onShowB3(); break;
           case 14: if (safe->onShowEp) safe->onShowEp(); break;

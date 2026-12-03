@@ -47,6 +47,7 @@ public:
   std::function<void()> onSaveStrip;
   std::function<void()> onSaveMultiStrip;
   std::function<void()> onLoadStrip;
+  std::function<void()> onClearStrip;
   std::function<void(const juce::File&)> onLoadStripFile;
   std::function<void(const juce::File&)> onLoadPresetFile;
   std::function<juce::String(int)> getSlotName;

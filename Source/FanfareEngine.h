@@ -647,8 +647,17 @@ void processAudio(const float *const *inputData, int numInputs,
       }
     }
 
-    // IEM-only Click / Count-In (mixed strictly into iemBus, never FOH)
-    iemClick.processIntoIem(iemBus, numSamples);
+    // IEM Click / Count-In: routes strictly to iemBus on 4+ output interfaces,
+    // and falls back to fohBus when the interface has no dedicated IEM output pair
+    // (without doubling instrument channels).
+    {
+      const int iemOffCheck = iemOutputOffset.load(std::memory_order_acquire);
+      const bool hasDedicatedIemOut =
+          iemOffCheck >= 0 && iemOffCheck < numOutputs &&
+          outputData[iemOffCheck] != nullptr;
+      iemClick.processIntoIem(iemBus, numSamples,
+                              hasDedicatedIemOut ? nullptr : &fohBus);
+    }
 
     // --- Master FX Processing ---
     // Apply Master Fader Levels BEFORE FX (or typically after sums, but before
@@ -1049,6 +1058,7 @@ bool findPrimaryPluginDescription(const juce::String &path,
                                   juce::PluginDescription &outDesc,
                                   juce::String &outError);
 void clearAllRacks();
+void clearSlotChain(int slotIdx);
 bool isCurrentRigFreshBuild() const { return currentRigFreshBuild.load(); }
   
 void setCurrentRigFreshBuild(bool fresh) { currentRigFreshBuild.store(fresh); }

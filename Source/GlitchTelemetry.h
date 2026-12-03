@@ -195,6 +195,12 @@ public:
         auto parentDir = logFile.getParentDirectory();
         if (!parentDir.exists())
             parentDir.createDirectory();
+        constexpr juce::int64 kMaxLogBytes = 2 * 1024 * 1024;
+        if (logFile.existsAsFile() && logFile.getSize() > kMaxLogBytes) {
+            auto old = logFile.getSiblingFile(logFile.getFileName() + ".1");
+            old.deleteFile();
+            logFile.moveFileTo(old);
+        }
         logFile.appendText(batch);
     }
 

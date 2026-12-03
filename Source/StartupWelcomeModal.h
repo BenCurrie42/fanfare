@@ -487,14 +487,14 @@ private:
     void paintWhatsNew(juce::Graphics& g, juce::Rectangle<int> area, const Theme& t) const {
         struct Bullet { const char* title; const char* detail; };
         static constexpr Bullet kItems[] = {
-            {"Plugin Manager, Searchable Picker & LV2 Support (v1.82)",
-             "Choose custom VST3/LV2 scan folders, enable/disable plugins, filter by manufacturer, browse .vst3 directly, and clear any slot in one click."},
-            {"Synth Minimize & Opacity + 32-Voice Poloshirt FM (v1.82)",
-             "Built-in synths now minimize to a compact bottom dock bar with 100%/82%/65% opacity; Poloshirt FM jumps to 32 voices with fixed key-sync & sustain."},
-            {"Readable Narrow Strips, +60% Text & Snake Pedalboard (v1.814)",
-             "Compact narrow-strip layer rows with E button & tooltips, +60% Text / 175% UI scaling, 2s splash screen, and snake-wise 12-slot Pedalboard."},
+            {"MIDI Learn Overhaul & Quick Learn Fixes (v1.83)",
+             "Modeless CC Assignment window (stays open while clicking plugin knobs), Learn Ch filter, LAST CC button, conflict notices, Quick Learn burst guard, and lock-free fader/mute/swap CC handling (thanks to arinaitwedavi-art)."},
+            {"Live Mode (Ctrl+L), Window & Stage Polish (v1.83)",
+             "Live Mode & View panel toggles, single-instance focus, reopen last song, Clear Strip, cleaner exit + 2 MB log cap, dark Win frame, Stage Companion WS push, and Click FOH fallback on 2-ch interfaces (thanks to arinaitwedavi-art)."},
+            {"Plugin Manager, Searchable Picker, LV2 & Synth Polish (v1.82)",
+             "Custom VST3/LV2 scan folders, enable/disable plugins, searchable picker with manufacturer filter, native LV2 hosting, built-in synth Minimize & Opacity, and 32-voice Poloshirt FM (ideas by maarthome)."},
             {"macOS Universal, HotelBar EP & FOH WAV Recorder (v1.8)",
-             "arm64+x86_64 macOS with VST3/AU/LV2, physical-modeling Room 73 Rhodes & Room 200A Wurli, and lock-free 24-bit FOH WAV recording."},
+             "arm64+x86_64 macOS with VST3/AU/LV2, physical-modeling Room 73 Rhodes & Room 200A Wurli, 12-slot NAM Pedalboard, and lock-free 24-bit FOH WAV recording."},
         };
 
         int y = area.getY();

@@ -22,6 +22,10 @@ public:
         juce::String paramId;
         int parameterIndex = -1;
 
+        // Optional learn filter: -1 = accept any MIDI channel, 1..16 = only that
+        // channel. Stops a CC from another controller/zone binding by accident.
+        int channelFilter = -1;
+
         // Optional per-target callback (alternative to Component-owner pattern)
         std::function<void(int cc)> onBind;
     };
@@ -79,16 +83,33 @@ public:
     }
 
     Capture lastCapture() const {
+        const juce::int64 seenTs = lastSeenTimestamp.load(std::memory_order_relaxed);
+        const int seenCC = lastSeenCC.load(std::memory_order_relaxed);
+        const int seenVal = lastSeenVal.load(std::memory_order_relaxed);
         juce::SpinLock::ScopedLockType lock(learnLock);
+        if (seenCC >= 0 && seenTs >= lastCap.timestamp) {
+            return { seenCC, seenVal, seenTs, {} };
+        }
         return lastCap;
     }
 
     bool handleMidiCC(int ccNum, int ccVal, int channel) {
+        // Lock-free, allocation-free update so LAST CC always reflects the most
+        // recently moved hardware control even when learn is not armed.
+        lastSeenCC.store(ccNum, std::memory_order_relaxed);
+        lastSeenVal.store(ccVal, std::memory_order_relaxed);
+        lastSeenTimestamp.store(juce::Time::getCurrentTime().toMilliseconds(),
+                                std::memory_order_relaxed);
+
         if (!isArmedFlag.load())
             return false;
 
         juce::SpinLock::ScopedLockType lock(learnLock);
         if (!isArmedFlag.load())
+            return false;
+
+        if (currentTarget.channelFilter > 0 &&
+            channel != currentTarget.channelFilter)
             return false;
 
         lastCap = { ccNum, ccVal, juce::Time::getCurrentTime().toMilliseconds(),
@@ -125,6 +146,9 @@ private:
     juce::Component* currentOwner = nullptr;
     std::function<void(int cc, int channel)> legacyCallback;
     std::atomic<bool> isArmedFlag{false};
+    std::atomic<int> lastSeenCC{-1};
+    std::atomic<int> lastSeenVal{0};
+    std::atomic<juce::int64> lastSeenTimestamp{0};
     Capture lastCap;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MidiLearnBus)

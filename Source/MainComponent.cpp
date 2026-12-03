@@ -205,6 +205,7 @@ MainComponent::MainComponent() {
 
   Fanfare::FanfareSplashScreen::reportProgress(0.78f,
                                                "Preparing Studio workspace...");
+  loadPanelVisibility();
   setupStudioShell();
 
   // Final setup
@@ -274,6 +275,8 @@ MainComponent::MainComponent() {
 void MainComponent::onStartupSplashFinished() {
   // Triggered after the startup splash finishes fading out so the Welcome
   // modal (or first-run scan prompt) never overlaps the splash screen.
+  if (reopenLastSongOnStartup())
+    return;
   if (Fanfare::WelcomePrefs::getShowOnStartup()) {
     showWelcomeModal();
   } else if (!engine.hasEverScannedPlugins()) {
@@ -1777,8 +1780,9 @@ void MainComponent::resized() {
 
   prevSetlistBtn.setBounds(sh.removeFromLeft(30).reduced(0, 7));
   sh.removeFromLeft(4);
-  const int titleW = juce::jlimit(140, 460, sh.getWidth() - 40);
+  const int titleW = juce::jlimit(0, 460, sh.getWidth() - 68);
   setupNameLabel.setBounds(sh.removeFromLeft(titleW).reduced(4, 4));
+  setupNameLabel.setVisible(titleW >= 80);
   sh.removeFromLeft(4);
   nextSetlistBtn.setBounds(sh.removeFromLeft(30).reduced(0, 7));
 
@@ -1790,16 +1794,19 @@ void MainComponent::resized() {
     nextUpLabel.setBounds({});
   }
 
-  // Row 2: scene bar
-  auto sceneRow = r.removeFromTop(32);
+  // Row 2: scene bar (optional - View > Show scene bar)
+  auto sceneRow = showSceneBar ? r.removeFromTop(32)
+                               : juce::Rectangle<int>{};
   sceneRowBounds = sceneRow;
   controlBarBounds = {};
   queueRowBounds = {};
   midiWellBounds = {};
   telemetryWellBounds = {};
   headerBounds = stageHeaderBounds.getUnion(sceneRowBounds);
-  {
+  if (showSceneBar) {
     auto sr = sceneRow.reduced(6, 4);
+    sceneMenuBtn.setVisible(true);
+    addSceneBtn.setVisible(true);
     sceneMenuBtn.setBounds(sr.removeFromRight(30));
     sr.removeFromRight(4);
     addSceneBtn.setBounds(sr.removeFromRight(74));
@@ -1824,44 +1831,92 @@ void MainComponent::resized() {
       }
     }
     // Scenes that did not fit go into the overflow button instead of vanishing
-    if (hiddenSceneIndices.size() > 0) {
+    if (hiddenSceneIndices.size() > 0 && sr.getWidth() >= 34) {
       sceneOverflowBtn.setVisible(true);
       sceneOverflowBtn.setBounds(sr.removeFromLeft(30).reduced(2, 0));
     } else {
       sceneOverflowBtn.setVisible(false);
       sceneOverflowBtn.setBounds({});
     }
+  } else {
+    for (auto *b : sceneButtons) {
+      if (b != nullptr) {
+        b->setVisible(false);
+        b->setBounds({});
+      }
+    }
+    addSceneBtn.setVisible(false);
+    sceneMenuBtn.setVisible(false);
+    sceneOverflowBtn.setVisible(false);
+    addSceneBtn.setBounds({});
+    sceneMenuBtn.setBounds({});
+    sceneOverflowBtn.setBounds({});
   }
 
-  // Bottom status bar
-  statusBarBounds = r.removeFromBottom(22);
-  {
+  // Bottom status bar (optional - View > Show status bar)
+  statusBarBounds = showStatusBar ? r.removeFromBottom(22)
+                                  : juce::Rectangle<int>{};
+  if (showStatusBar) {
     auto sb = statusBarBounds.reduced(8, 0);
+    const int totalW = sb.getWidth();
+    auto takeRight = [&sb](int w) -> juce::Rectangle<int> {
+      if (sb.getWidth() <= w + 40)
+        return {};
+      return sb.removeFromRight(w);
+    };
+
+    const bool showThermal = thermalLabel.isVisible() && totalW >= 980;
+    thermalLabel.setVisible(showThermal);
+    thermalLabel.setBounds(showThermal ? takeRight(110).reduced(0, 2)
+                                       : juce::Rectangle<int>{});
+
+    xrunsLabel.setBounds(totalW >= 760 ? takeRight(118)
+                                       : juce::Rectangle<int>{});
+    latencyLabel.setBounds(totalW >= 620 ? takeRight(104)
+                                         : juce::Rectangle<int>{});
+    ramLabel.setBounds(totalW >= 1040 ? takeRight(168)
+                                      : juce::Rectangle<int>{});
+    cpuLabel.setBounds(totalW >= 900 ? takeRight(92)
+                                     : juce::Rectangle<int>{});
+    if (sb.getWidth() > 24)
+      sb.removeFromRight(12);
+
     midiMonitorLabel.setBounds(
-        sb.removeFromLeft(juce::jmin(150, sb.getWidth() / 6)));
-    sb.removeFromLeft(6);
+        sb.removeFromLeft(juce::jmin(150, sb.getWidth() / 5)));
+    if (sb.getWidth() > 12)
+      sb.removeFromLeft(6);
     audioDeviceLabel.setBounds(
-        sb.removeFromLeft(juce::jmin(210, sb.getWidth() / 5)));
-    sb.removeFromLeft(4);
-    resetAudioBtn.setBounds(sb.removeFromLeft(78).reduced(0, 2));
-    const bool showThermal = thermalLabel.isVisible();
-    if (showThermal)
-      thermalLabel.setBounds(sb.removeFromRight(110).reduced(0, 2));
-    else
-      thermalLabel.setBounds({});
-    xrunsLabel.setBounds(sb.removeFromRight(118));
-    latencyLabel.setBounds(sb.removeFromRight(104));
-    ramLabel.setBounds(sb.removeFromRight(168));
-    cpuLabel.setBounds(sb.removeFromRight(92));
-    sb.removeFromRight(12);
+        sb.removeFromLeft(juce::jmin(210, sb.getWidth() * 2 / 5)));
+    if (sb.getWidth() > 96) {
+      sb.removeFromLeft(4);
+      resetAudioBtn.setBounds(sb.removeFromLeft(78).reduced(0, 2));
+      resetAudioBtn.setVisible(true);
+    } else {
+      resetAudioBtn.setVisible(false);
+      resetAudioBtn.setBounds({});
+    }
     preloadStatusLabel.setBounds(sb);
+  } else {
+    juce::Label *labels[] = {&midiMonitorLabel, &audioDeviceLabel,
+                             &preloadStatusLabel, &xrunsLabel, &latencyLabel,
+                             &ramLabel, &cpuLabel, &thermalLabel};
+    for (auto *l : labels)
+      l->setBounds({});
+    resetAudioBtn.setVisible(false);
+    resetAudioBtn.setBounds({});
   }
 
   r.removeFromTop(2);
 
-  // Tool rail + context sidebar
-  toolRail.setBounds(r.removeFromLeft(44));
-  if (sidebarContext >= 0 && libraryPanel) {
+  // Tool rail + context sidebar (hidden entirely in Live mode)
+  if (liveMode || !showToolRail) {
+    toolRail.setVisible(false);
+    toolRail.setBounds({});
+  } else {
+    toolRail.setVisible(true);
+    toolRail.setBounds(r.removeFromLeft(44));
+  }
+  if (!liveMode && sidebarContext >= 0 && libraryPanel) {
     libraryPanel->setBounds(r.removeFromLeft(256));
     libraryPanel->setVisible(true);
     r.removeFromLeft(3);
@@ -1932,8 +1987,10 @@ void MainComponent::resized() {
   if (numMain > 0 || numReturns > 0) {
     const int mutedCollapsedWidth = 28;
     const int emptyCollapsedWidth = 30;
-    const int expandedWidth = juce::jlimit(kMinExpandedWidth, kMaxExpandedWidth,
-                                           preferredExpandedWidth);
+    const int expandedWidth = juce::jlimit(
+        kMinExpandedWidth, kMaxExpandedWidth,
+        liveMode ? juce::jmax(preferredExpandedWidth, 210)
+                 : preferredExpandedWidth);
 
     // 1. Pin Aux Returns on the right: collapsed Aux Returns shrink to 28px!
     const int returnExpandedW =
@@ -1952,7 +2009,8 @@ void MainComponent::resized() {
             c->getIsCollapsed() ? mutedCollapsedWidth : returnExpandedW;
         auto col =
             returnsArea.removeFromLeft(juce::jmin(cw, returnsArea.getWidth()));
-        int stripH = juce::jmax(240, col.getHeight() / 2);
+        int stripH =
+            juce::jmin(col.getHeight(), juce::jmax(160, col.getHeight() / 2));
         c->setBounds(col.removeFromTop(stripH).reduced(1, 2));
         lwLogoArea = lwLogoArea.isEmpty() ? col : lwLogoArea.getUnion(col);
       }
@@ -2263,6 +2321,29 @@ void MainComponent::timerCallback() {
     stripWidthSavePending = false;
     stripWidthSaveTicks = 0;
     savePreferredStripWidth();
+  }
+
+  // Stage Companion (WebSocket): push mixer changes to connected tablets.
+  if (webServer != nullptr) {
+    static int mixerPushTicks = 0;
+    if (++mixerPushTicks >= 4) {
+      mixerPushTicks = 0;
+      juce::String sig;
+      sig << engine.getFohMasterLevel() << ',' << engine.getIemMasterLevel();
+      for (int i = 0; i < engine.getNumSlots(); ++i) {
+        if (auto *s = engine.getSlot(i)) {
+          sig << '|' << s->getName() << ',' << s->getFohLevel() << ','
+              << s->getIemOffset() << ',' << (int)s->isFohEnabled() << ','
+              << (int)s->isIemEnabled() << ',' << (int)s->isBypassed() << ','
+              << s->getLowNote() << ',' << s->getHighNote();
+        }
+      }
+      static juce::String lastMixerSig;
+      if (sig != lastMixerSig) {
+        lastMixerSig = sig;
+        webServer->notifyMixerChanged();
+      }
+    }
   }
 
   double cpu = deviceManager.getCpuUsage() * 100.0;

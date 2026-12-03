@@ -2194,6 +2194,58 @@ public:
   // Apply CC values to mapped parameters (call in processBlock)
   void applyCCMappings(const juce::MidiBuffer &midiMessages,
                        bool (&consumedParamCCs)[128]) {
+    // Faders, mute and swap only touch atomics, so process them before taking
+    // the mapping lock so a CC arriving during a UI edit is never dropped.
+    for (const auto &meta : midiMessages) {
+      auto msg = meta.getMessage();
+      if (!msg.isController())
+        continue;
+      int ccNum = msg.getControllerNumber();
+      int ccVal = msg.getControllerValue();
+
+      // FOH Level Control
+      if (fohCC.load() >= 0 && ccNum == fohCC.load()) {
+        fohLevel.store(ccVal / 127.0f);
+      }
+
+      // IEM Level Control: drives the IEM fader directly (the IEM trim
+      // knob stays independent so learned CCs and trims don't fight)
+      if (iemCC.load() >= 0 && ccNum == iemCC.load()) {
+        iemLevel.store(ccVal / 127.0f);
+      }
+
+      // Mute toggle: press (value > 64, same convention as setup
+      // triggers) flips bypass; release just re-arms the edge detector.
+      if (muteCC.load() >= 0 && ccNum == muteCC.load()) {
+        bool pressed = ccVal > 64;
+        if (pressed && !muteCCArmed.load()) {
+          muteCCArmed.store(true);
+          setBypass(!bypassed.load());
+        } else if (!pressed) {
+          muteCCArmed.store(false);
+        }
+      }
+
+      // Swap toggle: press flips which of the two bound chain slots is
+      // enabled. The newly disabled side drains (fade + panic) so held
+      // notes don't hang when swapped back.
+      if (swapCC.load() >= 0 && ccNum == swapCC.load()) {
+        int a = swapA.load(), b = swapB.load();
+        if (a >= 0 && b >= 0) {
+          bool pressed = ccVal > 64;
+          if (pressed && !swapCCArmed.load()) {
+            swapCCArmed.store(true);
+            int victim = (swapLeader.load() == b) ? b : a;
+            int active = (victim == a) ? b : a;
+            swapLeader.store(active);
+            beginSwap(active, victim);
+          } else if (!pressed) {
+            swapCCArmed.store(false);
+          }
+        }
+      }
+    }
+
     juce::SpinLock::ScopedTryLockType lock(ccMappingLock);
     if (!lock.isLocked())
       return;
@@ -2202,48 +2254,6 @@ public:
       if (msg.isController()) {
         int ccNum = msg.getControllerNumber();
         int ccVal = msg.getControllerValue();
-
-        // FOH Level Control
-        if (fohCC.load() >= 0 && ccNum == fohCC.load()) {
-          fohLevel.store(ccVal / 127.0f);
-        }
-
-        // IEM Level Control: drives the IEM fader directly (the IEM trim
-        // knob stays independent so learned CCs and trims don't fight)
-        if (iemCC.load() >= 0 && ccNum == iemCC.load()) {
-          iemLevel.store(ccVal / 127.0f);
-        }
-
-        // Mute toggle: press (value > 64, same convention as setup
-        // triggers) flips bypass; release just re-arms the edge detector.
-        if (muteCC.load() >= 0 && ccNum == muteCC.load()) {
-          bool pressed = ccVal > 64;
-          if (pressed && !muteCCArmed.load()) {
-            muteCCArmed.store(true);
-            setBypass(!bypassed.load());
-          } else if (!pressed) {
-            muteCCArmed.store(false);
-          }
-        }
-
-        // Swap toggle: press flips which of the two bound chain slots is
-        // enabled. The newly disabled side drains (fade + panic) so held
-        // notes don't hang when swapped back.
-        if (swapCC.load() >= 0 && ccNum == swapCC.load()) {
-          int a = swapA.load(), b = swapB.load();
-          if (a >= 0 && b >= 0) {
-            bool pressed = ccVal > 64;
-            if (pressed && !swapCCArmed.load()) {
-              swapCCArmed.store(true);
-              int victim = (swapLeader.load() == b) ? b : a;
-              int active = (victim == a) ? b : a;
-              swapLeader.store(active);
-              beginSwap(active, victim);
-            } else if (!pressed) {
-              swapCCArmed.store(false);
-            }
-          }
-        }
 
         // Handle CC-to-Parameter mappings (VST3/AU plugins AND built-in synths/organs/EPs)
         auto it = ccParameterMappings.find(ccNum);

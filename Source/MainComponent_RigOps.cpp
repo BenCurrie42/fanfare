@@ -16,6 +16,7 @@
 #include "FanfareLogoData.h"
 #include "HelpLauncher.h"
 #include "MainComponent.h"
+#include "AppSettings.h"
 #include "NoteRangeComponent.h"
 #include "RackSlotComponent.h"
 #include "SaveHistory.h"
@@ -624,9 +625,32 @@ void MainComponent::loadRigFromFile(const juce::File &file,
                                     int targetSetlistIndex) {
   if (!file.existsAsFile())
     return;
+  rememberLastSong(file);
   loadRigAsync(file, -1, targetSetlistIndex);
   setupNameLabel.setText(file.getFileNameWithoutExtension(),
                          juce::dontSendNotification);
+}
+
+void MainComponent::rememberLastSong(const juce::File &file) {
+  if (file == juce::File{} || !file.existsAsFile())
+    return;
+  Fanfare::AppSettings::getInstance().setString("lastSongPath",
+                                                file.getFullPathName());
+}
+
+bool MainComponent::reopenLastSongOnStartup() {
+  auto &settings = Fanfare::AppSettings::getInstance();
+  if (!settings.getBool("reopenLastSong", true))
+    return false;
+  const auto path = settings.getString("lastSongPath", {});
+  if (path.isEmpty())
+    return false;
+  const juce::File file(path);
+  if (!file.existsAsFile())
+    return false;
+  LOG_INFO("Reopening last song: " + file.getFullPathName());
+  loadRigFromFile(file);
+  return true;
 }
 
 void MainComponent::saveSetToFile() {
@@ -785,6 +809,7 @@ bool MainComponent::saveRigToFile(const juce::File &targetFile) {
   if (Fanfare::RigSerializer::save(file, json)) {
     SaveHistory::recordSave(file);
     currentRigFile = file;
+    rememberLastSong(file);
     setupNameLabel.setText(file.getFileNameWithoutExtension(),
                            juce::dontSendNotification);
     Fanfare::RecentSongs::record(file);

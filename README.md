@@ -81,7 +81,27 @@ It's not a DAW. It's an instrument.
 
 ---
 
+## What's New in v1.83: MIDI Learn Overhaul, Live Mode & Stability Fixes
+
+*Huge thanks to [@arinaitwedavi-art](https://github.com/arinaitwedavi-art/fanfare/tree/surface) for tracking down and fixing these MIDI learn, layout, and lifecycle issues in their Surface fork and sharing them back under GPLv3!*
+
+- **MIDI Learn Overhaul:**
+  - **Modeless CC Assignment Window:** Replaced the auto-dismissing `CallOutBox` popup with a proper modeless window, so clicking a plugin knob no longer closes the manager and disarms learn before your CC arrives.
+  - **`Learn Ch:` Filter & `LAST CC` Button:** Filter MIDI Learn by channel (`Any` or `Ch 1–16`), fill in the last seen hardware CC with one click even when learn isn't armed (lock-free on the audio thread), and see `"Replaced CCx (was ...)"` conflict notices instead of silent overwrites.
+  - **Quick Learn Parameter-Burst Fix & Lock-Free Fader/Mute/Swap CCs:** Snapshots parameter baselines on arm, ignores editor-open burst noise, and processes atomic fader/mute/swap CCs before taking `ccMappingLock` so incoming CCs are never dropped during UI edits.
+- **Layout, Window & Live Mode (`Ctrl+L`):**
+  - **Live Mode (`Ctrl+L`) & `View` Menu Toggles:** Hide the tool rail/sidebar and collapse unused strips in one keystroke, or independently toggle the tool rail, scene bar, and status bar (persisted in `ui_settings.json`).
+  - **Responsive Chrome & Dark Windows Frame:** Lowered minimum window size to `760×520`, clamped Aux-return columns on short windows, dropped status-bar segments by priority instead of clipping audio-device text, hid the scene overflow chip when out of space, and applied dark Windows DWM border/caption colors.
+- **Stage Behaviour & Engine Fixes:**
+  - **Single-Instance & Cleaner Exit:** Launching Fanfare again brings the existing window forward instead of opening a second copy; removes the window from the desktop before teardown with an early `6 s` watchdog fallback; rotates `audio_underrun_log.txt` at 2 MB.
+  - **Reopen Last Song & Clear Strip:** Automatically reopens your last loaded/saved song on startup (`reopenLastSong` in `ui_settings.json`), and adds **Clear strip (unload plugins + CCs)...** to the strip menu while keeping strip name and colour.
+  - **Stage Companion WebSocket Push & 2-Channel Click Fallback:** Pushes mixer changes live to connected tablets over WebSocket (`notifyMixerChanged()`), and automatically routes the Click track to FOH when using a 2-channel interface with no dedicated IEM output pair.
+
+---
+
 ## What's New in v1.82: Plugin Manager, LV2 Support, Searchable Picker & Synth Polish
+
+*Special thanks to [@maarthome](https://github.com/maarthome) for the great ideas and feedback that shaped the Plugin Manager, searchable manufacturer/format picker, LV2 support, and built-in synth Minimize & Opacity controls!*
 
 ![Fanfare v1.82 Plugin Manager — Custom VST3 & LV2 Scan Folders, Search & Enable/Disable](docs/plugin_manager_v1_82.png)
 

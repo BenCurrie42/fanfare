@@ -107,6 +107,16 @@ public:
   void showWelcomeModal();
   void showPluginManagerOverlay();
   void onStartupSplashFinished();
+  bool liveMode = false;
+  void setLiveMode(bool on);
+  bool showToolRail = true;
+  bool showSceneBar = true;
+  bool showStatusBar = true;
+  void loadPanelVisibility();
+  void savePanelVisibility();
+  void applyPanelVisibility();
+  bool reopenLastSongOnStartup();
+  void rememberLastSong(const juce::File &file);
   void resetToNewSong();
   bool saveRigToFile(const juce::File &targetFile);
   void saveCurrentSong();

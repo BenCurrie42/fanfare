@@ -509,6 +509,10 @@ bool MainComponent::keyPressed(const juce::KeyPress &key,
     if (loadBtn.onClick)
       loadBtn.onClick();
     return true;
+  } else if (key.getModifiers().isCommandDown() &&
+             (key.getKeyCode() == 'L' || key.getKeyCode() == 'l')) {
+    setLiveMode(!liveMode);
+    return true;
   } else if (key.getKeyCode() == juce::KeyPress::F1Key) {
     Fanfare::openHelpManual("#main-mixer");
     return true;
@@ -627,6 +631,10 @@ enum MenuIds {
   miViewContextBase = 100, // + ToolRail context index
   miCompact = 120,
   miCleanSlate,
+  miLiveMode,
+  miShowToolRail,
+  miShowSceneBar,
+  miShowStatusBar,
   miWidthBase = 130, // + preset index
   miThemeBase = 150, // + theme index
   miAudio = 200,
@@ -776,6 +784,12 @@ juce::PopupMenu MainComponent::getMenuForIndex(int topLevelMenuIndex,
     m.addSeparator();
     m.addItem(menuItem(miCompact, "Stage compact (collapse muted strips)", {},
                        autoCollapseToggle.getToggleState()));
+    m.addItem(menuItem(miLiveMode, "Live mode (hide tool rail + sidebar)",
+                       "Ctrl+L", liveMode));
+    m.addItem(menuItem(miShowToolRail, "Show tool rail", {},
+                       showToolRail && !liveMode));
+    m.addItem(menuItem(miShowSceneBar, "Show scene bar", {}, showSceneBar));
+    m.addItem(menuItem(miShowStatusBar, "Show status bar", {}, showStatusBar));
     m.addItem(menuItem(miCleanSlate, "Clean slate for this song", {},
                        freshBuildToggle.getToggleState()));
     juce::PopupMenu widths;
@@ -846,6 +860,41 @@ juce::PopupMenu MainComponent::getMenuForIndex(int topLevelMenuIndex,
   return m;
 }
 
+void MainComponent::setLiveMode(bool on) {
+  if (liveMode == on)
+    return;
+  liveMode = on;
+  if (on) {
+    setSidebarContext(-1);
+    autoCollapseToggle.setToggleState(true, juce::dontSendNotification);
+    updateStripCollapseStates();
+  }
+  resized();
+  repaint();
+  menuItemsChanged();
+}
+
+void MainComponent::loadPanelVisibility() {
+  auto &s = Fanfare::AppSettings::getInstance();
+  showToolRail = s.getBool("uiShowToolRail", true);
+  showSceneBar = s.getBool("uiShowSceneBar", true);
+  showStatusBar = s.getBool("uiShowStatusBar", true);
+}
+
+void MainComponent::savePanelVisibility() {
+  auto &s = Fanfare::AppSettings::getInstance();
+  s.setBool("uiShowToolRail", showToolRail);
+  s.setBool("uiShowSceneBar", showSceneBar);
+  s.setBool("uiShowStatusBar", showStatusBar);
+}
+
+void MainComponent::applyPanelVisibility() {
+  savePanelVisibility();
+  resized();
+  repaint();
+  menuItemsChanged();
+}
+
 void MainComponent::menuItemSelected(int id, int) {
   auto click = [](juce::Button &b) {
     if (b.onClick)
@@ -900,6 +949,21 @@ void MainComponent::menuItemSelected(int id, int) {
     freshBuildToggle.setToggleState(!freshBuildToggle.getToggleState(),
                                     juce::dontSendNotification);
     click(freshBuildToggle);
+    break;
+  case miLiveMode:
+    setLiveMode(!liveMode);
+    break;
+  case miShowToolRail:
+    showToolRail = !showToolRail;
+    applyPanelVisibility();
+    break;
+  case miShowSceneBar:
+    showSceneBar = !showSceneBar;
+    applyPanelVisibility();
+    break;
+  case miShowStatusBar:
+    showStatusBar = !showStatusBar;
+    applyPanelVisibility();
     break;
   case miAudio:
     click(audioSettingsBtn);

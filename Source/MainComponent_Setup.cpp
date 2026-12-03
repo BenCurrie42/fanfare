@@ -330,16 +330,8 @@ void MainComponent::setupSlotComponents() {
           safeThis->b3Overlay->onOpenCCDialog = [safeThis, slot, safeComp] {
             if (safeThis == nullptr)
               return;
-            auto *ccComp = new CCMappingComponent(*slot, 0);
-            ccComp->setSize(660, 510);
-            auto targetArea = safeThis->b3Overlay != nullptr
-                                  ? safeThis->b3Overlay->getMidiButtonScreenBounds()
-                                  : (safeComp != nullptr ? safeComp->getScreenBounds()
-                                                         : safeThis->getScreenBounds());
-            auto &box = juce::CallOutBox::launchAsynchronously(
-                std::unique_ptr<juce::Component>(ccComp), targetArea,
-                safeThis.getComponent());
-            box.setDismissalMouseClicksAreAlwaysConsumed(true);
+            showCCMappingWindow(safeThis.getComponent(), *slot, 0,
+                                slot->getName());
           };
           if (safeComp != nullptr)
             safeThis->b3Overlay->onOpenMidiEffects = safeComp->onShowArpeggiator;
@@ -489,14 +481,7 @@ void MainComponent::setupSlotComponents() {
           box.setDismissalMouseClicksAreAlwaysConsumed(true);
         };
         b3Overlay->onOpenCCDialog = [this, slot, comp] {
-          auto *ccComp = new CCMappingComponent(*slot, 0);
-          ccComp->setSize(660, 510);
-          auto targetArea = b3Overlay != nullptr
-                                ? b3Overlay->getMidiButtonScreenBounds()
-                                : comp->getScreenBounds();
-          auto &box = juce::CallOutBox::launchAsynchronously(
-              std::unique_ptr<juce::Component>(ccComp), targetArea, this);
-          box.setDismissalMouseClicksAreAlwaysConsumed(true);
+          showCCMappingWindow(this, *slot, 0, slot->getName());
         };
         b3Overlay->onOpenMidiEffects = comp->onShowArpeggiator;
         wireB3Ext(chainIndex);
@@ -723,14 +708,7 @@ void MainComponent::setupSlotComponents() {
       };
 
       synthOverlay->onOpenCCDialog = [this, slot, comp] {
-        auto *ccComp = new CCMappingComponent(*slot, 0);
-        ccComp->setSize(660, 510);
-        auto targetArea = synthOverlay != nullptr
-                              ? synthOverlay->getMidiButtonScreenBounds()
-                              : comp->getScreenBounds();
-        auto &box = juce::CallOutBox::launchAsynchronously(
-            std::unique_ptr<juce::Component>(ccComp), targetArea, this);
-        box.setDismissalMouseClicksAreAlwaysConsumed(true);
+        showCCMappingWindow(this, *slot, 0, slot->getName());
       };
 
       synthOverlay->onOpenMidiEffects = comp->onShowArpeggiator;
@@ -788,14 +766,7 @@ void MainComponent::setupSlotComponents() {
       };
 
       fmOverlay->onOpenCCDialog = [this, slot, comp] {
-        auto *ccComp = new CCMappingComponent(*slot, 0);
-        ccComp->setSize(660, 510);
-        auto targetArea = fmOverlay != nullptr
-                              ? fmOverlay->getMidiButtonScreenBounds()
-                              : comp->getScreenBounds();
-        auto &box = juce::CallOutBox::launchAsynchronously(
-            std::unique_ptr<juce::Component>(ccComp), targetArea, this);
-        box.setDismissalMouseClicksAreAlwaysConsumed(true);
+        showCCMappingWindow(this, *slot, 0, slot->getName());
       };
 
       fmOverlay->onOpenMidiEffects = comp->onShowArpeggiator;
@@ -853,14 +824,7 @@ void MainComponent::setupSlotComponents() {
       };
 
       b3Overlay->onOpenCCDialog = [this, slot, comp] {
-        auto *ccComp = new CCMappingComponent(*slot, 0);
-        ccComp->setSize(660, 510);
-        auto targetArea = b3Overlay != nullptr
-                              ? b3Overlay->getMidiButtonScreenBounds()
-                              : comp->getScreenBounds();
-        auto &box = juce::CallOutBox::launchAsynchronously(
-            std::unique_ptr<juce::Component>(ccComp), targetArea, this);
-        box.setDismissalMouseClicksAreAlwaysConsumed(true);
+        showCCMappingWindow(this, *slot, 0, slot->getName());
       };
 
       b3Overlay->onOpenMidiEffects = comp->onShowArpeggiator;
@@ -923,12 +887,7 @@ void MainComponent::setupSlotComponents() {
     // MIDI CC Dialog Callback (Advanced UI with Learn). autoArmLearn:
     // 0 = none, 1 = FOH fader, 2 = IEM fader, 3 = mute toggle (long-press).
     comp->onShowCCDialog = [this, slot, comp](int autoArmLearn) {
-      auto *ccComp = new CCMappingComponent(*slot, autoArmLearn);
-      ccComp->setSize(660, 510);
-      auto &box = juce::CallOutBox::launchAsynchronously(
-          std::unique_ptr<juce::Component>(ccComp),
-          getLocalArea(comp, comp->getNoteRangeButtonBounds()), this);
-      box.setDismissalMouseClicksAreAlwaysConsumed(true);
+      showCCMappingWindow(this, *slot, autoArmLearn, slot->getName());
     };
 
     // Save Strip to File
@@ -1151,6 +1110,41 @@ void MainComponent::setupSlotComponents() {
     // Drag-and-drop strip preset from the library sidebar
     comp->onLoadPresetFile = [loadStripOrMultiAt, i](const juce::File &file) {
       loadStripOrMultiAt(i, file);
+    };
+
+    comp->onClearStrip = [this, i] {
+      auto *slot = engine.getSlot(i);
+      if (slot == nullptr)
+        return;
+      juce::Component::SafePointer<MainComponent> safeThis(this);
+      juce::AlertWindow::showAsync(
+          juce::MessageBoxOptions()
+              .withIconType(juce::MessageBoxIconType::WarningIcon)
+              .withTitle("Clear Strip?")
+              .withMessage("Unload every plugin and MIDI mapping from \"" +
+                           slot->getName() +
+                           "\"?\n\nThe strip name and colour are kept. This "
+                           "cannot be undone.")
+              .withButton("Clear Strip")
+              .withButton("Cancel"),
+          [safeThis, i](int result) {
+            if (safeThis == nullptr || result != 1)
+              return;
+            if (auto *s = safeThis->engine.getSlot(i))
+              safeThis->closePluginWindowsForSlot(s);
+            safeThis->engine.clearSlotChain(i);
+            if (auto *s = safeThis->engine.getSlot(i)) {
+              s->clearAllCCMappings();
+              s->clearAllCCPassthroughs();
+            }
+            if (i >= 0 && i < safeThis->rackSlotComponents.size()) {
+              auto *comp = safeThis->rackSlotComponents[i];
+              if (comp != nullptr)
+                comp->repaint();
+            }
+            safeThis->resized();
+            safeThis->repaint();
+          });
     };
 
     // Scene-aware collapse, horizontal scroll & resize callbacks

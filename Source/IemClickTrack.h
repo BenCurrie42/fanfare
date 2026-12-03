@@ -58,8 +58,10 @@ public:
     currentBeat.store(0, std::memory_order_relaxed);
   }
 
-  // Mixes click strictly into iemBus (stereo/mono). Never touches FOH.
-  void processIntoIem(juce::AudioBuffer<float> &iemBus, int numSamples) noexcept {
+  // Mixes click into iemBus (and optionally fallbackFohBus when the interface
+  // has no dedicated IEM output pair so the click is not silently dropped).
+  void processIntoIem(juce::AudioBuffer<float> &iemBus, int numSamples,
+                      juce::AudioBuffer<float> *fallbackFohBus = nullptr) noexcept {
     if (numSamples <= 0 || iemBus.getNumChannels() <= 0)
       return;
 
@@ -82,6 +84,12 @@ public:
 
     float *ch0 = iemBus.getWritePointer(0);
     float *ch1 = iemBus.getNumChannels() > 1 ? iemBus.getWritePointer(1) : nullptr;
+    float *fCh0 = (fallbackFohBus != nullptr && fallbackFohBus->getNumChannels() > 0)
+                      ? fallbackFohBus->getWritePointer(0)
+                      : nullptr;
+    float *fCh1 = (fallbackFohBus != nullptr && fallbackFohBus->getNumChannels() > 1)
+                      ? fallbackFohBus->getWritePointer(1)
+                      : nullptr;
 
     for (int s = 0; s < numSamples; ++s) {
       if (sampleInBeat >= samplesPerBeat) {
@@ -112,6 +120,10 @@ public:
         ch0[s] += sig;
         if (ch1 != nullptr)
           ch1[s] += sig;
+        if (fCh0 != nullptr)
+          fCh0[s] += sig;
+        if (fCh1 != nullptr)
+          fCh1[s] += sig;
         env *= decay;
       }
 
