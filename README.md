@@ -81,6 +81,14 @@ It's not a DAW. It's an instrument.
 
 ---
 
+## What's New in v1.84: Live-Gig Stability, Off-Lock NAM/IR & Sample-Accurate Synths
+
+- **Live-Gig Safety & Recovery:** Fixed the `engineWedged` buffer-clear ordering race, bounded `ScopedAudioQuietWindow` so a wedged DSP helper aborts cleanly instead of hanging the UI, fixed the Web API timeout use-after-free, and fixed Plugin Mirror going dark after its first stop.
+- **Audio & DSP:** Moved `.nam` and `.wav` Cab IR loading off the audio lock (eliminating dropouts on preset/song loads), added sample-accurate MIDI sub-block dispatch to the Poly and FM synths, clamped FM sample rate, and added NaN scrubbing to `LushReverb`.
+- **Data Integrity, Security & Docs:** Snapshots save history before overwriting, writes `.tmp` before rotating `.bak`, checks slot 4 in New Song reset, caps concurrent web connections with a 5s header deadline, verifies `yt-dlp` download integrity, and updates `privacy.html` and `NOTICE.md`.
+
+---
+
 ## What's New in v1.83: MIDI Learn Overhaul, Live Mode & Stability Fixes
 
 *Huge thanks to [@arinaitwedavi-art](https://github.com/arinaitwedavi-art/fanfare/tree/surface) for tracking down and fixing these MIDI learn, layout, and lifecycle issues in their Surface fork and sharing them back under GPLv3!*
