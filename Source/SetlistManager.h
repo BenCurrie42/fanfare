@@ -430,7 +430,8 @@ public:
         // Stage through a temp sibling and rename so a crash mid-save can't
         // leave a truncated setlist (same pattern as RigSerializer::save;
         // moveFileTo uses MOVEFILE_REPLACE_EXISTING on Windows).
-        juce::File temp = file.getSiblingFile(file.getFileName() + ".tmp");
+        juce::File temp = file.getSiblingFile(
+            file.getFileName() + "." + juce::Uuid().toString().substring(0, 8) + ".tmp");
         if (!temp.replaceWithText(juce::JSON::toString(juce::var(obj.get()))))
             return false;
         if (!temp.moveFileTo(file)) {

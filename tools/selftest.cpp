@@ -19,10 +19,14 @@
 #include "FanfareConstants.h"
 #include "PluginBuildGate.h"
 #include "StripState.h"
+#include "LushReverb.h"
+#include "PedalboardProcessor.h"
+#include "Synth/Fm/FmSynthProcessor.h"
 #include "YoutubeDownloadManager.h"
 #include "Web/OpenRigWebServer.h"
 #include <atomic>
 #include <cmath>
+#include <limits>
 #ifndef _WIN32
 #include <csignal>
 #endif
@@ -725,6 +729,119 @@ void runPhase3Tests(CheckFn&& check) {
     }
 }
 
+template <typename CheckFn>
+void runEvaluationRegressionTests(CheckFn&& check) {
+    // M6.1: PedalboardProcessor state serialization round-trip
+    {
+        Fanfare::PedalboardProcessor pb;
+        pb.prepareToPlay(48000.0, 512);
+        pb.enabled.store(true);
+        pb.setCurrentPresetName("EvalTestBoard");
+        pb.setPedalNativeFx(0, Fanfare::PedalboardProcessor::NativeFxType::TubeDrive);
+        pb.setPedalEnabled(0, true);
+        pb.setPedalParallel(0, true);
+        pb.setPedalMix(0, 0.37f);
+        pb.setPedalNativeFx(1, Fanfare::PedalboardProcessor::NativeFxType::DynCabIr);
+        pb.setPedalIrPath(1, "builtin://warm_cab_2x12");
+
+        const auto st = pb.getState();
+        auto* pedalsArr = st.getProperty("pedals", juce::var()).getArray();
+        bool p0Ok = false, p1Ok = false;
+        if (pedalsArr != nullptr && pedalsArr->size() >= 2) {
+            const auto& p0 = pedalsArr->getReference(0);
+            const auto& p1 = pedalsArr->getReference(1);
+            p0Ok = p0.getProperty("nativeId", "").toString() == "native:tube_drive" &&
+                   (bool)p0.getProperty("enabled", false) &&
+                   (bool)p0.getProperty("parallel", false) &&
+                   std::abs((double)p0.getProperty("mix", 0.0) - 0.37) < 1e-3;
+            p1Ok = p1.getProperty("nativeId", "").toString() == "native:dyn_cab_ir" &&
+                   p1.getProperty("irPath", "").toString() == "builtin://warm_cab_2x12";
+        }
+        check(st.getProperty("presetName", "").toString() == "EvalTestBoard" &&
+                  (bool)st.getProperty("enabled", false) && p0Ok && p1Ok,
+              "Eval-M6: PedalboardProcessor getState() serializes native pedals, mix, parallel & IR path");
+    }
+
+    // M6.2: LushReverb NaN resilience
+    {
+        FanfareDSP::LushReverb rev;
+        rev.prepare(48000.0);
+        std::vector<float> bufL(256, 0.0f), bufR(256, 0.0f);
+        bufL[0] = std::numeric_limits<float>::quiet_NaN();
+        bufR[0] = std::numeric_limits<float>::quiet_NaN();
+        bufL[1] = 0.5f;
+        bufR[1] = -0.5f;
+        rev.processStereo(bufL.data(), bufR.data(), 256, FanfareDSP::LushReverb::Hall, 0.7f, 0.4f, 0.5f, 0.5f);
+
+        std::fill(bufL.begin(), bufL.end(), 0.25f);
+        std::fill(bufR.begin(), bufR.end(), 0.25f);
+        rev.processStereo(bufL.data(), bufR.data(), 256, FanfareDSP::LushReverb::Hall, 0.7f, 0.4f, 0.5f, 0.5f);
+        bool allFinite = true;
+        for (int i = 0; i < 256; ++i) {
+            if (!std::isfinite(bufL[(size_t)i]) || !std::isfinite(bufR[(size_t)i])) {
+                allFinite = false;
+                break;
+            }
+        }
+        check(allFinite, "Eval-D21: LushReverb recovers to finite output after NaN input");
+    }
+
+    // M6.3: FanfareEngine::applyRig resets slots on short or absent channels array
+    {
+        FanfareEngine eng;
+        eng.prepareToPlay(512, 48000.0);
+        if (auto* s3 = eng.getSlot(3)) {
+            s3->setName("DirtySlot");
+            s3->setBypass(false);
+            s3->setChannelLevel(0.95f);
+        }
+
+        // Short channels array (only 1 slot)
+        auto* shortRig = new juce::DynamicObject();
+        juce::Array<juce::var> chans;
+        auto* c0 = new juce::DynamicObject();
+        c0->setProperty("name", "Lead");
+        chans.add(juce::var(c0));
+        shortRig->setProperty("channels", chans);
+        eng.applyRig(juce::var(shortRig));
+
+        const bool trailingReset = eng.getSlot(3) != nullptr &&
+                                   eng.getSlot(3)->getName() == "Slot 4" &&
+                                   eng.getSlot(3)->isBypassed();
+        check(trailingReset, "Eval-D5: applyRig resets trailing slots when channels array is short");
+
+        // Absent channels key
+        auto* emptyRig = new juce::DynamicObject();
+        eng.applyRig(juce::var(emptyRig));
+        const bool slot0Reset = eng.getSlot(0) != nullptr &&
+                                eng.getSlot(0)->getName() == "Slot 1" &&
+                                eng.getSlot(0)->isBypassed();
+        check(slot0Reset, "Eval-D5: applyRig resets all slots when channels key is absent");
+    }
+
+    // M6.4: FmSynthProcessor::prepare(0.0, 512) clamps sample rate safely
+    {
+        FmSynthProcessor fm;
+        fm.prepare(0.0, 512);
+        juce::AudioBuffer<float> buf(2, 512);
+        buf.clear();
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 10);
+        fm.processBlock(buf, midi);
+        bool finiteOk = true;
+        for (int ch = 0; ch < 2; ++ch) {
+            const float* p = buf.getReadPointer(ch);
+            for (int i = 0; i < 512; ++i) {
+                if (!std::isfinite(p[i])) {
+                    finiteOk = false;
+                    break;
+                }
+            }
+        }
+        check(finiteOk, "Eval-D20/D3: FmSynthProcessor::prepare(0.0) clamps rate and renders finite sub-block audio");
+    }
+}
+
 int runSelftestBody(int argc, char** argv, std::atomic<bool>& run) {
     int failures = 0;
     auto check = [&](bool cond, const char* msg) {
@@ -754,6 +871,7 @@ int runSelftestBody(int argc, char** argv, std::atomic<bool>& run) {
         runOfflineRenderTest(check);
         runPhase2Tests(check);
         runPhase3Tests(check);
+        runEvaluationRegressionTests(check);
         return failures ? 1 : 0;
     }
 

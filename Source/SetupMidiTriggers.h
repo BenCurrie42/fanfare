@@ -58,7 +58,8 @@ public:
             }
         }
         
-        juce::File tempFile = file.getSiblingFile(file.getFileName() + ".tmp");
+        juce::File tempFile = file.getSiblingFile(
+            file.getFileName() + "." + juce::Uuid().toString().substring(0, 8) + ".tmp");
         tempFile.deleteFile();
         {
             juce::FileOutputStream stream(tempFile);
@@ -116,9 +117,7 @@ public:
     }
     
     juce::String findSetupForTrigger(bool isPC, int number, int channel) const {
-        juce::SpinLock::ScopedTryLockType sl(triggerLock);
-        if (!sl.isLocked())
-            return {};
+        juce::SpinLock::ScopedLockType sl(triggerLock);
         for (auto it = triggers.begin(); it != triggers.end(); ++it) {
             if (it.getValue().isProgramChange == isPC && 
                 it.getValue().number == number && 

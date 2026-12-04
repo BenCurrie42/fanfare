@@ -740,10 +740,11 @@ void MainComponent::resetToNewSong() {
   bool anyLoaded = false;
   for (int i = 0; i < engine.getNumSlots() && !anyLoaded; ++i)
     if (auto *s = engine.getSlot(i))
-      for (int c = 0; c < 3; ++c)
+      for (int c = 0; c < RackSlot::kMaxChainSlots; ++c)
         if (s->getPluginInstance(c) != nullptr || s->isChainSlotMidiOut(c) ||
             s->isChainSlotSynth(c) || s->isChainSlotFm(c) ||
-            s->isChainSlotB3(c) || s->isChainSlotEp(c))
+            s->isChainSlotB3(c) || s->isChainSlotEp(c) ||
+            s->isChainSlotPedalboard(c))
           anyLoaded = true;
   for (int i = 0; i < 3 && !anyLoaded; ++i)
     if (!engine.getMasterPluginName(true, i).isEmpty() ||
@@ -806,8 +807,8 @@ bool MainComponent::saveRigToFile(const juce::File &targetFile) {
                         : targetFile.withFileExtension(".json");
 
   juce::String json = engine.exportRigToJson();
+  SaveHistory::recordSave(file);
   if (Fanfare::RigSerializer::save(file, json)) {
-    SaveHistory::recordSave(file);
     currentRigFile = file;
     rememberLastSong(file);
     setupNameLabel.setText(file.getFileNameWithoutExtension(),

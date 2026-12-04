@@ -1176,7 +1176,9 @@ public:
 
   // --- Incoming MIDI injection (harmony routing target) ---
   void injectMidi(const juce::MidiBuffer &buffer) {
-    juce::SpinLock::ScopedLockType sl(injectedMidiLock);
+    juce::SpinLock::ScopedTryLockType sl(injectedMidiLock);
+    if (!sl.isLocked())
+      return;
     injectedMidi.addEvents(buffer, 0, -1, 0);
   }
 

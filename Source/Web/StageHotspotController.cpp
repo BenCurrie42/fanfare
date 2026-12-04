@@ -21,14 +21,22 @@ namespace {
     juce::String escapePsSingleQuoted(const juce::String& s) {
         return s.replace("'", "''");
     }
+
+    juce::String generateHotspotPassphrase() {
+        static constexpr char kChars[] = "abcdefghjkmnpqrstuvwxyz23456789";
+        static constexpr int kNumChars = (int)(sizeof(kChars) - 1);
+        auto& rng = juce::Random::getSystemRandom();
+        juce::String pass = "ff-";
+        for (int i = 0; i < 10; ++i)
+            pass += juce::String::charToString((juce::juce_wchar)kChars[rng.nextInt(kNumChars)]);
+        return pass;
+    }
 }
 
 StageHotspotController::StageHotspotController()
     : juce::Thread("StageHotspotWorker") {
-    // Generate an 8-character unique session passphrase rather than a hardcoded default
-    activePassword = "ff-" + juce::String::toHexString(juce::Random::getSystemRandom().nextInt(0xFFFFFF)).toLowerCase();
-    while (activePassword.length() < 8)
-        activePassword += "0";
+    // Generate a 13-character high-entropy session passphrase rather than a hardcoded default
+    activePassword = generateHotspotPassphrase();
 }
 
 StageHotspotController::~StageHotspotController() {
@@ -60,7 +68,7 @@ void StageHotspotController::startHotspot(const juce::String& ssid,
         if (cleanPass.length() >= 8)
             activePassword = cleanPass;
         else if (activePassword.length() < 8)
-            activePassword = "ff-" + juce::String::toHexString(juce::Random::getSystemRandom().nextInt(0xFFFFFF)).toLowerCase();
+            activePassword = generateHotspotPassphrase();
         displacedCb = std::move(pendingCallback);
         pendingCallback = std::move(onFinished);
         pendingTask = TaskType::Start;

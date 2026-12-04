@@ -173,6 +173,7 @@ private:
     void processIncomingWsMessage(void* socketHandle, const juce::String& messageText);
 
     // Live Plugin Mirror plumbing
+    void attachMirrorCallbacks();
     void sendWebSocketTextToClient(void* socketHandle, const juce::String& jsonMessage);
     void broadcastBinaryToMirrorSubscribers(const void* data, size_t size);
     bool hasMirrorSubscribers();
@@ -209,6 +210,7 @@ private:
     // Active HTTP and WebSocket clients (closed ONLY by their owning worker thread;
     // stopServer() calls shutdown() on them to unblock recv/send without handle reuse races)
     std::mutex clientSocketsMutex;
+    std::mutex wsSendMutex;
     std::unordered_set<void*> activeHttpSockets;
     std::unordered_set<void*> activeWsClients;
     std::atomic<int> activeWsClientCount{0};

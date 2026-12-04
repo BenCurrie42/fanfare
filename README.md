@@ -365,7 +365,7 @@ You have two ways to install Fanfare on Windows 10/11 (64-bit) with **ASIO suppo
 - **GitHub Releases (Most Current — Unsigned):** [**Download Latest from GitHub Releases**](https://github.com/openrig-host/fanfare/releases/latest)
   Always has the newest fixes and features first (`Fanfare.exe`, `.msi`, and portable `.zip`), **but is unsigned** and will trigger a Windows SmartScreen warning on installation (*More info → Run anyway*).
 
-> Releases are built with ASIO enabled and uploaded to GitHub directly. There's no CI build.
+> GitHub Actions CI runs Windows and macOS verification builds and unit tests on every push to `trunk`. Official ASIO-enabled Windows releases are built locally and uploaded directly to GitHub Releases.
 
 ### Requirements
 - Windows 10 or 11 (64-bit)
@@ -382,11 +382,17 @@ You have two ways to install Fanfare on Windows 10/11 (64-bit) with **ASIO suppo
 
 You'll need:
 1. **Visual Studio 2022 or later** with the "Desktop development with C++" workload
-2. **[JUCE 8](https://juce.com)** (8.0.12) installed at `C:\JUCE`, which includes the ASIO headers
+2. **CMake** (bundled with Visual Studio)
+3. **[JUCE 8](https://juce.com)** (8.0.12) installed at `C:\JUCE`, which includes the ASIO headers
 
-Open `Fanfare.jucer` in the Projucer (it comes with JUCE) and save it to generate `Builds\VisualStudio2026\Fanfare.sln`. Open that solution, set **Release / x64**, and build. You'll get `Fanfare.exe`.
+```powershell
+cmake -S . -B build -G "Visual Studio 18 2026" -DJUCE_ROOT=C:/JUCE
+cmake --build build --config Release --target Fanfare selftest
+```
 
-For the CMake build, command-line MSBuild, and troubleshooting, see **[BUILDING.md](BUILDING.md)**.
+Output is at `build\Fanfare_artefacts\Release\Fanfare.exe`.
+
+For macOS builds, Visual Studio 2022 generator flags, and troubleshooting, see **[BUILDING.md](BUILDING.md)**.
 
 ---
 

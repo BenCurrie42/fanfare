@@ -90,6 +90,7 @@ public:
   }
 
   void prepare(double sampleRate, int maxBlockSize = 8192) {
+    sampleRate = (sampleRate > 8000.0 && std::isfinite(sampleRate)) ? sampleRate : 44100.0;
     currentSampleRate = sampleRate;
     maxBlock = juce::jmax(8192, maxBlockSize);
     engine_.prepare(sampleRate);
@@ -612,7 +613,13 @@ public:
     if (!midiMessages.isEmpty())
       mergedMidiScratch.addEvents(midiMessages, 0, -1, 0);
 
+    int curSample = 0;
     for (const auto meta : mergedMidiScratch) {
+      const int eventSample = juce::jlimit(0, numSamples - 1, meta.samplePosition);
+      if (eventSample > curSample) {
+        engine_.render(scratchInt.data() + curSample, eventSample - curSample);
+        curSample = eventSample;
+      }
       const auto msg = meta.getMessage();
       if (msg.isNoteOn() && msg.getVelocity() > 0) {
         const int note = juce::jlimit(0, 127, msg.getNoteNumber());
@@ -648,7 +655,8 @@ public:
       }
     }
 
-    engine_.render(scratchInt.data(), numSamples);
+    if (curSample < numSamples)
+      engine_.render(scratchInt.data() + curSample, numSamples - curSample);
     const int32_t *out = scratchInt.data();
 
     if ((int)fxBuf.size() < 2 * numSamples)

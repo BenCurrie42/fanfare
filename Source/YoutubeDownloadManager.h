@@ -129,8 +129,30 @@ public:
 
           juce::ChildProcess p;
           if (p.start(args, juce::ChildProcess::wantStdOut)) {
-            auto out = p.readAllProcessOutput().trim();
-            p.waitForProcessToFinish(6000);
+            juce::String out;
+            const double deadlineMs = juce::Time::getMillisecondCounterHiRes() + 6000.0;
+            char buf[512];
+            while (p.isRunning()) {
+              const int n = p.readProcessOutput(buf, sizeof(buf) - 1);
+              if (n > 0) {
+                buf[n] = '\0';
+                out += juce::String::fromUTF8(buf, n);
+              }
+              if (juce::Time::getMillisecondCounterHiRes() >= deadlineMs) {
+                p.kill();
+                p.waitForProcessToFinish(500);
+                break;
+              }
+              juce::Thread::sleep(25);
+            }
+            for (;;) {
+              const int n = p.readProcessOutput(buf, sizeof(buf) - 1);
+              if (n <= 0)
+                break;
+              buf[n] = '\0';
+              out += juce::String::fromUTF8(buf, n);
+            }
+            out = out.trim();
             if (out.isNotEmpty()) {
               auto firstLine =
                   out.upToFirstOccurrenceOf("\n", false, false).trim();
@@ -397,13 +419,15 @@ private:
           juce::URL::InputStreamOptions(juce::URL::ParameterHandling::inAddress)
               .withConnectionTimeoutMs(15000)));
       if (inStream != nullptr) {
+        const juce::int64 expectedBytes = inStream->getTotalLength();
         bool writeOk = false;
         {
           juce::FileOutputStream outStream(tmpFile);
           if (outStream.openedOk()) {
-            outStream.writeFromInputStream(*inStream, -1);
+            const juce::int64 written = outStream.writeFromInputStream(*inStream, -1);
             outStream.flush();
-            writeOk = true;
+            writeOk = (written > 0) && outStream.getStatus().wasOk() &&
+                      (expectedBytes <= 0 || written == expectedBytes);
           }
         }
         bool validPe = false;
@@ -468,6 +492,10 @@ private:
     juce::ChildProcess process;
     if (!process.start(args, juce::ChildProcess::wantStdOut |
                                  juce::ChildProcess::wantStdErr)) {
+      if (ytDlp.existsAsFile()) {
+        LOG_WARN("yt-dlp failed to launch; deleting cached binary so next run can re-download.");
+        ytDlp.deleteFile();
+      }
       juce::MessageManager::callAsync([job]() {
         if (job.onComplete)
           job.onComplete(false, juce::File(), "",

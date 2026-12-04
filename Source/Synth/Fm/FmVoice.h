@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <mutex>
 #include "msfa/env.h"
 #include "msfa/pitchenv.h"
 #include "msfa/fm_core.h"
@@ -129,6 +130,11 @@ struct FmVoice {
   int ageSamples_ = 0;
 
   static void initStatics(double sampleRate) {
+    static std::mutex sInitMutex;
+    static double sLastRate = 0.0;
+    std::lock_guard<std::mutex> lock(sInitMutex);
+    if (sampleRate == sLastRate)
+      return;
     Env::init_sr(sampleRate);
     PitchEnv::init(sampleRate);
     Freqlut::init(sampleRate);
@@ -136,6 +142,7 @@ struct FmVoice {
     Sin::init();
     Lfo::init(sampleRate);
     initFmWaves();
+    sLastRate = sampleRate;
   }
 
   static int opOffset(int op, int numOps) {

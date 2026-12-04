@@ -51,8 +51,16 @@
 
   // ---- Auth token (same scheme as the Stage HUD / app.js) ----
   const params = new URLSearchParams(location.search);
-  const qToken = params.get('token') || '';
-  if (qToken) sessionStorage.setItem('fanfareSessionToken', qToken);
+  const qToken = (params.get('token') || '').trim();
+  if (qToken) {
+    try { sessionStorage.setItem('fanfareSessionToken', qToken); } catch (e) {}
+    params.delete('token');
+    const cleanQuery = params.toString();
+    const cleanUrl = location.pathname + (cleanQuery ? '?' + cleanQuery : '') + (location.hash || '');
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, '', cleanUrl);
+    }
+  }
   const token = sessionStorage.getItem('fanfareSessionToken') || '';
 
   let ws = null;

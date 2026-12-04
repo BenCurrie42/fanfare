@@ -224,8 +224,8 @@ public:
     const double modScale2 = 11.0 * rateScale;
 
     for (int i = 0; i < numSamples; ++i) {
-      const float inL = left[i];
-      const float inR = (right != nullptr) ? right[i] : inL;
+      const float inL = std::isfinite(left[i]) ? left[i] : 0.0f;
+      const float inR = (right != nullptr) ? (std::isfinite(right[i]) ? right[i] : 0.0f) : inL;
       const float monoIn = 0.5f * (inL + inR);
       const float sideIn = 0.18f * (inL - inR);
 
@@ -392,6 +392,8 @@ private:
   };
 
   static inline float softLimit(float x) noexcept {
+    if (!std::isfinite(x))
+      return 0.0f;
     if (x > 4.0f)
       return 1.0f;
     if (x < -4.0f)

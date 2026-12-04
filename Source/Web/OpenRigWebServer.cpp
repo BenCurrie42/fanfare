@@ -226,10 +226,15 @@ namespace {
         raw.reserve(4096);
         char chunk[4096];
         size_t headerEndPos = std::string::npos;
+        const double headerDeadlineMs = juce::Time::getMillisecondCounterHiRes() + 5000.0;
 
         while (headerEndPos == std::string::npos) {
             if (raw.size() >= kMaxHttpHeaderBytes) {
                 outErrorStatus = 431;
+                return false;
+            }
+            if (juce::Time::getMillisecondCounterHiRes() > headerDeadlineMs) {
+                outErrorStatus = 408;
                 return false;
             }
             const int n = ::recv(sock, chunk, (int)sizeof(chunk), 0);
@@ -423,6 +428,12 @@ WebServer::WebServer(FanfareEngine& eng, IWebHost* host)
     // nobody is watching.
     mirrorCapture = std::make_unique<PluginMirrorCapture>();
     mirrorStreamer = std::make_unique<PluginMirrorStreamer>(*mirrorCapture);
+    attachMirrorCallbacks();
+}
+
+void WebServer::attachMirrorCallbacks() {
+    if (mirrorStreamer == nullptr)
+        return;
     auto life = lifetime;
     mirrorStreamer->setAudienceProbe([this, life]() {
         if (!life || !life->alive.load(std::memory_order_acquire))
@@ -459,12 +470,14 @@ bool WebServer::runOnMessageThreadSync(std::function<void()> fn, int timeoutMs) 
     struct SyncState {
         juce::WaitableEvent done;
         std::atomic<bool> completed{false};
+        std::atomic<bool> abandoned{false};
     };
     auto st = std::make_shared<SyncState>();
     auto life = lifetime;
     juce::MessageManager::callAsync([this, life, st, fn = std::move(fn)]() {
         if (life && life->alive.load(std::memory_order_acquire)
-            && serverRunning.load(std::memory_order_acquire)) {
+            && serverRunning.load(std::memory_order_acquire)
+            && !st->abandoned.load(std::memory_order_acquire)) {
             fn();
             st->completed.store(true, std::memory_order_release);
         }
@@ -472,11 +485,14 @@ bool WebServer::runOnMessageThreadSync(std::function<void()> fn, int timeoutMs) 
     });
     const int stepMs = 25;
     for (int elapsed = 0; elapsed < timeoutMs; elapsed += stepMs) {
-        if (!serverRunning.load(std::memory_order_acquire))
+        if (!serverRunning.load(std::memory_order_acquire)) {
+            st->abandoned.store(true, std::memory_order_release);
             return false;
+        }
         if (st->done.wait(stepMs))
             return st->completed.load(std::memory_order_acquire);
     }
+    st->abandoned.store(true, std::memory_order_release);
     return false;
 }
 
@@ -707,11 +723,7 @@ void WebServer::run() {
                 }
 #endif
                 void* handle = (void*)(uintptr_t)clientSock;
-                {
-                    std::lock_guard<std::mutex> lock(clientSocketsMutex);
-                    activeHttpSockets.insert(handle);
-                }
-
+                static constexpr size_t kMaxConcurrentClients = 32;
                 auto worker = std::make_shared<ClientWorker>();
                 {
                     std::lock_guard<std::mutex> wlock(workersMutex);
@@ -724,6 +736,15 @@ void WebServer::run() {
                             ++it;
                         }
                     }
+                    if (clientWorkers.size() >= kMaxConcurrentClients) {
+                        SOCKET_SHUTDOWN_BOTH(clientSock);
+                        SOCKET_CLOSE(clientSock);
+                        continue;
+                    }
+                    {
+                        std::lock_guard<std::mutex> lock(clientSocketsMutex);
+                        activeHttpSockets.insert(handle);
+                    }
                     worker->thread = std::thread([this, handle, worker]() {
                         try {
                             handleClientConnection(handle);
@@ -733,7 +754,12 @@ void WebServer::run() {
                                 std::lock_guard<std::mutex> lock(clientSocketsMutex);
                                 activeHttpSockets.erase(handle);
                                 activeWsClients.erase(handle);
+                                activeWsClientCount.store((int)activeWsClients.size(), std::memory_order_release);
+                                mirrorSubscribers.erase(handle);
+                                mirrorSubscriberCount.store((int)mirrorSubscribers.size(), std::memory_order_release);
                             }
+                            SOCKET_SHUTDOWN_BOTH(s);
+                            std::lock_guard<std::mutex> sendLock(wsSendMutex);
                             SOCKET_CLOSE(s);
                         }
                         worker->finished.store(true, std::memory_order_release);
@@ -757,6 +783,8 @@ void WebServer::handleClientConnection(void* socketHandle) {
             mirrorSubscribers.erase(socketHandle);
             mirrorSubscriberCount.store((int)mirrorSubscribers.size(), std::memory_order_release);
         }
+        SOCKET_SHUTDOWN_BOTH(sock);
+        std::lock_guard<std::mutex> sendLock(wsSendMutex);
         SOCKET_CLOSE(sock);
     };
 
@@ -767,6 +795,8 @@ void WebServer::handleClientConnection(void* socketHandle) {
             sendHttpResponse(socketHandle, 413, "text/plain", "413 Payload Too Large");
         else if (parseErrorStatus == 431)
             sendHttpResponse(socketHandle, 431, "text/plain", "431 Request Header Fields Too Large");
+        else if (parseErrorStatus == 408)
+            sendHttpResponse(socketHandle, 408, "text/plain", "408 Request Timeout");
         else if (parseErrorStatus == 400)
             sendHttpResponse(socketHandle, 400, "text/plain", "400 Bad Request");
         closeOwnedSocket();
@@ -1056,24 +1086,32 @@ void WebServer::wsOutboundLoop() {
         if (item.frame.empty())
             continue;
 
-        std::vector<SocketType> targetsToSend;
+        std::vector<void*> targetHandles;
         {
             std::lock_guard<std::mutex> lock(clientSocketsMutex);
             if (item.singleClient != nullptr) {
                 if (activeWsClients.count(item.singleClient) != 0) {
-                    targetsToSend.push_back((SocketType)(uintptr_t)item.singleClient);
+                    targetHandles.push_back(item.singleClient);
                 }
             } else {
                 const auto& targets = item.mirrorOnly ? mirrorSubscribers : activeWsClients;
-                targetsToSend.reserve(targets.size());
+                targetHandles.reserve(targets.size());
                 for (void* client : targets) {
-                    targetsToSend.push_back((SocketType)(uintptr_t)client);
+                    targetHandles.push_back(client);
                 }
             }
         }
 
-        for (SocketType cs : targetsToSend) {
-            sendAll(cs, item.frame.data(), item.frame.size());
+        for (void* handle : targetHandles) {
+            std::lock_guard<std::mutex> sendLock(wsSendMutex);
+            bool stillActive = false;
+            {
+                std::lock_guard<std::mutex> lock(clientSocketsMutex);
+                stillActive = (activeWsClients.count(handle) != 0);
+            }
+            if (stillActive) {
+                sendAll((SocketType)(uintptr_t)handle, item.frame.data(), item.frame.size());
+            }
         }
     }
 }
@@ -1704,6 +1742,7 @@ void WebServer::unregisterPluginMirrorSource(juce::Component* editorContent,
 bool WebServer::startPluginMirror(int targetFps, float jpegQuality) {
     if (mirrorStreamer == nullptr || mirrorCapture == nullptr || !mirrorCapture->hasTarget())
         return false;
+    attachMirrorCallbacks();
     mirrorStreamer->start(targetFps, jpegQuality);
     if (hasMirrorSubscribers())
         broadcastWebSocket(juce::JSON::toString(buildMirrorInfoJson()));
@@ -1833,16 +1872,16 @@ bool WebServer::handleHttpRequest(void* socketHandle,
             else if (path == "/api/mp3")     builder = [this]() { return buildMp3Json(); };
 
             if (builder) {
-                juce::String jsonOut;
-                const bool ok = runOnMessageThreadSync([&]() {
-                    jsonOut = juce::JSON::toString(builder());
+                auto jsonOut = std::make_shared<juce::String>();
+                const bool ok = runOnMessageThreadSync([jsonOut, builder = std::move(builder)]() {
+                    *jsonOut = juce::JSON::toString(builder());
                 });
                 if (!ok) {
                     sendHttpResponse(socketHandle, 503, "application/json",
                                      "{\"ok\":false,\"error\":\"Server shutting down or busy\"}");
                     return false;
                 }
-                sendHttpResponse(socketHandle, 200, "application/json", jsonOut);
+                sendHttpResponse(socketHandle, 200, "application/json", *jsonOut);
                 return true;
             }
             sendHttpResponse(socketHandle, 404, "application/json", "{\"ok\":false,\"error\":\"Not found\"}");

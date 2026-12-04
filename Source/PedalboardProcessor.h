@@ -91,7 +91,7 @@ public:
   }
 
   struct NativeFxState {
-    NamEngine namEngine;
+    std::unique_ptr<NamEngine> namEngine = std::make_unique<NamEngine>();
     B3::Leslie122 leslie;
     FanfareSynth::Dsp::JunoChorus chorus;
     FanfareSynth::Dsp::PingPongDelay delay;
@@ -101,7 +101,8 @@ public:
     FanfareDSP::SimpleGate gateL, gateR;
     FanfareDSP::SimpleEQ eqL, eqR;
     FanfareDSP::SimpleComp compL, compR;
-    FanfareDSP::ConvolutionReverb cabIr;
+    std::unique_ptr<FanfareDSP::ConvolutionReverb> cabIr =
+        std::make_unique<FanfareDSP::ConvolutionReverb>();
     float cachedEqAmt = -1.0f;
     std::array<float, 6> phaserApL{};
     std::array<float, 6> phaserApR{};
@@ -111,7 +112,8 @@ public:
     float drivePrevL = 0.0f, drivePrevR = 0.0f;
 
     void prepare(double sr) {
-      namEngine.prepare(sr, 2048);
+      if (namEngine)
+        namEngine->prepare(sr, 2048);
       chorus.prepare(sr);
       delay.prepare(sr, 0.36f);
       reverb.prepare(sr);
@@ -138,8 +140,10 @@ public:
       compR.setEnabled(true);
       compL.setPreset(0, 0.0f);
       compR.setPreset(0, 0.0f);
-      cabIr.prepare(sr, 2048);
-      cabIr.loadPresetByIndex(5); // Warm Tube Cab / Acoustic Space IR
+      if (cabIr) {
+        cabIr->prepare(sr, 2048);
+        cabIr->loadPresetByIndex(5); // Warm Tube Cab / Acoustic Space IR
+      }
       phaserApL.fill(0.0f);
       phaserApR.fill(0.0f);
       phaserPhase = 0.0f;
@@ -565,6 +569,8 @@ public:
       return false;
     juce::File f(path);
     juce::String err;
+    double sr = 44100.0;
+    int bs = 2048;
     {
       juce::SpinLock::ScopedLockType sl(pluginLock);
       auto &ps = pedals[(size_t)index];
@@ -572,10 +578,28 @@ public:
         if (errOut) *errOut = "Slot is not a NAM Amp pedal.";
         return false;
       }
-      if (!ps.nativeState->namEngine.loadModel(f, err)) {
-        if (errOut) *errOut = err;
+      sr = lastSampleRate;
+      bs = lastBlockSize;
+    }
+
+    // Parse & prewarm NAM model completely off-lock so the audio callback never stalls.
+    auto nextEngine = std::make_unique<NamEngine>();
+    nextEngine->prepare(sr, juce::jmax(2048, bs));
+    if (!nextEngine->loadModel(f, err)) {
+      if (errOut) *errOut = err;
+      return false;
+    }
+
+    std::unique_ptr<NamEngine> oldEngine;
+    {
+      juce::SpinLock::ScopedLockType sl(pluginLock);
+      auto &ps = pedals[(size_t)index];
+      if (ps.nativeType != NativeFxType::NamAmp || ps.nativeState == nullptr) {
+        if (errOut) *errOut = "Slot is not a NAM Amp pedal.";
         return false;
       }
+      oldEngine = std::move(ps.nativeState->namEngine);
+      ps.nativeState->namEngine = std::move(nextEngine);
       ps.namPath = f.getFullPathName();
       ps.name = "NAM: " + f.getFileNameWithoutExtension();
     }
@@ -592,19 +616,39 @@ public:
   bool setPedalIrPath(int index, const juce::String &pathOrBuiltin) {
     if (index < 0 || index >= kMaxPedals || pathOrBuiltin.isEmpty())
       return false;
-    juce::SpinLock::ScopedLockType sl(pluginLock);
-    auto &ps = pedals[(size_t)index];
-    if (ps.nativeType != NativeFxType::DynCabIr || ps.nativeState == nullptr)
+    double sr = 44100.0;
+    int bs = 2048;
+    {
+      juce::SpinLock::ScopedLockType sl(pluginLock);
+      auto &ps = pedals[(size_t)index];
+      if (ps.nativeType != NativeFxType::DynCabIr || ps.nativeState == nullptr)
+        return false;
+      sr = lastSampleRate;
+      bs = lastBlockSize;
+    }
+
+    // Load / synthesize IR off-lock so the audio thread never blocks on disk or FFT setup.
+    auto nextIr = std::make_unique<FanfareDSP::ConvolutionReverb>();
+    nextIr->prepare(sr, juce::jmax(2048, bs));
+    if (!nextIr->loadPathOrPreset(pathOrBuiltin))
       return false;
-    if (!ps.nativeState->cabIr.loadPathOrPreset(pathOrBuiltin))
-      return false;
-    ps.irPath = pathOrBuiltin;
-    if (FanfareDSP::ConvolutionReverb::isBuiltinPath(pathOrBuiltin)) {
-      const int idx = FanfareDSP::ConvolutionReverb::findBuiltinPresetIndex(pathOrBuiltin);
-      if (idx >= 0)
-        ps.name = FanfareDSP::ConvolutionReverb::getBuiltinPresets()[idx].displayName;
-    } else {
-      ps.name = "IR: " + juce::File(pathOrBuiltin).getFileNameWithoutExtension();
+
+    std::unique_ptr<FanfareDSP::ConvolutionReverb> oldIr;
+    {
+      juce::SpinLock::ScopedLockType sl(pluginLock);
+      auto &ps = pedals[(size_t)index];
+      if (ps.nativeType != NativeFxType::DynCabIr || ps.nativeState == nullptr)
+        return false;
+      oldIr = std::move(ps.nativeState->cabIr);
+      ps.nativeState->cabIr = std::move(nextIr);
+      ps.irPath = pathOrBuiltin;
+      if (FanfareDSP::ConvolutionReverb::isBuiltinPath(pathOrBuiltin)) {
+        const int idx = FanfareDSP::ConvolutionReverb::findBuiltinPresetIndex(pathOrBuiltin);
+        if (idx >= 0)
+          ps.name = FanfareDSP::ConvolutionReverb::getBuiltinPresets()[idx].displayName;
+      } else {
+        ps.name = "IR: " + juce::File(pathOrBuiltin).getFileNameWithoutExtension();
+      }
     }
     presetDirty = true;
     return true;
@@ -1110,7 +1154,8 @@ private:
     const float sr = (float)lastSampleRate;
     switch (type) {
     case NativeFxType::NamAmp: {
-      st.namEngine.process(l, r, n, amt);
+      if (st.namEngine)
+        st.namEngine->process(l, r, n, amt);
       break;
     }
     case NativeFxType::TubeDrive: {
@@ -1237,9 +1282,11 @@ private:
       break;
     }
     case NativeFxType::DynCabIr: {
-      float *ptrs[2] = {l, r};
-      juce::AudioBuffer<float> view(ptrs, 2, n);
-      st.cabIr.processBlock(view, true, amt);
+      if (st.cabIr) {
+        float *ptrs[2] = {l, r};
+        juce::AudioBuffer<float> view(ptrs, 2, n);
+        st.cabIr->processBlock(view, true, amt);
+      }
       break;
     }
     default:

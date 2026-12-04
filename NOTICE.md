@@ -35,3 +35,19 @@ closed-form single-cycle tables.
 Everything else in `Source/Synth/Fm/` (`FmEngine.h`, `FmVoice.h`, `FmCore4.h`,
 `FmPresets.h`, `FmSynthProcessor.h`, `ui/FmSynthComponent.h`) is original
 Fanfare code under GPL v3.
+
+## Neural Amp Modeler (NAM) stack — fetched at build time via `CMakeLists.txt`
+
+### NeuralAmpModelerCore
+- Copyright (c) Steven Atkinson and contributors.
+- From [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore).
+- Licensed under the **MIT License** (compatible with GPL v3).
+
+### Eigen
+- From [Eigen](https://eigen.tuxfamily.org/) (bundled as a submodule of `NeuralAmpModelerCore`).
+- Licensed under the **Mozilla Public License 2.0 (MPL-2.0)** (compatible with GPL v3).
+
+### nlohmann/json
+- Copyright (c) Niels Lohmann.
+- From [nlohmann/json](https://github.com/nlohmann/json) (bundled under `Dependencies/nlohmann` in `NeuralAmpModelerCore`).
+- Licensed under the **MIT License** (compatible with GPL v3).

@@ -102,6 +102,8 @@ FanfareEngine::~FanfareEngine()
   void FanfareEngine::releaseAllPlugins() 
 {
     ScopedAudioQuietWindow quietWindow(*this);
+    if (!quietWindow.acquired())
+      return;
     juce::ScopedLock sl(lock);
 
     // Release all slot plugins
@@ -480,6 +482,8 @@ void FanfareEngine::deleteScene(int index)
 void FanfareEngine::prepareToPlay(int samplesPerBlockExpected, double sampleRate) 
 {
     ScopedAudioQuietWindow quietWindow(*this);
+    if (!quietWindow.acquired())
+      return;
     currentSampleRate = sampleRate;
     currentBlockSize = samplesPerBlockExpected;
     dspActiveSamples.store(samplesPerBlockExpected, std::memory_order_relaxed);
@@ -513,6 +517,8 @@ void FanfareEngine::prepareToPlay(int samplesPerBlockExpected, double sampleRate
     slotMidiBuffers.resize(slots.size());
     for (auto &smb : slotMidiBuffers)
       smb.ensureSize(2048);
+    for (int i = 0; i < FanfareConstants::kNumSlots; ++i)
+      pendingRecoveryMidi[i].ensureSize(4096);
   }
 
   
@@ -1349,6 +1355,8 @@ void FanfareEngine::applyRig(const juce::var &rig)
     } reapFlusher{*this};
 
     ScopedAudioQuietWindow quietWindow(*this);
+    if (!quietWindow.acquired())
+      return;
     juce::ScopedLock sl(lock);
 
     // Note: ScopedAudioQuietWindow pauses audio processing cleanly without spinning or priority inversions.
@@ -1708,6 +1716,22 @@ void FanfareEngine::applyRig(const juce::var &rig)
         s->revalidateCCMappings();
       }
       for (int i = numToLoad; i < numSlots; ++i) {
+        auto s = slots[i].get();
+        s->setName("Slot " + juce::String(i + 1));
+        s->setIconIndex(0);
+        s->setChannelColor(juce::Colour::fromString("#2a2a2a"));
+        s->setChannelLevel(0.0f);
+        s->setFohEnabled(false);
+        s->setIemEnabled(false);
+        s->setFadersLinked(true);
+        s->setBypass(true);
+        s->clearChain(&pendingReapPlugins);
+        s->clearAllCCMappings();
+        s->clearAllCCPassthroughs();
+        s->getMp3Player().clearPlaylist();
+      }
+    } else {
+      for (int i = 0; i < (int)slots.size(); ++i) {
         auto s = slots[i].get();
         s->setName("Slot " + juce::String(i + 1));
         s->setIconIndex(0);
@@ -2148,6 +2172,8 @@ void FanfareEngine::importSlot(int slotIdx, const Fanfare::SongSlot& songSlot)
       ~ReapFlushOnExit() { eng.flushReapQueue(); }
     } reapFlusher{*this};
     ScopedAudioQuietWindow quietWindow(*this);
+    if (!quietWindow.acquired())
+      return;
     juce::ScopedLock sl(lock);
     auto *s = slots[slotIdx].get();
 
@@ -3038,6 +3064,8 @@ void FanfareEngine::clearAllRacks()
     } reapFlusher{*this};
 
     ScopedAudioQuietWindow quietWindow(*this);
+    if (!quietWindow.acquired())
+      return;
 
     juce::ScopedLock sl(lock);
     for (auto &slot : slots) {
@@ -3066,6 +3094,8 @@ void FanfareEngine::clearSlotChain(int slotIdx) {
     } reapFlusher{*this};
 
     ScopedAudioQuietWindow quietWindow(*this);
+    if (!quietWindow.acquired())
+      return;
 
     juce::ScopedLock sl(lock);
     if (auto *s = slots[(size_t)slotIdx].get())

@@ -89,12 +89,6 @@ public:
         if (!parent.exists())
             parent.createDirectory();
 
-        // Non-destructive backup of the prior file (if any).
-        if (file.existsAsFile()) {
-            juce::File bak = file.getSiblingFile(file.getFileName() + ".bak");
-            file.copyFileTo(bak);
-        }
-
         juce::File temp = file.getSiblingFile(
             file.getFileName() + "." + juce::Uuid().toString().substring(0, 8) + ".tmp");
         if (temp.existsAsFile())
@@ -112,6 +106,14 @@ public:
         if (!writeOk) {
             temp.deleteFile();
             return false;
+        }
+
+        // Non-destructive backup of the prior file (only after new temp write succeeded).
+        if (file.existsAsFile()) {
+            juce::File bak = file.getSiblingFile(file.getFileName() + ".bak");
+            if (!file.copyFileTo(bak)) {
+                juce::Logger::writeToLog("RigSerializer::save warning: failed to write backup " + bak.getFullPathName());
+            }
         }
 
         // moveFileTo uses MOVEFILE_REPLACE_EXISTING on Windows -> atomic replace.

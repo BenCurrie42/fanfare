@@ -253,6 +253,21 @@ void processAudio(const float *const *inputData, int numInputs,
       return; // hardware outputs + buses already cleared above
     }
 
+    // Guard BOTH sequential and parallel paths BEFORE touching slotMidiBuffers
+    // or scratchBuffers if an earlier block wedged a DSP helper: never write to
+    // buffers an in-flight worker may still be reading/writing.
+    if (engineWedged.load(std::memory_order_acquire)) {
+      if (dspInFlightWorkers.load(std::memory_order_acquire) != 0) {
+        const int numActiveSlots = juce::jmin((int)slots.size(), FanfareConstants::kNumSlots);
+        savePendingIncomingNoteOffsForRecovery(midi, numActiveSlots);
+        audioUnderrunFlag.store(true, std::memory_order_relaxed);
+        aux1Bus.clear(0, numSamples);
+        aux2Bus.clear(0, numSamples);
+        return;
+      }
+      engineWedged.store(false, std::memory_order_release);
+    }
+
     for (size_t i = 0; i < slotMidiBuffers.size(); ++i) {
       slotMidiBuffers[i].clear();
       if (i < (size_t)FanfareConstants::kNumSlots &&
@@ -438,19 +453,6 @@ void processAudio(const float *const *inputData, int numInputs,
     const int maxHelpers = 0;
 #endif
 
-    // Guard BOTH sequential and parallel paths if an earlier block wedged a DSP helper:
-    // never touch scratchBuffers or invoke processBlock concurrently on an in-flight VST.
-    if (engineWedged.load(std::memory_order_acquire)) {
-      if (dspInFlightWorkers.load(std::memory_order_acquire) != 0) {
-        savePendingNoteOffsForRecovery(numActiveSlots);
-        audioUnderrunFlag.store(true, std::memory_order_relaxed);
-        aux1Bus.clear(0, numSamples);
-        aux2Bus.clear(0, numSamples);
-        return;
-      }
-      engineWedged.store(false, std::memory_order_release);
-    }
-
     // Process sequentially inline directly on the audio thread if parallel is disabled,
     // no helper cores are assigned, or <= 1 non-target slot has active plugins.
     if (!parallelProcessingEnabled.load(std::memory_order_relaxed) ||
@@ -549,7 +551,7 @@ void processAudio(const float *const *inputData, int numInputs,
       }
 
       if (timedOut) {
-        savePendingNoteOffsForRecovery(numActiveSlots);
+        savePendingIncomingNoteOffsForRecovery(midi, numActiveSlots);
         engineWedged.store(true, std::memory_order_release);
         audioUnderrunFlag.store(true, std::memory_order_relaxed);
         int timeouts = consecutiveParallelTimeouts.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -928,25 +930,51 @@ void importRigFromJson(const juce::String &json) {
   // staging cache, so this call stays fast).
   // Dekker-synchronized quiet window: pauses processAudio cleanly (which outputs
   // hardware silence and returns before touching engine buses/plugins) and waits
-  // unbounded until any in-flight real-time audio block + DSP helpers complete.
+  // up to timeoutMs for any in-flight real-time audio block + DSP helpers.
+  // Callers must check acquired() before mutating live plugins/buses.
   struct ScopedAudioQuietWindow {
     FanfareEngine &eng;
     bool owned = false;
+    bool acquiredFlag = false;
     juce::int64 startTicks = 0;
-    explicit ScopedAudioQuietWindow(FanfareEngine &e) : eng(e) {
+    explicit ScopedAudioQuietWindow(FanfareEngine &e, int timeoutMs = 2000) : eng(e) {
+      auto *selfId = juce::Thread::getCurrentThreadId();
       if (!eng.isApplyingRig.exchange(true, std::memory_order_seq_cst)) {
         owned = true;
+        eng.quietWindowOwner.store(selfId, std::memory_order_release);
         startTicks = juce::Time::getHighResolutionTicks();
+        bool timedOut = false;
         while (eng.isInProcessAudio.load(std::memory_order_seq_cst) ||
                eng.dspInFlightWorkers.load(std::memory_order_seq_cst) != 0) {
+          const double elapsedMs =
+              juce::Time::highResolutionTicksToSeconds(
+                  juce::Time::getHighResolutionTicks() - startTicks) * 1000.0;
+          if (elapsedMs >= (double)timeoutMs) {
+            timedOut = true;
+            break;
+          }
           juce::Thread::sleep(1);
         }
+        if (timedOut) {
+          LOG_ERROR("ScopedAudioQuietWindow timed out waiting for wedged DSP helper; aborting unsafe mutation.");
+          eng.quietWindowOwner.store(nullptr, std::memory_order_release);
+          eng.isApplyingRig.store(false, std::memory_order_seq_cst);
+          owned = false;
+          acquiredFlag = false;
+        } else {
+          acquiredFlag = true;
+        }
+      } else if (eng.quietWindowOwner.load(std::memory_order_acquire) == selfId) {
+        // Re-entrant entry from the same thread inside an active outer quiet window.
+        acquiredFlag = true;
       }
     }
+    bool acquired() const noexcept { return acquiredFlag; }
     ~ScopedAudioQuietWindow() {
       if (owned) {
         const juce::int64 endTicks = juce::Time::getHighResolutionTicks();
         eng.lastRigApplyEndTicks.store(endTicks, std::memory_order_release);
+        eng.quietWindowOwner.store(nullptr, std::memory_order_release);
         eng.isApplyingRig.store(false, std::memory_order_seq_cst);
         const double elapsedMs =
             juce::Time::highResolutionTicksToSeconds(endTicks - startTicks) * 1000.0;
@@ -1206,15 +1234,40 @@ void setSlotNoteActive(int slotIdx, int note, bool active) noexcept {
   else        word &= ~bit;
 }
 
-void savePendingNoteOffsForRecovery(int numSlots) {
-  const int n = juce::jmin(numSlots, (int)slotMidiBuffers.size());
-  for (int i = 0; i < n && i < FanfareConstants::kNumSlots; ++i) {
-    for (const auto meta : slotMidiBuffers[i]) {
-      const auto m = meta.getMessage();
-      if (m.isNoteOff() || (m.isNoteOn() && m.getVelocity() == 0) ||
-          m.isAllNotesOff() || m.isAllSoundOff() ||
-          (m.isController() && m.getControllerNumber() == 64 && m.getControllerValue() < 64)) {
-        pendingRecoveryMidi[i].addEvent(m, 0);
+void savePendingIncomingNoteOffsForRecovery(const juce::MidiBuffer &incomingMidi,
+                                            int numSlots) {
+  const int globalChan = defaultMidiChannel.load(std::memory_order_relaxed);
+  const int n = juce::jmin(numSlots, (int)slots.size());
+  for (const auto meta : incomingMidi) {
+    const auto m = meta.getMessage();
+    const bool isNoteOffMsg = m.isNoteOff() || (m.isNoteOn() && m.getVelocity() == 0);
+    const bool isGlobalRelease =
+        m.isAllNotesOff() || m.isAllSoundOff() ||
+        (m.isController() && m.getControllerNumber() == 64 && m.getControllerValue() < 64);
+    if (!isNoteOffMsg && !isGlobalRelease)
+      continue;
+
+    const int msgChannel = m.getChannel();
+    for (int i = 0; i < n && i < FanfareConstants::kNumSlots; ++i) {
+      if (!slots[(size_t)i])
+        continue;
+      if (isNoteOffMsg) {
+        const int noteNum = m.getNoteNumber();
+        if (!isSlotNoteActive(i, noteNum))
+          continue;
+        setSlotNoteActive(i, noteNum, false);
+        const int transposeSemis = juce::jlimit(-48, 48, slots[(size_t)i]->getTransposeSemis());
+        const int outNote = (transposeSemis != 0) ? juce::jlimit(0, 127, noteNum + transposeSemis)
+                                                  : noteNum;
+        pendingRecoveryMidi[i].addEvent(
+            juce::MidiMessage::noteOff(m.getChannel(), outNote, m.getVelocity()), 0);
+      } else {
+        const int overrideCh = slots[(size_t)i]->getMidiChannelOverride();
+        if (overrideCh == -2)
+          continue;
+        const int effective = (overrideCh >= 0) ? overrideCh : globalChan;
+        if (effective == 0 || msgChannel == 0 || msgChannel == effective)
+          pendingRecoveryMidi[i].addEvent(m, 0);
       }
     }
   }
@@ -1279,6 +1332,7 @@ void runDspWorkerLoop(int workerIdx);
 std::atomic<int> postLoadFadeTotal{0};
 // Rig transition atomic guard + completion timestamp + telemetry
   std::atomic<bool> isApplyingRig{false};
+  std::atomic<void*> quietWindowOwner{nullptr};
 std::atomic<juce::int64> lastRigApplyEndTicks{0};
 std::atomic<float> lastQuietWindowMs{0.0f};
 std::vector<std::unique_ptr<juce::AudioPluginInstance>> pendingReapPlugins;

@@ -95,9 +95,12 @@ bool PluginMirrorInputHandler::injectNative(void* windowHandle, int clientX, int
 
     switch (action) {
         case TouchEvent::Action::Down:
-            // Focus the editor first so its own mouse handling (capture, drags)
-            // behaves like a real click.
-            ::SetFocus(hwnd);
+            // Focus the editor on the message thread (SetFocus is thread-affined)
+            // before posting the click so capture/drag handling works reliably.
+            juce::MessageManager::callAsync([hwnd]() {
+                if (::IsWindow(hwnd) != FALSE)
+                    ::SetFocus(hwnd);
+            });
             ::PostMessage(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
             break;
         case TouchEvent::Action::Move:

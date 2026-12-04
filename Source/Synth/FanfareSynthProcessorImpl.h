@@ -386,7 +386,30 @@ public:
         t.active = false;
     }
 
+    updateSmoothersTargets(snap);
+
+    const double sr = currentSampleRate;
+    float *outL = synthBuffer.getWritePointer(0);
+    float *outR = synthBuffer.getWritePointer(1);
+
+    auto renderSegment = [&](int startSample, int count) {
+      if (count <= 0)
+        return;
+      const double lfoInc = (double)snap[ParamId::lfoRate] / sr;
+      const int lfoShape = (int)std::lround(snap[ParamId::lfoWave]);
+      for (int i = 0; i < count; ++i)
+        lfoScratch[(size_t)(startSample + i)] = (float)globalMod.stepLfo(lfoInc, lfoShape);
+      renderAllVoices(snap, outL + startSample, outR + startSample, count, sr,
+                      startSample);
+    };
+
+    int curSample = 0;
     for (const auto meta : midiMessages) {
+      const int eventSample = juce::jlimit(0, numSamples - 1, meta.samplePosition);
+      if (eventSample > curSample) {
+        renderSegment(curSample, eventSample - curSample);
+        curSample = eventSample;
+      }
       const auto msg = meta.getMessage();
       if (msg.isNoteOn()) {
         handleNoteOn(msg.getNoteNumber(), msg.getVelocity() / 127.0f, snap);
@@ -394,6 +417,10 @@ public:
         handleNoteOff(msg.getNoteNumber(), snap);
       } else if (msg.isController()) {
         handleController(msg, snap);
+        // Re-read CC-updated parameters into snapshot for immediate sub-block response
+        for (int i = 0; i < kNumParams; ++i)
+          snap.v[(size_t)i] = p[(size_t)i].load(std::memory_order_relaxed);
+        updateSmoothersTargets(snap);
       } else if (msg.isPitchWheel()) {
         pitchBend.store((msg.getPitchWheelValue() - 8192) / 8192.0f,
                         std::memory_order_relaxed);
@@ -402,29 +429,13 @@ public:
                          std::memory_order_relaxed);
       }
     }
-
-    // Re-read CC-updated parameters into snapshot for immediate block response
-    for (int i = 0; i < kNumParams; ++i)
-      snap.v[(size_t)i] = p[(size_t)i].load(std::memory_order_relaxed);
-
-    updateSmoothersTargets(snap);
-
-    const double sr = currentSampleRate;
-    const double lfoInc = (double)snap[ParamId::lfoRate] / sr;
-    const int lfoShape = (int)std::lround(snap[ParamId::lfoWave]);
-    for (int i = 0; i < numSamples; ++i)
-      lfoScratch[(size_t)i] = (float)globalMod.stepLfo(lfoInc, lfoShape);
+    if (curSample < numSamples)
+      renderSegment(curSample, numSamples - curSample);
 
     globalMod.wanderPhase +=
         (DspConfig::kVintageWanderHz * (double)numSamples) / sr;
     if (globalMod.wanderPhase >= 1.0)
       globalMod.wanderPhase -= std::floor(globalMod.wanderPhase);
-
-    float *outL = synthBuffer.getWritePointer(0);
-    float *outR = synthBuffer.getWritePointer(1);
-
-    // Advance parameter smoothers once per control sub-block during voice render
-    renderAllVoices(snap, outL, outR, numSamples, sr);
 
     processEffectsAndMaster(snap, numSamples, sr);
 
@@ -926,7 +937,8 @@ private:
   // ===== Block & sub-block voice rendering ===================================
 
   void renderAllVoices(const FanfareSynth::ParamSnapshot &s, float *outL,
-                       float *outR, int numSamples, double sr) noexcept {
+                       float *outR, int numSamples, double sr,
+                       int lfoBaseOffset = 0) noexcept {
     using namespace FanfareSynth;
     int offset = 0;
     while (offset < numSamples) {
@@ -943,16 +955,18 @@ private:
 
       for (auto &u : units) {
         if (u.active) {
-          renderVoiceSubBlock(u, s, outL + offset, outR + offset, offset,
-                              subCount, sr, curCutoff, curReso, curO1Gain,
-                              curO2Gain, curSubGain, curNoiseGain, curPwManual);
+          renderVoiceSubBlock(u, s, outL + offset, outR + offset,
+                              lfoBaseOffset + offset, subCount, sr, curCutoff,
+                              curReso, curO1Gain, curO2Gain, curSubGain,
+                              curNoiseGain, curPwManual);
         }
       }
       for (auto &t : stealTails) {
         if (t.active && t.stealFadeRemaining > 0) {
-          renderVoiceSubBlock(t, s, outL + offset, outR + offset, offset,
-                              subCount, sr, curCutoff, curReso, curO1Gain,
-                              curO2Gain, curSubGain, curNoiseGain, curPwManual);
+          renderVoiceSubBlock(t, s, outL + offset, outR + offset,
+                              lfoBaseOffset + offset, subCount, sr, curCutoff,
+                              curReso, curO1Gain, curO2Gain, curSubGain,
+                              curNoiseGain, curPwManual);
         }
       }
       offset += subCount;

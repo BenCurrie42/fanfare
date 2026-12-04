@@ -336,13 +336,15 @@ public:
         juce::ScopedLock sl(dbLock);
         if (!ensureOpen()) return;
 
-        executeSqlInternal("BEGIN TRANSACTION;");
+        if (!executeSqlInternal("BEGIN TRANSACTION;"))
+            return;
         sqlite3_stmt* stmt = nullptr;
         if (sqlite3_prepare_v2(db, getUpsertSql(), -1, &stmt, nullptr) != SQLITE_OK)
         {
             executeSqlInternal("ROLLBACK;");
             return;
         }
+        bool allRowsOk = true;
         const auto now = juce::Time::getCurrentTime();
         for (const auto& prop : obj->getProperties())
         {
@@ -360,11 +362,13 @@ public:
                 tr.cueInSeconds = (double)bo->getProperty("cueIn");
                 tr.cueOutSeconds = (double)bo->getProperty("cueOut");
                 tr.dateAdded = now;
-                bindAndStepUpsert(stmt, tr);
+                if (!bindAndStepUpsert(stmt, tr))
+                    allRowsOk = false;
             }
         }
         sqlite3_finalize(stmt);
-        executeSqlInternal("COMMIT;");
+        if (!allRowsOk || !executeSqlInternal("COMMIT;"))
+            executeSqlInternal("ROLLBACK;");
     }
 
     // --- Multi-Format Export Capabilities ---
@@ -497,7 +501,8 @@ public:
         juce::ScopedLock sl(dbLock);
         if (!ensureOpen()) return false;
 
-        executeSqlInternal("BEGIN TRANSACTION;");
+        if (!executeSqlInternal("BEGIN TRANSACTION;"))
+            return false;
         sqlite3_stmt* stmt = nullptr;
         if (sqlite3_prepare_v2(db, getUpsertSql(), -1, &stmt, nullptr) != SQLITE_OK)
         {
@@ -505,6 +510,7 @@ public:
             return false;
         }
 
+        bool allRowsOk = true;
         const auto now = juce::Time::getCurrentTime();
         for (int i = 1; i < lines.size(); ++i)
         {
@@ -528,12 +534,17 @@ public:
                 tr.playCount = tokens.size() > 11 ? tokens[11].getIntValue() : 0;
                 tr.dateAdded = now;
 
-                if (tr.filePath.isNotEmpty())
-                    bindAndStepUpsert(stmt, tr);
+                if (tr.filePath.isNotEmpty() && !bindAndStepUpsert(stmt, tr))
+                    allRowsOk = false;
             }
         }
         sqlite3_finalize(stmt);
-        return executeSqlInternal("COMMIT;");
+        if (!allRowsOk || !executeSqlInternal("COMMIT;"))
+        {
+            executeSqlInternal("ROLLBACK;");
+            return false;
+        }
+        return true;
     }
 
 private:
