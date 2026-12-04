@@ -487,10 +487,10 @@ private:
     void paintWhatsNew(juce::Graphics& g, juce::Rectangle<int> area, const Theme& t) const {
         struct Bullet { const char* title; const char* detail; };
         static constexpr Bullet kItems[] = {
-            {"MIDI Learn Overhaul & Quick Learn Fixes (v1.83)",
-             "Modeless CC Assignment window (stays open while clicking plugin knobs), Learn Ch filter, LAST CC button, conflict notices, Quick Learn burst guard, and lock-free fader/mute/swap CC handling (thanks to arinaitwedavi-art)."},
-            {"Live Mode (Ctrl+L), Window & Stage Polish (v1.83)",
-             "Live Mode & View panel toggles, single-instance focus, reopen last song, Clear Strip, cleaner exit + 2 MB log cap, dark Win frame, Stage Companion WS push, and Click FOH fallback on 2-ch interfaces (thanks to arinaitwedavi-art)."},
+            {"Live-Gig Stability, Off-Lock NAM/IR & Sample-Accurate Synths (v1.84)",
+             "Fixed wedge-recovery & Web API timeout UAF, Plugin Mirror restart, off-lock NAM/Cab IR loading, sample-accurate Poly/FM timing, LushReverb NaN guard, save-history order, and security/docs updates."},
+            {"MIDI Learn Overhaul, Live Mode & Stage Polish (v1.83)",
+             "Modeless CC Assignment window, Learn Ch filter, LAST CC, lock-free fader/mute/swap CC, Live Mode (Ctrl+L), single-instance focus, Stage Companion WS push & Click FOH fallback (thanks to arinaitwedavi-art)."},
             {"Plugin Manager, Searchable Picker, LV2 & Synth Polish (v1.82)",
              "Custom VST3/LV2 scan folders, enable/disable plugins, searchable picker with manufacturer filter, native LV2 hosting, built-in synth Minimize & Opacity, and 32-voice Poloshirt FM (ideas by maarthome)."},
             {"macOS Universal, HotelBar EP & FOH WAV Recorder (v1.8)",
