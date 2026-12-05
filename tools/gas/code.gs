@@ -22,6 +22,11 @@
  *  3. Set SHARED_SECRET below to a long random string. It is baked into the
  *     app binary (so it is NOT truly secret once shipped) — it only filters
  *     lazy scripts. Never commit it to the fanfare repo.
+ *  3b. Set NOTIFY_EMAIL below to where per-submission alerts should go.
+ *     MailApp adds an "send email as you" scope: after pasting, Run any
+ *     function once in the editor and re-complete the OAuth consent, then
+ *     redeploy. Consumer-account email quota is ~100/day; this script caps
+ *     itself at MAX_NOTIFY_PER_DAY (20) as a mail-bomb guard.
  *  4. Save, then Deploy -> New deployment -> gear icon -> "Web app".
  *     - Execute as: Me
  *     - Who has access: Anyone
@@ -39,6 +44,9 @@
 
 // === CONFIG ================================================================
 const SHARED_SECRET = 'CHANGE_ME_set_a_long_random_string';
+const NOTIFY_EMAIL = 'CHANGE_ME_set_your_email';   // per-submission notification
+const MAX_NOTIFY_PER_DAY = 20;   // mail-bomb guard: sheet always records,
+                                 // only the EMAILS are capped
 const MAX_NOTE_LEN = 1000;
 const MAX_FIELD_LEN = 120;
 const MAX_PER_GUID_PER_HOUR = 5;
@@ -100,6 +108,7 @@ function doPost(e) {
     const sheet = ss.getSheetByName(tab) || ss.insertSheet(tab);
     sheet.appendRow([new Date().toISOString(), type, appVersion, maker, model,
                      note, guid]);
+    notify_(type, appVersion, maker, model, note, guid);
     return json_({ ok: true });
   } catch (err) {
     return json_({ ok: false, error: 'server' }, 500);
@@ -116,6 +125,38 @@ function doGet() {
 
 function clip_(v, n) {
   return String(v == null ? '' : v).slice(0, n);
+}
+
+// Email notification per ACCEPTED submission. Auth failures, honeypot drops,
+// rate-limited and deduped submissions never reach here, so attackers who
+// extract the secret cannot flood the inbox beyond MAX_NOTIFY_PER_DAY/day.
+// Email failure must never fail the submission itself -> swallow everything.
+function notify_(type, appVersion, maker, model, note, guid) {
+  try {
+    const cache = CacheService.getScriptCache();
+    const dayKey = 'notify:' + Utilities.formatDate(new Date(), 'UTC', 'yyyyMMdd');
+    const sent = Number(cache.get(dayKey) || 0);
+    if (sent >= MAX_NOTIFY_PER_DAY) return;
+    cache.put(dayKey, String(sent + 1), 86400);
+    const label = (type === 'feature_request') ? 'feature request'
+                                               : 'controller suggestion';
+    const subject = 'Fanfare ' + label +
+        (maker ? ': ' + maker + (model ? ' ' + model : '') : '');
+    MailApp.sendEmail({
+      to: NOTIFY_EMAIL,
+      subject: subject,
+      textBody: 'Type:  ' + type +
+          '\nApp:   ' + (appVersion || '?') +
+          '\nMaker: ' + (maker || '-') +
+          '\nModel: ' + (model || '-') +
+          '\nNote:  ' + (note || '(none)') +
+          '\nGUID:  ' + (guid || '-') +
+          (sent + 1 >= MAX_NOTIFY_PER_DAY
+              ? '\n\n(daily notification cap reached; further submissions '
+                + 'today are in the spreadsheet but will not email)'
+              : '')
+    });
+  } catch (_) {}
 }
 
 function json_(obj, code) {
