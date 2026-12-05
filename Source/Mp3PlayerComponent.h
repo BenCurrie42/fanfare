@@ -65,8 +65,6 @@ public:
         };
         addAndMakeVisible(modeBackingBtn);
 
-        initBackingTrackControls();
-
         // 1. Preset Playlist Banks (1..6)
         for (int i = 0; i < 6; ++i) {
             auto btn = std::make_unique<BankButton>();
@@ -460,6 +458,7 @@ public:
 
         updateBankButtonsState();
         updateTrackUI();
+        initBackingTrackControls();
         startTimerHz(20);
     }
 
@@ -1093,7 +1092,7 @@ public:
         // Preset Playlist Banks Row (6 buttons)
         auto bankRow = area.removeFromTop(26);
         int bankW = bankRow.getWidth() / 6;
-        for (int i = 0; i < 6; ++i) {
+        for (size_t i = 0; i < bankButtons.size(); ++i) {
             bankButtons[i]->setBounds(bankRow.removeFromLeft(bankW).reduced(2));
         }
 
