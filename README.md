@@ -8,7 +8,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20Universal-blue.svg)](https://github.com/openrig-host/fanfare/releases)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
 
-A rack-based Windows & macOS VST3 / AudioUnit host and MIDI router for playing live. It's completely free - forever - and worth every penny.
+A mixer-based Windows & macOS VST3 / AudioUnit host and MIDI router for playing live. **Always free, and worth every penny.**
 
 [Download](#download) · [Audio Demos](#hear-the-built-in-synths-b3-rhodes-and-wurli) · [Getting Started](GETTING_STARTED.md) · [Features](#features) · [How It Works](#how-it-works) · [VST3 Plugins](#vst3-plugins) · [Make It Yours](#make-it-yours)
 
@@ -61,7 +61,7 @@ Fanfare is a native **Windows & macOS** live-performance host built around a rea
 
 ### Precision MIDI & Keyboard Control
 
-- **Knows your keyboard out of the box.** Pick from 65+ built-in Manufacturer/Keyboard CC templates so every knob and fader is named automatically, and hardware drawbars drive the Doo-B Organ directly.
+- **Knows your keyboard out of the box.** Pick from 75+ built-in Manufacturer/Keyboard CC templates (Yamaha CK/YC/Montage/Reface, Roland RD-2000/A-88MKII, Korg Nautilus/nanoKONTROL, Kurzweil K2700/Forte, Arturia KeyLab, Nektar, Nord, Novation, Behringer, and more) so every knob and fader is named automatically, and hardware drawbars drive the Doo-B Organ directly.
 - **Per-strip MIDI processors.** Key-range splits, transpose, arpeggiators, octave harmonizers, and 8-pad WAV sample triggers stay locked to each strip.
 - **Smart CC routing & learn.** Per-slot MIDI channel filtering, arm-then-wiggle CC learn, and latching switch mode for mutes, parameters, or A/B instrument swaps so your mod wheel only hits the sound you intend.
 - **Hardware synths welcome.** Any strip slot can send filtered MIDI out to an external hardware module instead of hosting a plugin.
@@ -72,6 +72,7 @@ Fanfare is a native **Windows & macOS** live-performance host built around a rea
 - **No stuck notes.** Panic kills all MIDI within one audio block, and instrument swaps fade the old sound while releasing held notes cleanly.
 - **Tablet Stage HUD & Remote Control.** Built-in web server lets any phone or tablet on your Wi-Fi switch songs/scenes, ride touch faders and mutes, control break music, and even interact with plugin UIs remotely via Plugin Mirror.
 - **24-bit Mains WAV Recorder.** Lock-free, one-click recording straight off the FOH main bus so you can capture every gig, rehearsal, or soundcheck without a separate DAW.
+- **One ~15 MB standalone executable.** All 4 onboard synths, strip DSP, 75+ controller templates, offline manual, and tablet HUD live inside a single portable ~15 MB `.exe` (or universal macOS `.app`) with zero external DLLs or bloat.
 - **Break music & IEM click built in.** Dual-deck MP3 player with Xfade play/pause, playlists, BPM sync, YouTube grab, and cue trimming, plus an IEM-only click/count-in with MIDI Learn.
 
 **It's not a DAW. It's built to perform with you.**
@@ -85,7 +86,7 @@ Fanfare is a native **Windows & macOS** live-performance host built around a rea
    - **macOS (New in v1.8!):** Grab the **Universal (`arm64` Apple Silicon + `x86_64` Intel)** `Fanfare.app` bundle from **[GitHub Releases](https://github.com/openrig-host/fanfare/releases/latest)** and drop it into Applications or your Desktop.
      - **First-launch Gatekeeper note:** Because the GitHub release isn't Apple-notarized, macOS may say *"Fanfare cannot be opened because Apple cannot check it for malicious software."* To allow it: **Right-click (or Control-click) `Fanfare.app` → Open → Open**, or open **System Settings → Privacy & Security → Open Anyway**.
      - **macOS Microphone Authorization:** macOS requires explicit Microphone permission before any audio app can receive audio from your USB audio interface (for `Monitor In` or full-duplex CoreAudio). Click **Allow** when macOS prompts *"Fanfare would like to access the microphone."* If you clicked Don't Allow or never saw the prompt, go to **System Settings → Privacy & Security → Microphone** and toggle **Fanfare** ON, then relaunch.
-2. **Set up audio, MIDI & your keyboard CC map.** From the Startup Welcome screen or **`Rig → Audio & MIDI settings...`**, pick your **ASIO** driver (Windows) or **CoreAudio** interface (macOS) and enable your MIDI controller. Then click **`Keyboard CC maps...`** (or **`Rig → Controller profile...`**) to pick from **65+ built-in keyboard & controller templates** (Yamaha CK/YC, Arturia KeyLab, Nektar, Nord, Novation, Korg, Behringer, and more): every knob and fader is named automatically, and keyboards with a 9-drawbar row immediately control the **Doo-B Organ**.
+2. **Set up audio, MIDI & your keyboard CC map.** From the Startup Welcome screen or **`Rig → Audio & MIDI settings...`**, pick your **ASIO** driver (Windows) or **CoreAudio** interface (macOS) and enable your MIDI controller. Then click **`Keyboard CC maps...`** (or **`Rig → Controller profile...`**) to pick from **75+ built-in keyboard & controller templates** (Yamaha CK/YC/Montage/Reface, Roland RD-2000/A-88MKII, Korg Nautilus/nanoKONTROL, Kurzweil K2700/Forte, Arturia KeyLab, Nektar, Nord, Novation, Behringer, and more): every knob and fader is named automatically, and keyboards with a 9-drawbar row immediately control the **Doo-B Organ**.
 3. **Load a song or fill a slot.** Pick a recent song on the Welcome screen, double-click a song in the left **Songs** sidebar, or click **`+`** on any channel strip slot to load a VST3 / AU plugin or any of Fanfare's 4 built-in instruments (**Doo-B Organ**, **HotelBar Electric Piano**, **Hairspray**, **Poloshirt FM**).
 4. **Set key ranges and MIDI mappings.** Open the strip **`...`** menu for **Note range & transpose**, or click **`CC`** to open the CC Assignment Manager and apply your global **Controller Profile**.
 
@@ -98,7 +99,7 @@ Fanfare is a native **Windows & macOS** live-performance host built around a rea
 *Huge thanks to [@scottanious](https://github.com/scottanious/fanfare) for tracking down and fixing the macOS VST3 loading deadlock and Audio Unit window/bus issues in [PR #4](https://github.com/openrig-host/fanfare/pull/4)!*
 
 - **Per-Strip Solo & Deck Transport Icons:** Press **`S`** on any channel strip (or the `S` hotkey on the focused strip) to solo it instantaneously without altering mute groups or saving solo state; solo-cut strips show an amber rim, and the MP3 decks now use universal play (`►`), pause (`❚❚`), and stop (`■`) icons matching the tablet HUD.
-- **Controller Template Library & B3 Drawbar Awareness:** Start from 65+ built-in keyboard CC templates (Yamaha CK/YC, Arturia KeyLab, Nektar, Nord, Novation Launchkey, Korg nanoKONTROL, BCF2000, and more, plus user drop-in `.json` templates) in `Rig → Controller profile...`. Templates with a 9-drawbar row also teach the **Doo-B Organ** `Auto` CC mode to follow your board's physical sliders directly.
+- **Controller Template Library & B3 Drawbar Awareness:** Start from 75+ built-in keyboard CC templates (Yamaha CK/YC/Montage/Reface, Roland RD-2000/A-88MKII, Korg Nautilus/nanoKONTROL, Kurzweil K2700/Forte, Arturia KeyLab, Nektar, Nord, Novation Launchkey, Behringer BCF2000, and more, plus user drop-in `.json` templates) in `Rig → Controller profile...`. Templates with a 9-drawbar row also teach the **Doo-B Organ** `Auto` CC mode to follow your board's physical sliders directly.
 - **Optional Feedback Pipe:** `Suggest a controller...` (in the Controller Profile editor) and `Send a feature request...` (on the About screen) let you send one-way feedback without leaving Fanfare, with offline spooling and a remote kill switch (see `docs/privacy.html`).
 - **Stage & Utility Polish:**
   - **MP3 Home-Strip Play/Pause:** Click the home-strip MP3 badge to Play/Resume or Pause with a smooth fade-out over your current `Xfade` duration (`Cut` pauses immediately); right-click still opens the MP3 player.
