@@ -1,0 +1,296 @@
+{
+ "schema": 1,
+ "id": "novation-launch-control-xl-3",
+ "make": "Novation",
+ "model": "Novation Launch Control XL 3",
+ "kind": "controller",
+ "mode": "Mode 16, the fixed default mode, on MIDI channel 16 — the one mode every unit ha",
+ "channel": 16,
+ "match": {
+  "ports": [
+   "lcxl\\s*3"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Encoder 1",
+   "type": "encoder",
+   "cc": 13
+  },
+  {
+   "name": "Encoder 2",
+   "type": "encoder",
+   "cc": 14
+  },
+  {
+   "name": "Encoder 3",
+   "type": "encoder",
+   "cc": 15
+  },
+  {
+   "name": "Encoder 4",
+   "type": "encoder",
+   "cc": 16
+  },
+  {
+   "name": "Encoder 5",
+   "type": "encoder",
+   "cc": 17
+  },
+  {
+   "name": "Encoder 6",
+   "type": "encoder",
+   "cc": 18
+  },
+  {
+   "name": "Encoder 7",
+   "type": "encoder",
+   "cc": 19
+  },
+  {
+   "name": "Encoder 8",
+   "type": "encoder",
+   "cc": 20
+  },
+  {
+   "name": "Encoder 9",
+   "type": "encoder",
+   "cc": 21
+  },
+  {
+   "name": "Encoder 10",
+   "type": "encoder",
+   "cc": 22
+  },
+  {
+   "name": "Encoder 11",
+   "type": "encoder",
+   "cc": 23
+  },
+  {
+   "name": "Encoder 12",
+   "type": "encoder",
+   "cc": 24
+  },
+  {
+   "name": "Encoder 13",
+   "type": "encoder",
+   "cc": 25
+  },
+  {
+   "name": "Encoder 14",
+   "type": "encoder",
+   "cc": 26
+  },
+  {
+   "name": "Encoder 15",
+   "type": "encoder",
+   "cc": 27
+  },
+  {
+   "name": "Encoder 16",
+   "type": "encoder",
+   "cc": 28
+  },
+  {
+   "name": "Encoder 17",
+   "type": "encoder",
+   "cc": 29
+  },
+  {
+   "name": "Encoder 18",
+   "type": "encoder",
+   "cc": 30
+  },
+  {
+   "name": "Encoder 19",
+   "type": "encoder",
+   "cc": 31
+  },
+  {
+   "name": "Encoder 20",
+   "type": "encoder",
+   "cc": 32
+  },
+  {
+   "name": "Encoder 21",
+   "type": "encoder",
+   "cc": 33
+  },
+  {
+   "name": "Encoder 22",
+   "type": "encoder",
+   "cc": 34
+  },
+  {
+   "name": "Encoder 23",
+   "type": "encoder",
+   "cc": 35
+  },
+  {
+   "name": "Encoder 24",
+   "type": "encoder",
+   "cc": 36
+  },
+  {
+   "name": "Fader 1",
+   "type": "fader",
+   "cc": 5
+  },
+  {
+   "name": "Fader 2",
+   "type": "fader",
+   "cc": 6
+  },
+  {
+   "name": "Fader 3",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Fader 4",
+   "type": "fader",
+   "cc": 8
+  },
+  {
+   "name": "Fader 5",
+   "type": "fader",
+   "cc": 9
+  },
+  {
+   "name": "Fader 6",
+   "type": "fader",
+   "cc": 10
+  },
+  {
+   "name": "Fader 7",
+   "type": "fader",
+   "cc": 11
+  },
+  {
+   "name": "Fader 8",
+   "type": "fader",
+   "cc": 12
+  },
+  {
+   "name": "Btn 1",
+   "type": "button",
+   "cc": 37
+  },
+  {
+   "name": "Btn 2",
+   "type": "button",
+   "cc": 38
+  },
+  {
+   "name": "Btn 3",
+   "type": "button",
+   "cc": 39
+  },
+  {
+   "name": "Btn 4",
+   "type": "button",
+   "cc": 40
+  },
+  {
+   "name": "Btn 5",
+   "type": "button",
+   "cc": 41
+  },
+  {
+   "name": "Btn 6",
+   "type": "button",
+   "cc": 42
+  },
+  {
+   "name": "Btn 7",
+   "type": "button",
+   "cc": 43
+  },
+  {
+   "name": "Btn 8",
+   "type": "button",
+   "cc": 44
+  },
+  {
+   "name": "Btn 9",
+   "type": "button",
+   "cc": 45
+  },
+  {
+   "name": "Btn 10",
+   "type": "button",
+   "cc": 46
+  },
+  {
+   "name": "Btn 11",
+   "type": "button",
+   "cc": 47
+  },
+  {
+   "name": "Btn 12",
+   "type": "button",
+   "cc": 48
+  },
+  {
+   "name": "Btn 13",
+   "type": "button",
+   "cc": 49
+  },
+  {
+   "name": "Btn 14",
+   "type": "button",
+   "cc": 50
+  },
+  {
+   "name": "Btn 15",
+   "type": "button",
+   "cc": 51
+  },
+  {
+   "name": "Btn 16",
+   "type": "button",
+   "cc": 52
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Launch Control XL 3 appendix — Default Mode (16) parameters (Novation user guide)",
+   "url": "https://userguides.novationmusic.com/hc/en-gb/articles/26260540230162-Launch-Control-XL-3-appendix",
+   "note": "Mode 16 cannot be edited; it sends CCs on MIDI channel 16: encoder rows CC 13–20, 21–28, 29–36; faders CC 5–12; button rows CC 37–44 and 45–52 (diagram)"
+  },
+  {
+   "title": "Using Custom Modes on the Launch Control XL 3 (Novation user guide)",
+   "url": "https://userguides.novationmusic.com/hc/en-gb/articles/26190535820562-Using-Custom-Modes-on-the-Launch-Control-XL-3",
+   "note": "press Mode: the 16 buttons pick the mode; \"you can't edit mode 16, it's a default set of values\"; custom modes 1–15 are edited in Novation Components"
+  },
+  {
+   "title": "Launch Control XL 3 programmer's standalone (MIDI) mode (Novation)",
+   "url": "https://userguides.novationmusic.com/hc/en-gb/articles/27840433730450-Launch-Control-XL-3-programmer-s-standalone-MIDI-mode",
+   "note": "powers up into standalone mode; Page, Track, Record, Play, Solo/Arm and Mute/Select are unused there; Shift and Mode open menus; everything else follows the custom mode"
+  },
+  {
+   "title": "Launch Control XL 3 programmer's DAW mode (Novation)",
+   "url": "https://userguides.novationmusic.com/hc/en-gb/articles/27840466544402-Launch-Control-XL-3-programmer-s-DAW-mode",
+   "note": "encoders are absolute by default (relative per row is a DAW-mode option); DAW mode lives on the DAW interface only; LED colour messages are DAW-mode"
+  },
+  {
+   "title": "MIDI on Launch Control XL 3 and Controlling your DAW with the Launch Control XL 3 (Novation)",
+   "url": "https://userguides.novationmusic.com/hc/en-gb/articles/26190532073234-Controlling-your-DAW-with-the-Launch-Control-XL-3",
+   "note": "two USB interfaces: MIDI (custom modes) and DAW; macOS port names shown as \"LCXL3 1 MIDI Out\" / \"LCXL3 1 DAW Out\" (plus \"To DIN Out\" ports), Windows second interface \"MIDIIN2\""
+  },
+  {
+   "title": "Launch Control XL 3's Specifications (Novation)",
+   "url": "https://userguides.novationmusic.com/hc/en-gb/articles/26190536231570-Launch-Control-XL-3-s-Specifications",
+   "note": "24 encoders with RGB LEDs, eight 60 mm faders, 16 buttons (two under each fader), Page ▲▼, Track ◀▶, Record, Play, Shift, Mode, OLED screen; 250 × 239 mm"
+  },
+  {
+   "title": "Ableton Live 12 MIDI Remote Script Launch_Control_XL_3 (decompiled; non-official)",
+   "url": "https://github.com/gluon/AbletonLive12_MIDIRemoteScripts/blob/main/Launch_Control_XL_3/__init__.py",
+   "note": "USB model names \"LCXL3 1\" … \"LCXL3 8\""
+  }
+ ]
+}

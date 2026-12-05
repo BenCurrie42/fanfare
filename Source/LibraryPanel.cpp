@@ -128,7 +128,10 @@ void LibraryList::moveItemToFolder(const juce::File &file, const juce::String &t
 
   juce::File destFile = targetDir.getChildFile(file.getFileName());
   if (file != destFile) {
-    file.moveFileTo(destFile);
+    if (file.moveFileTo(destFile)) {
+      if (onItemMoved)
+        onItemMoved(file, destFile);
+    }
     refresh();
   }
 }
@@ -531,6 +534,11 @@ LibraryPanel::LibraryPanel() {
   setupsList->onDiagnoseRequested = [this](const juce::File &f) {
     if (onDiagnoseSetup)
       onDiagnoseSetup(f);
+  };
+  setupsList->onItemMoved = [this](const juce::File &oldFile,
+                                   const juce::File &newFile) {
+    if (onSetupMoved)
+      onSetupMoved(oldFile, newFile);
   };
   addChildComponent(setupsList.get());
 

@@ -1,0 +1,176 @@
+{
+ "schema": 1,
+ "make": "Nektar",
+ "model": "Impact LX49/61/88",
+ "kind": "controller",
+ "channel": 0,
+ "match": {
+  "ports": [
+   "impact\\s*lx(49|61|88)\\b"
+  ]
+ },
+ "invert": false,
+ "verified": true,
+ "notes": "Original LX series (c)2014 manual. LX61+ / LX88+ are later models and may differ. B9 = CC65 on all presets by convention.",
+ "id": "nektar-impact-lx-preset4-learn-friendly",
+ "mode": "User Preset 4 - Learn Friendly 1 (buttons toggle)",
+ "controls": [
+  {
+   "name": "F1",
+   "type": "fader",
+   "cc": 80
+  },
+  {
+   "name": "F2",
+   "type": "fader",
+   "cc": 81
+  },
+  {
+   "name": "F3",
+   "type": "fader",
+   "cc": 82
+  },
+  {
+   "name": "F4",
+   "type": "fader",
+   "cc": 83
+  },
+  {
+   "name": "F5",
+   "type": "fader",
+   "cc": 85
+  },
+  {
+   "name": "F6",
+   "type": "fader",
+   "cc": 86
+  },
+  {
+   "name": "F7",
+   "type": "fader",
+   "cc": 87
+  },
+  {
+   "name": "F8",
+   "type": "fader",
+   "cc": 88
+  },
+  {
+   "name": "F9",
+   "type": "fader",
+   "cc": 3
+  },
+  {
+   "name": "B1",
+   "type": "button",
+   "cc": 66,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "B2",
+   "type": "button",
+   "cc": 67,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "B3",
+   "type": "button",
+   "cc": 68,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "B4",
+   "type": "button",
+   "cc": 69,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "B5",
+   "type": "button",
+   "cc": 98,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "B6",
+   "type": "button",
+   "cc": 99,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "B7",
+   "type": "button",
+   "cc": 100,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "B8",
+   "type": "button",
+   "cc": 101,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "B9",
+   "type": "button",
+   "cc": 65,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "K1",
+   "type": "knob",
+   "cc": 89
+  },
+  {
+   "name": "K2",
+   "type": "knob",
+   "cc": 90
+  },
+  {
+   "name": "K3",
+   "type": "knob",
+   "cc": 96
+  },
+  {
+   "name": "K4",
+   "type": "knob",
+   "cc": 97
+  },
+  {
+   "name": "K5",
+   "type": "knob",
+   "cc": 116
+  },
+  {
+   "name": "K6",
+   "type": "knob",
+   "cc": 117
+  },
+  {
+   "name": "K7",
+   "type": "knob",
+   "cc": 118
+  },
+  {
+   "name": "K8",
+   "type": "knob",
+   "cc": 119
+  }
+ ],
+ "drawbars9": [
+  80,
+  81,
+  82,
+  83,
+  85,
+  86,
+  87,
+  88,
+  3
+ ],
+ "sources": [
+  {
+   "title": "Nektar Impact LX49/61/88 User Guide (EN), pp. 28-32",
+   "url": "https://www.nektartech.com",
+   "note": "user-supplied PDF, manual-verified 2026-12-04"
+  }
+ ]
+}

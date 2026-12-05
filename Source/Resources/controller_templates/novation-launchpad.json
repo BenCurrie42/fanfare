@@ -1,0 +1,426 @@
+{
+ "schema": 1,
+ "id": "novation-launchpad",
+ "make": "Novation",
+ "model": "Novation Launchpad",
+ "kind": "controller",
+ "mode": "Imported from QLC+. The messages are what its community profile lists; nobody ha",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "^launchpad(\\s+(midi|port))*(\\s+\\d+)?$"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Btn Up Button",
+   "type": "button",
+   "cc": 104
+  },
+  {
+   "name": "Btn Down Button",
+   "type": "button",
+   "cc": 105
+  },
+  {
+   "name": "Btn Left Button",
+   "type": "button",
+   "cc": 106
+  },
+  {
+   "name": "Btn Right Button",
+   "type": "button",
+   "cc": 107
+  },
+  {
+   "name": "Btn Session Button",
+   "type": "button",
+   "cc": 108
+  },
+  {
+   "name": "Btn User 1 Button",
+   "type": "button",
+   "cc": 109
+  },
+  {
+   "name": "Btn User 2 Button",
+   "type": "button",
+   "cc": 110
+  },
+  {
+   "name": "Btn Mixer Button",
+   "type": "button",
+   "cc": 111
+  },
+  {
+   "name": "Btn Button 1-1",
+   "type": "button",
+   "note": 0
+  },
+  {
+   "name": "Btn Button 2-1",
+   "type": "button",
+   "note": 1
+  },
+  {
+   "name": "Btn Button 3-1",
+   "type": "button",
+   "note": 2
+  },
+  {
+   "name": "Btn Button 4-1",
+   "type": "button",
+   "note": 3
+  },
+  {
+   "name": "Btn Button 5-1",
+   "type": "button",
+   "note": 4
+  },
+  {
+   "name": "Btn Button 6-1",
+   "type": "button",
+   "note": 5
+  },
+  {
+   "name": "Btn Button 7-1",
+   "type": "button",
+   "note": 6
+  },
+  {
+   "name": "Btn Button 8-1",
+   "type": "button",
+   "note": 7
+  },
+  {
+   "name": "Btn Button 9-1",
+   "type": "button",
+   "note": 8
+  },
+  {
+   "name": "Btn Button 1-2",
+   "type": "button",
+   "note": 16
+  },
+  {
+   "name": "Btn Button 2-2",
+   "type": "button",
+   "note": 17
+  },
+  {
+   "name": "Btn Button 3-2",
+   "type": "button",
+   "note": 18
+  },
+  {
+   "name": "Btn Button 4-2",
+   "type": "button",
+   "note": 19
+  },
+  {
+   "name": "Btn Button 5-2",
+   "type": "button",
+   "note": 20
+  },
+  {
+   "name": "Btn Button 6-2",
+   "type": "button",
+   "note": 21
+  },
+  {
+   "name": "Btn Button 7-2",
+   "type": "button",
+   "note": 22
+  },
+  {
+   "name": "Btn Button 8-2",
+   "type": "button",
+   "note": 23
+  },
+  {
+   "name": "Btn Button 9-2",
+   "type": "button",
+   "note": 24
+  },
+  {
+   "name": "Btn Button 1-3",
+   "type": "button",
+   "note": 32
+  },
+  {
+   "name": "Btn Button 2-3",
+   "type": "button",
+   "note": 33
+  },
+  {
+   "name": "Btn Button 3-3",
+   "type": "button",
+   "note": 34
+  },
+  {
+   "name": "Btn Button 4-3",
+   "type": "button",
+   "note": 35
+  },
+  {
+   "name": "Btn Button 5-3",
+   "type": "button",
+   "note": 36
+  },
+  {
+   "name": "Btn Button 6-3",
+   "type": "button",
+   "note": 37
+  },
+  {
+   "name": "Btn Button 7-3",
+   "type": "button",
+   "note": 38
+  },
+  {
+   "name": "Btn Button 8-3",
+   "type": "button",
+   "note": 39
+  },
+  {
+   "name": "Btn Button 9-3",
+   "type": "button",
+   "note": 40
+  },
+  {
+   "name": "Btn Button 1-4",
+   "type": "button",
+   "note": 48
+  },
+  {
+   "name": "Btn Button 2-4",
+   "type": "button",
+   "note": 49
+  },
+  {
+   "name": "Btn Button 3-4",
+   "type": "button",
+   "note": 50
+  },
+  {
+   "name": "Btn Button 4-4",
+   "type": "button",
+   "note": 51
+  },
+  {
+   "name": "Btn Button 5-4",
+   "type": "button",
+   "note": 52
+  },
+  {
+   "name": "Btn Button 6-4",
+   "type": "button",
+   "note": 53
+  },
+  {
+   "name": "Btn Button 7-4",
+   "type": "button",
+   "note": 54
+  },
+  {
+   "name": "Btn Button 8-4",
+   "type": "button",
+   "note": 55
+  },
+  {
+   "name": "Btn Button 9-4",
+   "type": "button",
+   "note": 56
+  },
+  {
+   "name": "Btn Button 1-5",
+   "type": "button",
+   "note": 64
+  },
+  {
+   "name": "Btn Button 2-5",
+   "type": "button",
+   "note": 65
+  },
+  {
+   "name": "Btn Button 3-5",
+   "type": "button",
+   "note": 66
+  },
+  {
+   "name": "Btn Button 4-5",
+   "type": "button",
+   "note": 67
+  },
+  {
+   "name": "Btn Button 5-5",
+   "type": "button",
+   "note": 68
+  },
+  {
+   "name": "Btn Button 6-5",
+   "type": "button",
+   "note": 69
+  },
+  {
+   "name": "Btn Button 7-5",
+   "type": "button",
+   "note": 70
+  },
+  {
+   "name": "Btn Button 8-5",
+   "type": "button",
+   "note": 71
+  },
+  {
+   "name": "Btn Button 9-5",
+   "type": "button",
+   "note": 72
+  },
+  {
+   "name": "Btn Button 1-6",
+   "type": "button",
+   "note": 80
+  },
+  {
+   "name": "Btn Button 2-6",
+   "type": "button",
+   "note": 81
+  },
+  {
+   "name": "Btn Button 3-6",
+   "type": "button",
+   "note": 82
+  },
+  {
+   "name": "Btn Button 4-6",
+   "type": "button",
+   "note": 83
+  },
+  {
+   "name": "Btn Button 5-6",
+   "type": "button",
+   "note": 84
+  },
+  {
+   "name": "Btn Button 6-6",
+   "type": "button",
+   "note": 85
+  },
+  {
+   "name": "Btn Button 7-6",
+   "type": "button",
+   "note": 86
+  },
+  {
+   "name": "Btn Button 8-6",
+   "type": "button",
+   "note": 87
+  },
+  {
+   "name": "Btn Button 9-6",
+   "type": "button",
+   "note": 88
+  },
+  {
+   "name": "Btn Button 1-7",
+   "type": "button",
+   "note": 96
+  },
+  {
+   "name": "Btn Button 2-7",
+   "type": "button",
+   "note": 97
+  },
+  {
+   "name": "Btn Button 3-7",
+   "type": "button",
+   "note": 98
+  },
+  {
+   "name": "Btn Button 4-7",
+   "type": "button",
+   "note": 99
+  },
+  {
+   "name": "Btn Button 5-7",
+   "type": "button",
+   "note": 100
+  },
+  {
+   "name": "Btn Button 6-7",
+   "type": "button",
+   "note": 101
+  },
+  {
+   "name": "Btn Button 7-7",
+   "type": "button",
+   "note": 102
+  },
+  {
+   "name": "Btn Button 8-7",
+   "type": "button",
+   "note": 103
+  },
+  {
+   "name": "Btn Button 9-7",
+   "type": "button",
+   "note": 104
+  },
+  {
+   "name": "Btn Button 1-8",
+   "type": "button",
+   "note": 112
+  },
+  {
+   "name": "Btn Button 2-8",
+   "type": "button",
+   "note": 113
+  },
+  {
+   "name": "Btn Button 3-8",
+   "type": "button",
+   "note": 114
+  },
+  {
+   "name": "Btn Button 4-8",
+   "type": "button",
+   "note": 115
+  },
+  {
+   "name": "Btn Button 5-8",
+   "type": "button",
+   "note": 116
+  },
+  {
+   "name": "Btn Button 6-8",
+   "type": "button",
+   "note": 117
+  },
+  {
+   "name": "Btn Button 7-8",
+   "type": "button",
+   "note": 118
+  },
+  {
+   "name": "Btn Button 8-8",
+   "type": "button",
+   "note": 119
+  },
+  {
+   "name": "Btn Button 9-8",
+   "type": "button",
+   "note": 120
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "QLC+ input profile Novation-Launchpad.qxi (non-official)",
+   "url": "https://github.com/mcallegari/qlcplus/blob/6ed78ed0a697aaa48b1428271e004b22327e5be3/resources/inputprofiles/Novation-Launchpad.qxi",
+   "note": "community profile by Maikel Boerebach+Jan Fries; Apache-2.0; numbers read from QLC+ channel numbers, not checked by this project"
+  }
+ ]
+}

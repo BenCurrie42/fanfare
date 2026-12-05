@@ -136,6 +136,7 @@ private:
   juce::TextButton slotBtns[3];
   juce::TextButton editGuiBtns[3];
   juce::TextButton bypassButton;
+  juce::TextButton soloButton{"S"};
   juce::TextButton ccButton;
   juce::TextButton noteRangeButton;
   juce::TextButton customizeButton;
@@ -149,6 +150,7 @@ private:
   juce::TextButton expandBtn{"+"};
   juce::TextButton collapseBtn{"-"};
   juce::TextButton collapsedMuteBtn{"M"};
+  juce::TextButton collapsedSoloBtn{"S"};
 
   juce::TextButton fohRoutingBtn;
   juce::TextButton iemRoutingBtn;
@@ -184,7 +186,17 @@ private:
         repaint();
       }
     }
+    void mouseDown(const juce::MouseEvent &e) override {
+      if (e.mods.isPopupMenu()) {
+        if (onRightClick)
+          onRightClick();
+        return;
+      }
+      juce::Button::mouseDown(e);
+    }
     void paintButton(juce::Graphics &g, bool isOver, bool isDown) override;
+
+    std::function<void()> onRightClick;
 
   private:
     int trackCount = 0;
@@ -208,6 +220,8 @@ private:
   float prevRight = -1.0f;
   juce::StringArray prevSlotNames;
   bool prevBypassed = false;
+  bool prevSoloed = false;
+  bool prevSoloCut = false;
   bool prevFohEnabled = false;
   bool prevIemEnabled = false;
   float prevIemOffset = -1.0f;

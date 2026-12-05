@@ -1,0 +1,51 @@
+{
+ "schema": 1,
+ "id": "korg-nanokey2",
+ "make": "KORG",
+ "model": "Korg nanoKEY2",
+ "kind": "controller",
+ "mode": "Factory settings. KORG does not print the factory Global MIDI channel; channel 1",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "nanokey\\s*2"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Strip Pitch −/+",
+   "type": "strip",
+   "pitchbend": true
+  },
+  {
+   "name": "Btn MOD",
+   "type": "button",
+   "cc": 1
+  },
+  {
+   "name": "Btn SUSTAIN",
+   "type": "button",
+   "cc": 64
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "nanoKEY2 Parameter Guide (KORG)",
+   "url": "https://www.korg.com/us/support/download/manual/0/156/1910/",
+   "note": "factory settings: SUSTAIN button = CC 64, MOD button = CC 1 (momentary or toggle, on/off values editable); PITCH−/PITCH+ send pitch bend that returns to centre on release; keyboard, pitch, mod and sustain all transmit on the Global MIDI channel"
+  },
+  {
+   "title": "nanoKEY2 MIDI Implementation v1.00 (KORG)",
+   "url": "https://www.korg.com/us/support/download/manual/0/156/2709/",
+   "note": "transmits note on/off (keyboard; note-off velocity 64), control change (MOD, SUSTAIN), pitch bend (PITCH buttons)"
+  },
+  {
+   "title": "nanoKEY2 Owner's Manual (KORG)",
+   "url": "https://www.korg.com/us/support/download/manual/0/156/1909/",
+   "note": "ports: Mac \"nanoKEY2 KEYBOARD\" (in) / \"nanoKEY2 CTRL\" (out), Windows \"nanoKEY2\", with the KORG driver \"nanoKEY2 1 KEYBOARD\" / \"nanoKEY2 1 CTRL\"; OCT−/OCT+ shift ±4 octaves; 325 × 83 × 13 mm"
+  }
+ ]
+}

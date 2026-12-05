@@ -1,0 +1,153 @@
+{
+ "schema": 1,
+ "id": "samson-graphite-preset1",
+ "make": "Samson",
+ "model": "Graphite (49/61/88)",
+ "kind": "controller",
+ "channel": 0,
+ "match": {
+  "ports": [
+   "graphite"
+  ]
+ },
+ "mode": "Preset 1 - default generic MIDI mode",
+ "notes": "Sliders CC7 (volume), encoders CC10 (pan); Qwen doc says each control spans all 16 MIDI channels - verify channel behaviour. 9th slider (master) assumed CC7 like the others.",
+ "controls": [
+  {
+   "name": "Slider 1",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Slider 2",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Slider 3",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Slider 4",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Slider 5",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Slider 6",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Slider 7",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Slider 8",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Slider 9 (master)",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Encoder 1",
+   "type": "knob",
+   "cc": 10
+  },
+  {
+   "name": "Encoder 2",
+   "type": "knob",
+   "cc": 10
+  },
+  {
+   "name": "Encoder 3",
+   "type": "knob",
+   "cc": 10
+  },
+  {
+   "name": "Encoder 4",
+   "type": "knob",
+   "cc": 10
+  },
+  {
+   "name": "Encoder 5",
+   "type": "knob",
+   "cc": 10
+  },
+  {
+   "name": "Encoder 6",
+   "type": "knob",
+   "cc": 10
+  },
+  {
+   "name": "Encoder 7",
+   "type": "knob",
+   "cc": 10
+  },
+  {
+   "name": "Encoder 8",
+   "type": "knob",
+   "cc": 10
+  },
+  {
+   "name": "Pad 1",
+   "type": "pad",
+   "cc": -1,
+   "assignable": true
+  },
+  {
+   "name": "Pad 2",
+   "type": "pad",
+   "cc": -1,
+   "assignable": true
+  },
+  {
+   "name": "Pad 3",
+   "type": "pad",
+   "cc": -1,
+   "assignable": true
+  },
+  {
+   "name": "Pad 4",
+   "type": "pad",
+   "cc": -1,
+   "assignable": true
+  }
+ ],
+ "drawbars9": [
+  7,
+  7,
+  7,
+  7,
+  7,
+  7,
+  7,
+  7,
+  7
+ ],
+ "invert": false,
+ "verified": false,
+ "sources": [
+  {
+   "title": "Qwen exhaustive MIDI CC guide (user-supplied PDF, pp.2-8)",
+   "url": "local:C:/Users/dwaug/Downloads/From Generic Defaults to Software Integration_ An Exhaustive Guide to MIDI CC Mappings on Modern Controllers.pdf"
+  },
+  {
+   "title": "Sound On Sound: Samson Graphite 49 review",
+   "url": "https://www.soundonsound.com/reviews/samson-graphite-49"
+  },
+  {
+   "title": "Samson Graphite owner's manual",
+   "url": "https://www.samsontech.ru/netcat_files/2634_207.pdf"
+  }
+ ]
+}

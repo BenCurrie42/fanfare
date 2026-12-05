@@ -25,6 +25,8 @@
 #include "LibraryPanel.h"
 #include "MidiLearnBus.h"
 #include "MidiMonitorComponent.h"
+#include "ControllerProfile.h"
+#include "FeedbackClient.h"
 #include "NoteRangeComponent.h"
 #include "IMidiNoteLearner.h"
 #include "FanfareConstants.h"
@@ -123,6 +125,17 @@ public:
   void saveSongAs();
   void saveConfirmOverwritePreference() const;
   void saveProgramChangeModePreference() const;
+  void toggleIemClickTrack() {
+    auto &clk = engine.getClickTrack();
+    clk.setEnabled(!clk.isEnabled());
+    const bool on = clk.isEnabled();
+    clickBtn.setToggleState(on, juce::dontSendNotification);
+    clickBtn.setButtonText(
+        on ? ("CLK " + juce::String(juce::roundToInt(clk.getBpm()))) : "CLICK");
+    Fanfare::setButtonRole(clickBtn, on ? Fanfare::ButtonRole::Iem
+                                        : Fanfare::ButtonRole::Standard);
+  }
+
   void showClickPopover();
   void showBackupKeyboardDialog();
   void showConfigOverlay();
@@ -594,10 +607,17 @@ private:
       juce::String setupFile = SetupMidiTriggers::getInstance().findSetupForTrigger(true, pgNum, channel);
       if (setupFile.isNotEmpty()) {
         juce::Component::SafePointer<MainComponent> safeThis(this);
-        juce::MessageManager::callAsync([safeThis, setupFile]() {
-          if (safeThis != nullptr)
-            safeThis->loadRigFromFile(Fanfare::RigLibrary::getSongsDirectory().getChildFile(setupFile));
-        });
+        if (setupFile == SetupMidiTriggers::kClickToggleKey) {
+          juce::MessageManager::callAsync([safeThis]() {
+            if (safeThis != nullptr)
+              safeThis->toggleIemClickTrack();
+          });
+        } else {
+          juce::MessageManager::callAsync([safeThis, setupFile]() {
+            if (safeThis != nullptr)
+              safeThis->loadRigFromFile(Fanfare::RigLibrary::getSongsDirectory().getChildFile(setupFile));
+          });
+        }
         return;
       }
 
@@ -626,10 +646,17 @@ private:
       juce::String setupFile = SetupMidiTriggers::getInstance().findSetupForTrigger(false, ccNum, channel);
       if (setupFile.isNotEmpty()) {
         juce::Component::SafePointer<MainComponent> safeThis(this);
-        juce::MessageManager::callAsync([safeThis, setupFile]() {
-          if (safeThis != nullptr)
-            safeThis->loadRigFromFile(Fanfare::RigLibrary::getSongsDirectory().getChildFile(setupFile));
-        });
+        if (setupFile == SetupMidiTriggers::kClickToggleKey) {
+          juce::MessageManager::callAsync([safeThis]() {
+            if (safeThis != nullptr)
+              safeThis->toggleIemClickTrack();
+          });
+        } else {
+          juce::MessageManager::callAsync([safeThis, setupFile]() {
+            if (safeThis != nullptr)
+              safeThis->loadRigFromFile(Fanfare::RigLibrary::getSongsDirectory().getChildFile(setupFile));
+          });
+        }
         return;
       }
     }

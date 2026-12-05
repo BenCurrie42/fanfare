@@ -40,6 +40,10 @@
 // Windows managed by MainComponent
 
 MainComponent::MainComponent() {
+  // Warm the controller profile (feeds the B3 drawbar row + CC naming) and
+  // retry any feedback submissions spooled while offline.
+  Fanfare::ControllerProfile::get();
+  Fanfare::FeedbackClient::flushOutboxAsync();
 #ifdef _WIN32
   // Per-mechanism bisect flags - see FanfareConstants.h. Each test build
   // turns exactly one back on; the startup log line records the combo.
@@ -181,16 +185,18 @@ MainComponent::MainComponent() {
   libraryPanel->onDiagnoseSetup = [this](const juce::File &file) {
     showRigDoctorModal(file);
   };
+  libraryPanel->onSetupMoved = [this](const juce::File &oldFile,
+                                      const juce::File &newFile) {
+    if (currentRigFile == oldFile)
+      currentRigFile = newFile;
+  };
   libraryPanel->onSetDoubleClicked = [this](const juce::File &file) {
     loadSetFile(file);
   };
   if (auto *slp = libraryPanel->getSetlistPanel()) {
     slp->onAddCurrentRequested = [this] {
-      juce::String currentSetupName = setupNameLabel.getText();
-      juce::File file = Fanfare::RigLibrary::getSongsDirectory().getChildFile(
-          currentSetupName + ".json");
-      if (file.existsAsFile()) {
-        Fanfare::SetlistManager::getInstance().addSetup(file);
+      if (currentRigFile.existsAsFile()) {
+        Fanfare::SetlistManager::getInstance().addSetup(currentRigFile);
       } else {
         juce::AlertWindow::showMessageBoxAsync(
             juce::AlertWindow::InfoIcon, "Setlist",
@@ -285,6 +291,7 @@ void MainComponent::onStartupSplashFinished() {
 }
 
 MainComponent::~MainComponent() {
+  Fanfare::FeedbackClient::shutdown();
   engine.removeNotesListener(this);
   for (int i = 0; i < engine.getNumSlots(); ++i) {
     if (auto *s = engine.getSlot(i))

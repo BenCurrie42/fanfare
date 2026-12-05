@@ -1,0 +1,186 @@
+{
+ "schema": 1,
+ "id": "novation-launchkey-25-mk4",
+ "make": "Novation",
+ "model": "Novation Launchkey 25 MK4",
+ "kind": "controller",
+ "mode": "Standalone, MIDI port (the device powers up in Standalone mode; no DAW needed). ",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "launchkey\\s*(?:mk\\s*4\\s*)?25(?!\\d)(?!\\s*mk\\s*(?:i{1,3}|[123])\\b)"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Wheel Pitch",
+   "type": "wheel",
+   "pitchbend": true
+  },
+  {
+   "name": "Wheel Mod",
+   "type": "wheel",
+   "cc": 1
+  },
+  {
+   "name": "Knob 1",
+   "type": "knob",
+   "cc": 21
+  },
+  {
+   "name": "Knob 2",
+   "type": "knob",
+   "cc": 22
+  },
+  {
+   "name": "Knob 3",
+   "type": "knob",
+   "cc": 23
+  },
+  {
+   "name": "Knob 4",
+   "type": "knob",
+   "cc": 24
+  },
+  {
+   "name": "Knob 5",
+   "type": "knob",
+   "cc": 25
+  },
+  {
+   "name": "Knob 6",
+   "type": "knob",
+   "cc": 26
+  },
+  {
+   "name": "Knob 7",
+   "type": "knob",
+   "cc": 27
+  },
+  {
+   "name": "Knob 8",
+   "type": "knob",
+   "cc": 28
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 36
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 37
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 38
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 39
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 44
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 45
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 46
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 47
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 40
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 41
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 42
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 43
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 48
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 49
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 50
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 51
+  },
+  {
+   "name": "Btn Sustain",
+   "type": "button",
+   "cc": 64
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Launchkey MK4 Programmer's Reference Guide v2.0 (Novation)",
+   "url": "https://fael-downloads-prod.focusrite.com/customer/prod/downloads/launchkey_mk4_programmer_s_reference_guide_v2_en.pdf",
+   "note": "two USB MIDI interfaces: \"MIDI In / Out\" carries performance (keys, wheels, pad and encoder Custom Modes), \"DAW In / Out\" is for DAWs; the device powers up in Standalone (MIDI) mode and a DIN output repeats the MIDI-port data; Drum mode pads: channel 10, bottom row 36 37 38 39 44 45 46 47, top row 40 41 42 43 48 49 50 51 (figure on p. 12; the pads report poly aftertouch on channel 10 when selected); in DAW mode the encoders send CC 21–28 (absolute: Plugin, Mixer, Sends) or CC 85–92 (relative: Transport) on channel 16 over the DAW port; note-off = note-on velocity 0; middle C = C3 = note 60; the Launchkey 25/37 have no faders (fader mode is 49/61 only)"
+  },
+  {
+   "title": "Launchkey 25 User Guide v3.0 (Novation)",
+   "url": "https://fael-downloads-prod.focusrite.com/customer/prod/downloads/launchkey_mk4_25_user_guide_v3_en.pdf",
+   "note": "hardware: two wheels (pitch, modulation), 8 encoders, 16 velocity-sensitive pads with polyphonic aftertouch, 25 synth-action keys, sustain jack, 5-pin DIN MIDI out, no faders; keyboard powers on at C2–C4 with C3 = middle C (so C2–C4 (notes 48–72)); Settings defaults: Keys Channel 1, Chords Channel 3, Drums Channel 10, Pad Aftertouch Polyphonic, Power On Modes Encoder Custom 1 / Pad Drum; Drum mode: pads C1 to D♯2 (bottom left to top right) on channel 10; four encoder and four pad Custom Modes, edited in Novation Components (no default CC numbers printed); macOS DAW ports \"Launchkey 25 DAW In\" / \"Launchkey 25 DAW Out\", Windows \"MIDIIN2 (Launchkey 25 MIDI)\"; weight and size 461 × 251 mm"
+  },
+  {
+   "title": "Launchkey MK4 Components Guide (Novation support)",
+   "url": "https://support.novationmusic.com/hc/en-gb/articles/20229018847506-Launchkey-MK4-Components-Guide",
+   "note": "Mod Wheel/Strip tab: default message CC 1 (editable); Pedal tab: sustain pedal default CC 64 (editable); encoders send CC or NRPN, absolute or relative, channel 1–16 or Global, set per encoder"
+  },
+  {
+   "title": "Using Launchkey MK4 in Ableton Live (Novation support)",
+   "url": "https://support.novationmusic.com/hc/en-gb/articles/20212269909522-Using-Launchkey-MK4-in-Ableton-Live",
+   "note": "Windows: the DAW ports appear as \"(Port 2)\" or \"MIDIIN2 (LKMK4 MIDI)\" / \"MIDIOUT2 (LKMK4 MIDI)\" (no key count in that name, so it cannot be told from the other MK4 sizes and is left unmatched); on the other ports the article writes \"Launchkey MK4 61 MIDI\" and \"Launchkey MK4 61 DAW (or similar)\" — i.e. \"Launchkey MK4 <keys> MIDI|DAW\""
+  },
+  {
+   "title": "zynthian-ui zynthian_ctrldev_launchkey_mk4_37.py (non-official)",
+   "url": "https://github.com/zynthian/zynthian-ui/blob/oram/zyngine/ctrldev/zynthian_ctrldev_launchkey_mk4_37.py",
+   "note": "Linux port names of the Launchkey 37 MK4: \"Launchkey MK4 37 DAW In\" and \"Launchkey MK4 37 IN 2\" (the second interface); the first interface is the MIDI port"
+  },
+  {
+   "title": "Ardour surfaces/launchkey_4/launchkey_4.cc (non-official)",
+   "url": "https://github.com/Ardour/ardour/blob/master/libs/surfaces/launchkey_4/launchkey_4.cc",
+   "note": "finds the DAW port of the regular model with the regex \"Launchkey MK4.*(DAW|MIDI 2|DA$)\" and of the Mini with \"Launchkey Mini MK4.*(DAW|MIDI 2|DA$)\": the Mini MK4 is named \"Launchkey Mini MK4 …\", which this profile does not match"
+  }
+ ]
+}

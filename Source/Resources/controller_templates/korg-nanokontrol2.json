@@ -1,0 +1,296 @@
+{
+ "schema": 1,
+ "id": "korg-nanokontrol2",
+ "make": "KORG",
+ "model": "Korg nanoKONTROL2",
+ "kind": "controller",
+ "mode": "Factory scene, CC mode, global channel 1. LED feedback reaches the buttons only ",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "nanokontrol\\s*2"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Knob 1",
+   "type": "knob",
+   "cc": 16
+  },
+  {
+   "name": "Knob 2",
+   "type": "knob",
+   "cc": 17
+  },
+  {
+   "name": "Knob 3",
+   "type": "knob",
+   "cc": 18
+  },
+  {
+   "name": "Knob 4",
+   "type": "knob",
+   "cc": 19
+  },
+  {
+   "name": "Knob 5",
+   "type": "knob",
+   "cc": 20
+  },
+  {
+   "name": "Knob 6",
+   "type": "knob",
+   "cc": 21
+  },
+  {
+   "name": "Knob 7",
+   "type": "knob",
+   "cc": 22
+  },
+  {
+   "name": "Knob 8",
+   "type": "knob",
+   "cc": 23
+  },
+  {
+   "name": "Fader 1",
+   "type": "fader",
+   "cc": 0
+  },
+  {
+   "name": "Fader 2",
+   "type": "fader",
+   "cc": 1
+  },
+  {
+   "name": "Fader 3",
+   "type": "fader",
+   "cc": 2
+  },
+  {
+   "name": "Fader 4",
+   "type": "fader",
+   "cc": 3
+  },
+  {
+   "name": "Fader 5",
+   "type": "fader",
+   "cc": 4
+  },
+  {
+   "name": "Fader 6",
+   "type": "fader",
+   "cc": 5
+  },
+  {
+   "name": "Fader 7",
+   "type": "fader",
+   "cc": 6
+  },
+  {
+   "name": "Fader 8",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Btn S",
+   "type": "button",
+   "cc": 32
+  },
+  {
+   "name": "Btn S",
+   "type": "button",
+   "cc": 33
+  },
+  {
+   "name": "Btn S",
+   "type": "button",
+   "cc": 34
+  },
+  {
+   "name": "Btn S",
+   "type": "button",
+   "cc": 35
+  },
+  {
+   "name": "Btn S",
+   "type": "button",
+   "cc": 36
+  },
+  {
+   "name": "Btn S",
+   "type": "button",
+   "cc": 37
+  },
+  {
+   "name": "Btn S",
+   "type": "button",
+   "cc": 38
+  },
+  {
+   "name": "Btn S",
+   "type": "button",
+   "cc": 39
+  },
+  {
+   "name": "Btn M",
+   "type": "button",
+   "cc": 48
+  },
+  {
+   "name": "Btn M",
+   "type": "button",
+   "cc": 49
+  },
+  {
+   "name": "Btn M",
+   "type": "button",
+   "cc": 50
+  },
+  {
+   "name": "Btn M",
+   "type": "button",
+   "cc": 51
+  },
+  {
+   "name": "Btn M",
+   "type": "button",
+   "cc": 52
+  },
+  {
+   "name": "Btn M",
+   "type": "button",
+   "cc": 53
+  },
+  {
+   "name": "Btn M",
+   "type": "button",
+   "cc": 54
+  },
+  {
+   "name": "Btn M",
+   "type": "button",
+   "cc": 55
+  },
+  {
+   "name": "Btn R",
+   "type": "button",
+   "cc": 64
+  },
+  {
+   "name": "Btn R",
+   "type": "button",
+   "cc": 65
+  },
+  {
+   "name": "Btn R",
+   "type": "button",
+   "cc": 66
+  },
+  {
+   "name": "Btn R",
+   "type": "button",
+   "cc": 67
+  },
+  {
+   "name": "Btn R",
+   "type": "button",
+   "cc": 68
+  },
+  {
+   "name": "Btn R",
+   "type": "button",
+   "cc": 69
+  },
+  {
+   "name": "Btn R",
+   "type": "button",
+   "cc": 70
+  },
+  {
+   "name": "Btn R",
+   "type": "button",
+   "cc": 71
+  },
+  {
+   "name": "Btn ◀",
+   "type": "button",
+   "cc": 58
+  },
+  {
+   "name": "Btn ▶",
+   "type": "button",
+   "cc": 59
+  },
+  {
+   "name": "Btn Cycle",
+   "type": "button",
+   "cc": 46
+  },
+  {
+   "name": "Btn Set",
+   "type": "button",
+   "cc": 60
+  },
+  {
+   "name": "Btn ◀",
+   "type": "button",
+   "cc": 61
+  },
+  {
+   "name": "Btn ▶",
+   "type": "button",
+   "cc": 62
+  },
+  {
+   "name": "Btn ◀◀",
+   "type": "button",
+   "cc": 43
+  },
+  {
+   "name": "Btn ▶▶",
+   "type": "button",
+   "cc": 44
+  },
+  {
+   "name": "Btn ■",
+   "type": "button",
+   "cc": 42
+  },
+  {
+   "name": "Btn ▶",
+   "type": "button",
+   "cc": 41
+  },
+  {
+   "name": "Btn ●",
+   "type": "button",
+   "cc": 45
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "nanoKONTROL2 Parameter Guide (KORG)",
+   "url": "https://www.korg.com/us/support/download/manual/0/159/1913/",
+   "note": "button behaviour momentary/toggle; LED mode internal/external — external: an incoming CC assigned to a button lights its LED with the On value, the Off value turns it off"
+  },
+  {
+   "title": "nanoKONTROL2 MIDI Implementation (KORG)",
+   "url": "https://www.korg.com/us/support/download/manual/0/159/2710/",
+   "note": "transport / marker numbers 41–46, 58–62"
+  },
+  {
+   "title": "nanoKONTROL2 Owner's Manual (KORG)",
+   "url": "https://www.korg.com/us/support/download/manual/0/159/1912/",
+   "note": "CC mode: hold SET MARKER + CYCLE while connecting; ports 'nanoKONTROL2 SLIDER/KNOB' (in) and 'nanoKONTROL2 CTRL' (out)"
+  },
+  {
+   "title": "Ardour Korg_nanoKONTROL2.map (non-official)",
+   "url": "https://raw.githubusercontent.com/Ardour/ardour/master/share/midi_maps/Korg_nanoKONTROL2.map",
+   "note": "factory scene: faders CC 0–7, knobs 16–23, S 32–39, M 48–55, R 64–71, global channel 1"
+  }
+ ]
+}

@@ -1,0 +1,741 @@
+{
+ "schema": 1,
+ "id": "akai-apc40-mk2",
+ "make": "AKAI Professional",
+ "model": "AKAI APC40 mkII",
+ "kind": "controller",
+ "mode": "Models Generic mode (Mode 0), the one the unit starts in; Ableton Live software ",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "apc\\s*40\\s*(mk\\s*2|mk\\s*ii|ii|2)\\b"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 0
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 1
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 2
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 3
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 4
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 5
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 6
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 7
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 8
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 9
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 10
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 11
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 12
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 13
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 14
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 15
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 16
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 17
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 18
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 19
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 20
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 21
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 22
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 23
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 24
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 25
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 26
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 27
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 28
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 29
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 30
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 31
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 32
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 33
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 34
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 35
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 36
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 37
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 38
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 39
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "note": 82
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "note": 83
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "note": 84
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "note": 85
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "note": 86
+  },
+  {
+   "name": "Btn ■",
+   "type": "button",
+   "note": 52
+  },
+  {
+   "name": "Btn ■",
+   "type": "button",
+   "note": 52
+  },
+  {
+   "name": "Btn ■",
+   "type": "button",
+   "note": 52
+  },
+  {
+   "name": "Btn ■",
+   "type": "button",
+   "note": 52
+  },
+  {
+   "name": "Btn ■",
+   "type": "button",
+   "note": 52
+  },
+  {
+   "name": "Btn ■",
+   "type": "button",
+   "note": 52
+  },
+  {
+   "name": "Btn ■",
+   "type": "button",
+   "note": 52
+  },
+  {
+   "name": "Btn ■",
+   "type": "button",
+   "note": 52
+  },
+  {
+   "name": "Btn ■ all",
+   "type": "button",
+   "note": 81
+  },
+  {
+   "name": "Btn 1",
+   "type": "button",
+   "note": 50
+  },
+  {
+   "name": "Btn 2",
+   "type": "button",
+   "note": 50
+  },
+  {
+   "name": "Btn 3",
+   "type": "button",
+   "note": 50
+  },
+  {
+   "name": "Btn 4",
+   "type": "button",
+   "note": 50
+  },
+  {
+   "name": "Btn 5",
+   "type": "button",
+   "note": 50
+  },
+  {
+   "name": "Btn 6",
+   "type": "button",
+   "note": 50
+  },
+  {
+   "name": "Btn 7",
+   "type": "button",
+   "note": 50
+  },
+  {
+   "name": "Btn 8",
+   "type": "button",
+   "note": 50
+  },
+  {
+   "name": "Btn A|B",
+   "type": "button",
+   "note": 66
+  },
+  {
+   "name": "Btn A|B",
+   "type": "button",
+   "note": 66
+  },
+  {
+   "name": "Btn A|B",
+   "type": "button",
+   "note": 66
+  },
+  {
+   "name": "Btn A|B",
+   "type": "button",
+   "note": 66
+  },
+  {
+   "name": "Btn A|B",
+   "type": "button",
+   "note": 66
+  },
+  {
+   "name": "Btn A|B",
+   "type": "button",
+   "note": 66
+  },
+  {
+   "name": "Btn A|B",
+   "type": "button",
+   "note": 66
+  },
+  {
+   "name": "Btn A|B",
+   "type": "button",
+   "note": 66
+  },
+  {
+   "name": "Btn S",
+   "type": "button",
+   "note": 49
+  },
+  {
+   "name": "Btn S",
+   "type": "button",
+   "note": 49
+  },
+  {
+   "name": "Btn S",
+   "type": "button",
+   "note": 49
+  },
+  {
+   "name": "Btn S",
+   "type": "button",
+   "note": 49
+  },
+  {
+   "name": "Btn S",
+   "type": "button",
+   "note": 49
+  },
+  {
+   "name": "Btn S",
+   "type": "button",
+   "note": 49
+  },
+  {
+   "name": "Btn S",
+   "type": "button",
+   "note": 49
+  },
+  {
+   "name": "Btn S",
+   "type": "button",
+   "note": 49
+  },
+  {
+   "name": "Btn ●",
+   "type": "button",
+   "note": 48
+  },
+  {
+   "name": "Btn ●",
+   "type": "button",
+   "note": 48
+  },
+  {
+   "name": "Btn ●",
+   "type": "button",
+   "note": 48
+  },
+  {
+   "name": "Btn ●",
+   "type": "button",
+   "note": 48
+  },
+  {
+   "name": "Btn ●",
+   "type": "button",
+   "note": 48
+  },
+  {
+   "name": "Btn ●",
+   "type": "button",
+   "note": 48
+  },
+  {
+   "name": "Btn ●",
+   "type": "button",
+   "note": 48
+  },
+  {
+   "name": "Btn ●",
+   "type": "button",
+   "note": 48
+  },
+  {
+   "name": "Fader 1",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Fader 2",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Fader 3",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Fader 4",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Fader 5",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Fader 6",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Fader 7",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Fader 8",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Fader M",
+   "type": "fader",
+   "cc": 14
+  },
+  {
+   "name": "Fader A·B",
+   "type": "fader",
+   "cc": 15
+  },
+  {
+   "name": "Knob 1",
+   "type": "knob",
+   "cc": 48
+  },
+  {
+   "name": "Knob 2",
+   "type": "knob",
+   "cc": 49
+  },
+  {
+   "name": "Knob 3",
+   "type": "knob",
+   "cc": 50
+  },
+  {
+   "name": "Knob 4",
+   "type": "knob",
+   "cc": 51
+  },
+  {
+   "name": "Knob 5",
+   "type": "knob",
+   "cc": 52
+  },
+  {
+   "name": "Knob 6",
+   "type": "knob",
+   "cc": 53
+  },
+  {
+   "name": "Knob 7",
+   "type": "knob",
+   "cc": 54
+  },
+  {
+   "name": "Knob 8",
+   "type": "knob",
+   "cc": 55
+  },
+  {
+   "name": "Knob 1",
+   "type": "knob",
+   "cc": 16
+  },
+  {
+   "name": "Knob 2",
+   "type": "knob",
+   "cc": 17
+  },
+  {
+   "name": "Knob 3",
+   "type": "knob",
+   "cc": 18
+  },
+  {
+   "name": "Knob 4",
+   "type": "knob",
+   "cc": 19
+  },
+  {
+   "name": "Knob 5",
+   "type": "knob",
+   "cc": 20
+  },
+  {
+   "name": "Knob 6",
+   "type": "knob",
+   "cc": 21
+  },
+  {
+   "name": "Knob 7",
+   "type": "knob",
+   "cc": 22
+  },
+  {
+   "name": "Knob 8",
+   "type": "knob",
+   "cc": 23
+  },
+  {
+   "name": "Encoder Cue",
+   "type": "encoder",
+   "cc": 47
+  },
+  {
+   "name": "Encoder Tempo",
+   "type": "encoder",
+   "cc": 13
+  },
+  {
+   "name": "Btn ◀",
+   "type": "button",
+   "note": 58
+  },
+  {
+   "name": "Btn ▶",
+   "type": "button",
+   "note": 59
+  },
+  {
+   "name": "Btn ◀",
+   "type": "button",
+   "note": 60
+  },
+  {
+   "name": "Btn ▶",
+   "type": "button",
+   "note": 61
+  },
+  {
+   "name": "Btn On",
+   "type": "button",
+   "note": 62
+  },
+  {
+   "name": "Btn Lock",
+   "type": "button",
+   "note": 63
+  },
+  {
+   "name": "Btn Clip",
+   "type": "button",
+   "note": 64
+  },
+  {
+   "name": "Btn Detail",
+   "type": "button",
+   "note": 65
+  },
+  {
+   "name": "Btn ▶",
+   "type": "button",
+   "note": 91
+  },
+  {
+   "name": "Btn ●",
+   "type": "button",
+   "note": 93
+  },
+  {
+   "name": "Btn Sess",
+   "type": "button",
+   "note": 102
+  },
+  {
+   "name": "Btn Pan",
+   "type": "button",
+   "note": 87
+  },
+  {
+   "name": "Btn Sends",
+   "type": "button",
+   "note": 88
+  },
+  {
+   "name": "Btn User",
+   "type": "button",
+   "note": 89
+  },
+  {
+   "name": "Btn Metro",
+   "type": "button",
+   "note": 90
+  },
+  {
+   "name": "Btn Tap",
+   "type": "button",
+   "note": 99
+  },
+  {
+   "name": "Btn −",
+   "type": "button",
+   "note": 100
+  },
+  {
+   "name": "Btn +",
+   "type": "button",
+   "note": 101
+  },
+  {
+   "name": "Btn ▲",
+   "type": "button",
+   "note": 94
+  },
+  {
+   "name": "Btn ▼",
+   "type": "button",
+   "note": 95
+  },
+  {
+   "name": "Btn ◀",
+   "type": "button",
+   "note": 97
+  },
+  {
+   "name": "Btn ▶",
+   "type": "button",
+   "note": 96
+  },
+  {
+   "name": "Btn Shift",
+   "type": "button",
+   "note": 98
+  },
+  {
+   "name": "Btn Bank",
+   "type": "button",
+   "note": 103
+  },
+  {
+   "name": "Btn FS",
+   "type": "button",
+   "cc": 64
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "APC40 Mk2 Communications Protocol v1.2 (AKAI Professional, 19 Jan 2015)",
+   "url": "https://cdn.inmusicbrands.com/akai/attachments/apc40II/APC40Mk2_Communications_Protocol_v1.2.pdf",
+   "note": "official. 'The unit defaults to Mode 0 (Generic) on startup'. Inbound: clip launch 1–40 = notes 0x00–0x27, record arm 0x30, solo 0x31, activator 0x32, clip stop 0x34 (all four on channels 0–7 = tracks 1–8), device left / right 0x3A / 0x3B, bank left / right 0x3C / 0x3D, device on/off 0x3E, device lock 0x3F, clip/device view 0x40, detail view 0x41, crossfader A|B 0x42 (channels 0–7), stop all clips 0x51, scene launch 0x52–0x56, pan 0x57, sends 0x58, user 0x59, metronome 0x5A, play 0x5B, record 0x5D, up 0x5E, down 0x5F, right 0x60, left 0x61, shift 0x62, tap tempo 0x63, nudge − / + 0x64 / 0x65, session record 0x66, bank 0x67; track fader CC 0x07 (channels 0–7), master 0x0E, crossfader 0x0F, device knobs 0x10–0x17 (channel = selected track, Generic mode), track knobs 0x30–0x37, footswitch 0x40 (127 / 0); relative (cue 0x2F, tempo 0x0D): 1–63 up, 127–64 down; LEDs: note-on, velocity = state, RGB LEDs take the lighting type on the channel (0 = primary colour) and a palette index in velocity (3 white, 5 red, 21 green, 37 #00A9FF); channels are written 0–15 and are 1–16 here"
+  },
+  {
+   "title": "APC40 mkII User Guide v1.0 (AKAI Professional)",
+   "url": "https://cdn.inmusicbrands.com/akai/attachments/apc40II/APC40%20mkII%20-%20User%20Guide%20-%20v1.0.pdf",
+   "note": "official. 'Features' top view (the faceplate here follows its numbered figure): 8 assignable knobs over the 8×5 clip grid with the five scene launch buttons at its right, clip stop and track selector rows, the per-track [number][A|B] and [S][●] buttons, nine faders with the crossfader at the bottom right, the 4×2 device knobs and button block, the cursor, Shift and Bank, the Pan / Sends / User column, Play / Record / Session, Metronome, Tap Tempo, Nudge, the tempo and cue knobs, a footswitch input"
+  },
+  {
+   "title": "TouchDesigner – AKAI APC 40 MKii (NiDerLander, non-official)",
+   "url": "https://github.com/NiDerLander/TouchDesigner-AKAI_APC_40_MKii",
+   "note": "community. Confirms that in Generic mode the track selector buttons send no CC of their own but the device knobs' values instead, and that every other control is mapped from the protocol document"
+  },
+  {
+   "title": "APC40 mk2 clip grid, Lightjams forum (non-official)",
+   "url": "https://groups.google.com/g/lightjams/c/Ahr56C-g0fQ",
+   "note": "community. A user reports the clip launch grid and the scene launch buttons arriving on MIDI channel 1 (the grid as 40 contiguous notes); it says nothing about which row is which"
+  },
+  {
+   "title": "QLC+ input profile Akai-APC40-mkII.qxi (non-official)",
+   "url": "https://github.com/mcallegari/qlcplus/blob/6ed78ed0a697aaa48b1428271e004b22327e5be3/resources/inputprofiles/Akai-APC40-mkII.qxi",
+   "note": "community profile by Ovis and David Himes; Apache-2.0; numbers read from QLC+ channel numbers, not checked by this project"
+  }
+ ]
+}

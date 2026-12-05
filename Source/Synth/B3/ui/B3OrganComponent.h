@@ -1503,7 +1503,8 @@ private:
 } // namespace FanfareB3::Ui
 
 class B3OrganComponent : public juce::Component,
-                         private juce::Timer {
+                         private juce::Timer,
+                         private juce::ChangeListener {
 public:
   // ---- Centered controls: the 12 o'clock / midpoint position equals the voiced
   // default value; the upper half extends beyond it for extra range. ----
@@ -2035,10 +2036,12 @@ public:
     proc.refreshPresetCatalog();
     rebuildPresetList();
     syncFromProcessor();
+    Fanfare::ControllerProfile::get().addChangeListener(this);
     startTimerHz(30);
   }
 
   ~B3OrganComponent() override {
+    Fanfare::ControllerProfile::get().removeChangeListener(this);
     stopTimer();
     waterfallKeys.releaseAllNotes();
     setLookAndFeel(nullptr);
@@ -2459,10 +2462,25 @@ private:
     leslieFastBtn.setToggleState(lm == 2, juce::dontSendNotification);
   }
 
+  void changeListenerCallback(juce::ChangeBroadcaster *source) override {
+    if (source == &Fanfare::ControllerProfile::get())
+      rebuildCcProfileBox();
+  }
+
   void rebuildCcProfileBox() {
     proc.refreshCustomCcMaps();
     ccProfileBox.clear(juce::dontSendNotification);
-    ccProfileBox.addItem("CC: Auto (CK88+All)", B3OrganProcessor::CcAuto + 1);
+    // Auto consults the player's own controller profile first (set by
+    // loading a keyboard template); show whose row is in the driver's seat.
+    juce::String autoLabel = "CC: Auto (CK88+All)";
+    const auto &cp = Fanfare::ControllerProfile::get();
+    if (cp.drawbarRowValid()) {
+      const juce::String nm = cp.getName();
+      autoLabel = "CC: Auto -> " +
+                  (nm.isNotEmpty() ? nm : juce::String("your controller")) +
+                  " drawbar row";
+    }
+    ccProfileBox.addItem(autoLabel, B3OrganProcessor::CcAuto + 1);
     ccProfileBox.addItem("CC: CK88 (77-86)", B3OrganProcessor::CcCk88 + 1);
     ccProfileBox.addItem("CC: Faders (21-29)", B3OrganProcessor::CcFaders + 1);
     ccProfileBox.addItem("CC: Sound (70-78)", B3OrganProcessor::CcSound + 1);

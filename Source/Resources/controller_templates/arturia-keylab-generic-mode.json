@@ -1,0 +1,217 @@
+{
+ "schema": 1,
+ "id": "arturia-keylab-generic-mode",
+ "make": "Arturia",
+ "model": "KeyLab Series",
+ "kind": "controller",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "keylab"
+  ]
+ },
+ "mode": "Generic MIDI Controller mode (knob banks 1+2)",
+ "notes": "Knob CCs are mode-dependent: Analog Lab mode uses 74,71,76,77,93,18,19,16 (cross-verified x3) while this 'Generic MIDI' mode uses banked 14-21/22-29 per Qwen doc + NI-style docs. Unverified against Arturia manual - treat as provisional. Fader row matches the cross-verified Analog Lab row.",
+ "controls": [
+  {
+   "name": "Knob 1 (Page 1)",
+   "type": "knob",
+   "cc": 14
+  },
+  {
+   "name": "Knob 2 (Page 1)",
+   "type": "knob",
+   "cc": 15
+  },
+  {
+   "name": "Knob 3 (Page 1)",
+   "type": "knob",
+   "cc": 16
+  },
+  {
+   "name": "Knob 4 (Page 1)",
+   "type": "knob",
+   "cc": 17
+  },
+  {
+   "name": "Knob 5 (Page 1)",
+   "type": "knob",
+   "cc": 18
+  },
+  {
+   "name": "Knob 6 (Page 1)",
+   "type": "knob",
+   "cc": 19
+  },
+  {
+   "name": "Knob 7 (Page 1)",
+   "type": "knob",
+   "cc": 20
+  },
+  {
+   "name": "Knob 8 (Page 1)",
+   "type": "knob",
+   "cc": 21
+  },
+  {
+   "name": "Knob 1 (Page 2)",
+   "type": "knob",
+   "cc": 22
+  },
+  {
+   "name": "Knob 2 (Page 2)",
+   "type": "knob",
+   "cc": 23
+  },
+  {
+   "name": "Knob 3 (Page 2)",
+   "type": "knob",
+   "cc": 24
+  },
+  {
+   "name": "Knob 4 (Page 2)",
+   "type": "knob",
+   "cc": 25
+  },
+  {
+   "name": "Knob 5 (Page 2)",
+   "type": "knob",
+   "cc": 26
+  },
+  {
+   "name": "Knob 6 (Page 2)",
+   "type": "knob",
+   "cc": 27
+  },
+  {
+   "name": "Knob 7 (Page 2)",
+   "type": "knob",
+   "cc": 28
+  },
+  {
+   "name": "Knob 8 (Page 2)",
+   "type": "knob",
+   "cc": 29
+  },
+  {
+   "name": "Button 1",
+   "type": "button",
+   "cc": 112,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Button 2",
+   "type": "button",
+   "cc": 113,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Button 3",
+   "type": "button",
+   "cc": 114,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Button 4",
+   "type": "button",
+   "cc": 115,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Button 5",
+   "type": "button",
+   "cc": 116,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Button 6",
+   "type": "button",
+   "cc": 117,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Button 7",
+   "type": "button",
+   "cc": 118,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Button 8",
+   "type": "button",
+   "cc": 119,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Fader 1",
+   "type": "fader",
+   "cc": 73
+  },
+  {
+   "name": "Fader 2",
+   "type": "fader",
+   "cc": 75
+  },
+  {
+   "name": "Fader 3",
+   "type": "fader",
+   "cc": 79
+  },
+  {
+   "name": "Fader 4",
+   "type": "fader",
+   "cc": 72
+  },
+  {
+   "name": "Fader 5",
+   "type": "fader",
+   "cc": 80
+  },
+  {
+   "name": "Fader 6",
+   "type": "fader",
+   "cc": 81
+  },
+  {
+   "name": "Fader 7",
+   "type": "fader",
+   "cc": 82
+  },
+  {
+   "name": "Fader 8",
+   "type": "fader",
+   "cc": 83
+  },
+  {
+   "name": "Fader 9",
+   "type": "fader",
+   "cc": 85
+  }
+ ],
+ "drawbars9": [
+  73,
+  75,
+  79,
+  72,
+  80,
+  81,
+  82,
+  83,
+  85
+ ],
+ "invert": false,
+ "verified": false,
+ "sources": [
+  {
+   "title": "Qwen exhaustive MIDI CC guide (user-supplied PDF, pp.2-8)",
+   "url": "local:C:/Users/dwaug/Downloads/From Generic Defaults to Software Integration_ An Exhaustive Guide to MIDI CC Mappings on Modern Controllers.pdf"
+  },
+  {
+   "title": "KeyLab MkII manual",
+   "url": "https://downloads.arturia.com/products/keylab-49-mkII/manual/keylab-mk2_Manual_1_0_0_EN.pdf"
+  },
+  {
+   "title": "Arturia forum: KeyLab CCs with V Collection (Analog Lab mode row)",
+   "url": "https://forum.arturia.com/t/midi-ccs-used-by-keylab-with-v-collection-and-analog-lab/5901"
+  }
+ ]
+}

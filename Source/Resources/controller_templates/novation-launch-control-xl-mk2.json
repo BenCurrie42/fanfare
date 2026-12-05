@@ -1,0 +1,326 @@
+{
+ "schema": 1,
+ "id": "novation-launch-control-xl-mk2",
+ "make": "Novation",
+ "model": "Novation Launch Control XL (MK2)",
+ "kind": "controller",
+ "mode": "Factory template 1 (MIDI channel 9) — the template Ableton Live selects; select ",
+ "channel": 9,
+ "match": {
+  "ports": [
+   "launch\\s*control\\s*xl"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Knob A1",
+   "type": "knob",
+   "cc": 13
+  },
+  {
+   "name": "Knob A2",
+   "type": "knob",
+   "cc": 14
+  },
+  {
+   "name": "Knob A3",
+   "type": "knob",
+   "cc": 15
+  },
+  {
+   "name": "Knob A4",
+   "type": "knob",
+   "cc": 16
+  },
+  {
+   "name": "Knob A5",
+   "type": "knob",
+   "cc": 17
+  },
+  {
+   "name": "Knob A6",
+   "type": "knob",
+   "cc": 18
+  },
+  {
+   "name": "Knob A7",
+   "type": "knob",
+   "cc": 19
+  },
+  {
+   "name": "Knob A8",
+   "type": "knob",
+   "cc": 20
+  },
+  {
+   "name": "Knob B1",
+   "type": "knob",
+   "cc": 29
+  },
+  {
+   "name": "Knob B2",
+   "type": "knob",
+   "cc": 30
+  },
+  {
+   "name": "Knob B3",
+   "type": "knob",
+   "cc": 31
+  },
+  {
+   "name": "Knob B4",
+   "type": "knob",
+   "cc": 32
+  },
+  {
+   "name": "Knob B5",
+   "type": "knob",
+   "cc": 33
+  },
+  {
+   "name": "Knob B6",
+   "type": "knob",
+   "cc": 34
+  },
+  {
+   "name": "Knob B7",
+   "type": "knob",
+   "cc": 35
+  },
+  {
+   "name": "Knob B8",
+   "type": "knob",
+   "cc": 36
+  },
+  {
+   "name": "Knob P1",
+   "type": "knob",
+   "cc": 49
+  },
+  {
+   "name": "Knob P2",
+   "type": "knob",
+   "cc": 50
+  },
+  {
+   "name": "Knob P3",
+   "type": "knob",
+   "cc": 51
+  },
+  {
+   "name": "Knob P4",
+   "type": "knob",
+   "cc": 52
+  },
+  {
+   "name": "Knob P5",
+   "type": "knob",
+   "cc": 53
+  },
+  {
+   "name": "Knob P6",
+   "type": "knob",
+   "cc": 54
+  },
+  {
+   "name": "Knob P7",
+   "type": "knob",
+   "cc": 55
+  },
+  {
+   "name": "Knob P8",
+   "type": "knob",
+   "cc": 56
+  },
+  {
+   "name": "Fader 1",
+   "type": "fader",
+   "cc": 77
+  },
+  {
+   "name": "Fader 2",
+   "type": "fader",
+   "cc": 78
+  },
+  {
+   "name": "Fader 3",
+   "type": "fader",
+   "cc": 79
+  },
+  {
+   "name": "Fader 4",
+   "type": "fader",
+   "cc": 80
+  },
+  {
+   "name": "Fader 5",
+   "type": "fader",
+   "cc": 81
+  },
+  {
+   "name": "Fader 6",
+   "type": "fader",
+   "cc": 82
+  },
+  {
+   "name": "Fader 7",
+   "type": "fader",
+   "cc": 83
+  },
+  {
+   "name": "Fader 8",
+   "type": "fader",
+   "cc": 84
+  },
+  {
+   "name": "Btn 1",
+   "type": "button",
+   "note": 41
+  },
+  {
+   "name": "Btn 2",
+   "type": "button",
+   "note": 42
+  },
+  {
+   "name": "Btn 3",
+   "type": "button",
+   "note": 43
+  },
+  {
+   "name": "Btn 4",
+   "type": "button",
+   "note": 44
+  },
+  {
+   "name": "Btn 5",
+   "type": "button",
+   "note": 57
+  },
+  {
+   "name": "Btn 6",
+   "type": "button",
+   "note": 58
+  },
+  {
+   "name": "Btn 7",
+   "type": "button",
+   "note": 59
+  },
+  {
+   "name": "Btn 8",
+   "type": "button",
+   "note": 60
+  },
+  {
+   "name": "Btn 1",
+   "type": "button",
+   "note": 73
+  },
+  {
+   "name": "Btn 2",
+   "type": "button",
+   "note": 74
+  },
+  {
+   "name": "Btn 3",
+   "type": "button",
+   "note": 75
+  },
+  {
+   "name": "Btn 4",
+   "type": "button",
+   "note": 76
+  },
+  {
+   "name": "Btn 5",
+   "type": "button",
+   "note": 89
+  },
+  {
+   "name": "Btn 6",
+   "type": "button",
+   "note": 90
+  },
+  {
+   "name": "Btn 7",
+   "type": "button",
+   "note": 91
+  },
+  {
+   "name": "Btn 8",
+   "type": "button",
+   "note": 92
+  },
+  {
+   "name": "Btn Device",
+   "type": "button",
+   "note": 105
+  },
+  {
+   "name": "Btn Mute",
+   "type": "button",
+   "note": 106
+  },
+  {
+   "name": "Btn Solo",
+   "type": "button",
+   "note": 107
+  },
+  {
+   "name": "Btn Rec Arm",
+   "type": "button",
+   "note": 108
+  },
+  {
+   "name": "Btn ▲",
+   "type": "button",
+   "cc": 104
+  },
+  {
+   "name": "Btn ▼",
+   "type": "button",
+   "cc": 105
+  },
+  {
+   "name": "Btn ◀",
+   "type": "button",
+   "cc": 106
+  },
+  {
+   "name": "Btn ▶",
+   "type": "button",
+   "cc": 107
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Launch Control XL Programmer's Reference Guide v2 (Novation)",
+   "url": "https://fael-downloads-prod.focusrite.com/customer/prod/downloads/launch_control_xl_programmer_s_reference_guide.pdf",
+   "note": "8 user templates (slots 0–7) + 8 fixed factory templates (8–15); the MIDI channel of a message = its template, so factory template 1 is channel 9; one port named 'Launch Control XL n' (n = device ID, omitted for ID 1); buttons send 127 on press, 0 on release; LED = note-on (or CC for CC buttons) on the template's channel, velocity = 16 × green + red + 12 flags (12 off, 13/15 red low/full, 28/60 green low/full, 29/63 amber low/full, 62 yellow); knob LEDs addressed by notes 13–15, 29–31 … 125–127 (diagram p. 8)"
+  },
+  {
+   "title": "Launch Control XL Getting Started Guide v2 (Novation)",
+   "url": "https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/downloads/Launch%20Control%20XL%20GSG%20v2.pdf",
+   "note": "hold User or Factory and press one of the bottom pads 1–8 to select a template; factory templates output a fixed set of CCs and notes; 24 pots, 8 faders, 16 buttons + 4 mode + 4 arrow buttons; same footprint as Launchpad S"
+  },
+  {
+   "title": "Ableton Live 12 MIDI Remote Script Launch_Control_XL (decompiled; non-official)",
+   "url": "https://github.com/gluon/AbletonLive12_MIDIRemoteScripts/blob/main/Launch_Control_XL/LaunchControlXL.py",
+   "note": "selects factory template 1 (LIVE_CHANNEL = 8, i.e. MIDI channel 9) by SysEx; send A knobs CC 13–20, send B 29–36, pan/device 49–56, faders 77–84; track focus notes 41–44, 57–60; track control notes 73–76, 89–92; device/mute/solo/arm notes 105–108; up/down/left/right CC 104–107; knob LED notes 13, 29, 45 … 125 (row 1), 14 … 126, 15 … 127"
+  },
+  {
+   "title": "DrivenByMoss LaunchControlXLControlSurface.java (Bitwig; non-official)",
+   "url": "https://github.com/git-moss/DrivenByMoss/blob/master/src/main/java/de/mossgrabers/controller/novation/launchcontrol/controller/LaunchControlXLControlSurface.java",
+   "note": "same numbers; every factory template uses them, on its own channel 9–16; single-LED buttons 127 = on"
+  },
+  {
+   "title": "Ardour Novation_LaunchControl_XL.map (non-official)",
+   "url": "https://github.com/Ardour/ardour/blob/master/share/midi_maps/Novation_LaunchControl_XL.map",
+   "note": "channel 9: knobs CC 13–20 / 29–36 / 49–56, faders 77–84, focus notes 41–44 57–60, control notes 73–76 89–92, left/right CC 106/107"
+  }
+ ]
+}

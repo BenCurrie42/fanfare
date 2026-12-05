@@ -20,6 +20,11 @@ Source_BACKUP*/
 # OpenRig logo when this file is absent)
 LastWaltzLogoData.h
 
+# Feedback webhook shared secret (embedded via __has_include; public/CI builds
+# compile with the feedback client disabled when this file is absent). Never
+# commit: the value ships inside release binaries by design.
+Source/FeedbackSecret_local.h
+
 # Editor
 .vscode/
 .idea/

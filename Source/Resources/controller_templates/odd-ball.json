@@ -1,0 +1,76 @@
+{
+ "schema": 1,
+ "id": "odd-ball",
+ "make": "ODD",
+ "model": "ODD Ball",
+ "kind": "controller",
+ "mode": "Mapping comes from the artist's TD tool, not from a manufacturer chart. The on-s",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "odd\\s*ball"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Knob Move",
+   "type": "knob",
+   "cc": 0
+  },
+  {
+   "name": "Knob Spin",
+   "type": "knob",
+   "cc": 1
+  },
+  {
+   "name": "Knob Free fall",
+   "type": "knob",
+   "cc": 2
+  },
+  {
+   "name": "Fader Rot X",
+   "type": "fader",
+   "cc": 3
+  },
+  {
+   "name": "Fader Rot Y",
+   "type": "fader",
+   "cc": 4
+  },
+  {
+   "name": "Fader Rot Z",
+   "type": "fader",
+   "cc": 5
+  },
+  {
+   "name": "Knob Energy",
+   "type": "knob",
+   "cc": 6
+  },
+  {
+   "name": "Pad Tap / Bounce",
+   "type": "pad",
+   "note": 60
+  },
+  {
+   "name": "Pad Shake",
+   "type": "pad",
+   "note": 61
+  },
+  {
+   "name": "Pad Twist",
+   "type": "pad",
+   "note": 62
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Midi_ODD_Ball_251212.tox (the artist's TouchDesigner tool and its annotations)",
+   "url": "",
+   "note": "the only source used; no manufacturer document was consulted — every control is marked unverified"
+  }
+ ]
+}

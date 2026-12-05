@@ -1,0 +1,326 @@
+{
+ "schema": 1,
+ "id": "m-vave-smc-mixer",
+ "make": "M-VAVE",
+ "model": "M-VAVE SMC-Mixer",
+ "kind": "controller",
+ "mode": "In DAW (Mackie) mode, which SHIFT + ◁ selects (SHIFT + ▷ goes back to user mode)",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "^smc[\\s-]*mixer(\\s+(midi|port))*(\\s+\\d+)?$"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Encoder Encoder 1",
+   "type": "encoder",
+   "cc": 16
+  },
+  {
+   "name": "Encoder Encoder 2",
+   "type": "encoder",
+   "cc": 17
+  },
+  {
+   "name": "Encoder Encoder 3",
+   "type": "encoder",
+   "cc": 18
+  },
+  {
+   "name": "Encoder Encoder 4",
+   "type": "encoder",
+   "cc": 19
+  },
+  {
+   "name": "Encoder Encoder 5",
+   "type": "encoder",
+   "cc": 20
+  },
+  {
+   "name": "Encoder Encoder 6",
+   "type": "encoder",
+   "cc": 21
+  },
+  {
+   "name": "Encoder Encoder 7",
+   "type": "encoder",
+   "cc": 22
+  },
+  {
+   "name": "Encoder Encoder 8",
+   "type": "encoder",
+   "cc": 23
+  },
+  {
+   "name": "Btn Mute 1",
+   "type": "button",
+   "note": 16
+  },
+  {
+   "name": "Btn Mute 2",
+   "type": "button",
+   "note": 17
+  },
+  {
+   "name": "Btn Mute 3",
+   "type": "button",
+   "note": 18
+  },
+  {
+   "name": "Btn Mute 4",
+   "type": "button",
+   "note": 19
+  },
+  {
+   "name": "Btn Mute 5",
+   "type": "button",
+   "note": 20
+  },
+  {
+   "name": "Btn Mute 6",
+   "type": "button",
+   "note": 21
+  },
+  {
+   "name": "Btn Mute 7",
+   "type": "button",
+   "note": 22
+  },
+  {
+   "name": "Btn Mute 8",
+   "type": "button",
+   "note": 23
+  },
+  {
+   "name": "Btn Solo 1",
+   "type": "button",
+   "note": 8
+  },
+  {
+   "name": "Btn Solo 2",
+   "type": "button",
+   "note": 9
+  },
+  {
+   "name": "Btn Solo 3",
+   "type": "button",
+   "note": 10
+  },
+  {
+   "name": "Btn Solo 4",
+   "type": "button",
+   "note": 11
+  },
+  {
+   "name": "Btn Solo 5",
+   "type": "button",
+   "note": 12
+  },
+  {
+   "name": "Btn Solo 6",
+   "type": "button",
+   "note": 13
+  },
+  {
+   "name": "Btn Solo 7",
+   "type": "button",
+   "note": 14
+  },
+  {
+   "name": "Btn Solo 8",
+   "type": "button",
+   "note": 15
+  },
+  {
+   "name": "Btn Rec 1",
+   "type": "button",
+   "note": 0
+  },
+  {
+   "name": "Btn Rec 2",
+   "type": "button",
+   "note": 1
+  },
+  {
+   "name": "Btn Rec 3",
+   "type": "button",
+   "note": 2
+  },
+  {
+   "name": "Btn Rec 4",
+   "type": "button",
+   "note": 3
+  },
+  {
+   "name": "Btn Rec 5",
+   "type": "button",
+   "note": 4
+  },
+  {
+   "name": "Btn Rec 6",
+   "type": "button",
+   "note": 5
+  },
+  {
+   "name": "Btn Rec 7",
+   "type": "button",
+   "note": 6
+  },
+  {
+   "name": "Btn Rec 8",
+   "type": "button",
+   "note": 7
+  },
+  {
+   "name": "Btn Select 1",
+   "type": "button",
+   "note": 24
+  },
+  {
+   "name": "Btn Select 2",
+   "type": "button",
+   "note": 25
+  },
+  {
+   "name": "Btn Select 3",
+   "type": "button",
+   "note": 26
+  },
+  {
+   "name": "Btn Select 4",
+   "type": "button",
+   "note": 27
+  },
+  {
+   "name": "Btn Select 5",
+   "type": "button",
+   "note": 28
+  },
+  {
+   "name": "Btn Select 6",
+   "type": "button",
+   "note": 29
+  },
+  {
+   "name": "Btn Select 7",
+   "type": "button",
+   "note": 30
+  },
+  {
+   "name": "Btn Select 8",
+   "type": "button",
+   "note": 31
+  },
+  {
+   "name": "Fader Fader 1",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Fader 2",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Fader 3",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Fader 4",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Fader 5",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Fader 6",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Fader 7",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Fader 8",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Btn Play",
+   "type": "button",
+   "note": 94
+  },
+  {
+   "name": "Btn Stop",
+   "type": "button",
+   "note": 93
+  },
+  {
+   "name": "Btn Record",
+   "type": "button",
+   "note": 95
+  },
+  {
+   "name": "Btn Rewind",
+   "type": "button",
+   "note": 91
+  },
+  {
+   "name": "Btn Forward",
+   "type": "button",
+   "note": 92
+  },
+  {
+   "name": "Btn Bank −",
+   "type": "button",
+   "note": 46
+  },
+  {
+   "name": "Btn Bank +",
+   "type": "button",
+   "note": 47
+  },
+  {
+   "name": "Btn Up",
+   "type": "button",
+   "note": 96
+  },
+  {
+   "name": "Btn Down",
+   "type": "button",
+   "note": 97
+  },
+  {
+   "name": "Btn Left",
+   "type": "button",
+   "note": 98
+  },
+  {
+   "name": "Btn Right",
+   "type": "button",
+   "note": 99
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "QLC+ input profile M-VAVE-SMC-Mixer.qxi (non-official)",
+   "url": "https://github.com/mcallegari/qlcplus/blob/6ed78ed0a697aaa48b1428271e004b22327e5be3/resources/inputprofiles/M-VAVE-SMC-Mixer.qxi",
+   "note": "community profile by Massimo Callegari; Apache-2.0; numbers read from QLC+ channel numbers, not checked by this project"
+  },
+  {
+   "title": "M-VAVE SMC-Mixer user manual",
+   "url": "https://www.m-vave.com/download.html",
+   "note": "manufacturer manual: SHIFT + ◁ / ▷ switches DAW / user mode; in DAW mode M, S, R and □ are mute, solo, record and select, and the light bar under each encoder blinks while a fader does not match the track volume"
+  }
+ ]
+}

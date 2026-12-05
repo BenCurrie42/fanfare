@@ -1,0 +1,559 @@
+{
+ "schema": 1,
+ "id": "behringer-bcf2000-mackie-mode",
+ "make": "Behringer",
+ "model": "Behringer BCF2000 (Mackie mode)",
+ "kind": "controller",
+ "mode": "Imported from QLC+. The messages are what its community profile lists; nobody ha",
+ "channel": 1,
+ "match": {
+  "ports": []
+ },
+ "controls": [
+  {
+   "name": "Knob Encoder 1",
+   "type": "knob",
+   "cc": 16
+  },
+  {
+   "name": "Knob Encoder 2",
+   "type": "knob",
+   "cc": 17
+  },
+  {
+   "name": "Knob Encoder 3",
+   "type": "knob",
+   "cc": 18
+  },
+  {
+   "name": "Knob Encoder 4",
+   "type": "knob",
+   "cc": 19
+  },
+  {
+   "name": "Knob Encoder 5",
+   "type": "knob",
+   "cc": 20
+  },
+  {
+   "name": "Knob Encoder 6",
+   "type": "knob",
+   "cc": 21
+  },
+  {
+   "name": "Knob Encoder 7",
+   "type": "knob",
+   "cc": 22
+  },
+  {
+   "name": "Knob Encoder 8",
+   "type": "knob",
+   "cc": 23
+  },
+  {
+   "name": "Btn Bottom 1 Upper Shift",
+   "type": "button",
+   "note": 0
+  },
+  {
+   "name": "Btn Bottom 2 Upper Shift",
+   "type": "button",
+   "note": 1
+  },
+  {
+   "name": "Btn Bottom 3 Upper Shift",
+   "type": "button",
+   "note": 2
+  },
+  {
+   "name": "Btn Bottom 4 Upper Shift",
+   "type": "button",
+   "note": 3
+  },
+  {
+   "name": "Btn Bottom 5 Upper Shift",
+   "type": "button",
+   "note": 4
+  },
+  {
+   "name": "Btn Bottom 6 Upper Shift",
+   "type": "button",
+   "note": 5
+  },
+  {
+   "name": "Btn Bottom 7 Upper Shift",
+   "type": "button",
+   "note": 6
+  },
+  {
+   "name": "Btn Bottom 8 Upper Shift",
+   "type": "button",
+   "note": 7
+  },
+  {
+   "name": "Btn Top 1 Upper Shift",
+   "type": "button",
+   "note": 8
+  },
+  {
+   "name": "Btn Top 2 Upper Shift",
+   "type": "button",
+   "note": 9
+  },
+  {
+   "name": "Btn Top 3 Upper Shift",
+   "type": "button",
+   "note": 10
+  },
+  {
+   "name": "Btn Top 4 Upper Shift",
+   "type": "button",
+   "note": 11
+  },
+  {
+   "name": "Btn Top 5 Upper Shift",
+   "type": "button",
+   "note": 12
+  },
+  {
+   "name": "Btn Top 6 Upper Shift",
+   "type": "button",
+   "note": 13
+  },
+  {
+   "name": "Btn Top 7 Upper Shift",
+   "type": "button",
+   "note": 14
+  },
+  {
+   "name": "Btn Top 8 Upper Shift",
+   "type": "button",
+   "note": 15
+  },
+  {
+   "name": "Btn Top 1",
+   "type": "button",
+   "note": 16
+  },
+  {
+   "name": "Btn Top 2",
+   "type": "button",
+   "note": 17
+  },
+  {
+   "name": "Btn Top 3",
+   "type": "button",
+   "note": 18
+  },
+  {
+   "name": "Btn Top 4",
+   "type": "button",
+   "note": 19
+  },
+  {
+   "name": "Btn Top 5",
+   "type": "button",
+   "note": 20
+  },
+  {
+   "name": "Btn Top 6",
+   "type": "button",
+   "note": 21
+  },
+  {
+   "name": "Btn Top 7",
+   "type": "button",
+   "note": 22
+  },
+  {
+   "name": "Btn Top 8",
+   "type": "button",
+   "note": 23
+  },
+  {
+   "name": "Btn Bottom 1",
+   "type": "button",
+   "note": 24
+  },
+  {
+   "name": "Btn Bottom 2",
+   "type": "button",
+   "note": 25
+  },
+  {
+   "name": "Btn Bottom 3",
+   "type": "button",
+   "note": 26
+  },
+  {
+   "name": "Btn Bottom 4",
+   "type": "button",
+   "note": 27
+  },
+  {
+   "name": "Btn Bottom 5",
+   "type": "button",
+   "note": 28
+  },
+  {
+   "name": "Btn Bottom 6",
+   "type": "button",
+   "note": 29
+  },
+  {
+   "name": "Btn Bottom 7",
+   "type": "button",
+   "note": 30
+  },
+  {
+   "name": "Btn Bottom 8",
+   "type": "button",
+   "note": 31
+  },
+  {
+   "name": "Btn Encoder 1 push",
+   "type": "button",
+   "note": 32
+  },
+  {
+   "name": "Btn Encoder 2 Push",
+   "type": "button",
+   "note": 33
+  },
+  {
+   "name": "Btn Encoder 3 Push",
+   "type": "button",
+   "note": 34
+  },
+  {
+   "name": "Btn Encoder 4 Push",
+   "type": "button",
+   "note": 35
+  },
+  {
+   "name": "Btn Encoder 5 Push",
+   "type": "button",
+   "note": 36
+  },
+  {
+   "name": "Btn Encoder 6 Push",
+   "type": "button",
+   "note": 37
+  },
+  {
+   "name": "Btn Encoder 7 Push",
+   "type": "button",
+   "note": 38
+  },
+  {
+   "name": "Btn Encoder 8 Push",
+   "type": "button",
+   "note": 39
+  },
+  {
+   "name": "Btn Enc Group 4",
+   "type": "button",
+   "note": 40
+  },
+  {
+   "name": "Btn Enc Group 2",
+   "type": "button",
+   "note": 41
+  },
+  {
+   "name": "Btn Edit",
+   "type": "button",
+   "note": 42
+  },
+  {
+   "name": "Btn Learn",
+   "type": "button",
+   "note": 43
+  },
+  {
+   "name": "Btn Store",
+   "type": "button",
+   "note": 44
+  },
+  {
+   "name": "Btn Exit",
+   "type": "button",
+   "note": 45
+  },
+  {
+   "name": "Btn Preset <",
+   "type": "button",
+   "note": 46
+  },
+  {
+   "name": "Btn Preset >",
+   "type": "button",
+   "note": 47
+  },
+  {
+   "name": "Btn Preset < Lower Shift",
+   "type": "button",
+   "note": 48
+  },
+  {
+   "name": "Btn Preset > Lower Shift",
+   "type": "button",
+   "note": 49
+  },
+  {
+   "name": "Btn Enc Group 2 Upper Shift",
+   "type": "button",
+   "note": 50
+  },
+  {
+   "name": "Btn Learn Lower Shift",
+   "type": "button",
+   "note": 51
+  },
+  {
+   "name": "Btn Top 1 Lower Shift",
+   "type": "button",
+   "note": 54
+  },
+  {
+   "name": "Btn Top 2 Lower Shift",
+   "type": "button",
+   "note": 55
+  },
+  {
+   "name": "Btn Top 3 Lower Shift",
+   "type": "button",
+   "note": 56
+  },
+  {
+   "name": "Btn Top 4 Lower Shift",
+   "type": "button",
+   "note": 57
+  },
+  {
+   "name": "Btn Top 5 Lower Shift",
+   "type": "button",
+   "note": 58
+  },
+  {
+   "name": "Btn Top 6 Lower Shift",
+   "type": "button",
+   "note": 59
+  },
+  {
+   "name": "Btn Top 7 Lower Shift",
+   "type": "button",
+   "note": 60
+  },
+  {
+   "name": "Btn Top 8 Lower Shift",
+   "type": "button",
+   "note": 61
+  },
+  {
+   "name": "Btn Bottom 1 Lower Shift",
+   "type": "button",
+   "note": 62
+  },
+  {
+   "name": "Btn Bottom 2 Lower Shift",
+   "type": "button",
+   "note": 63
+  },
+  {
+   "name": "Btn Bottom 3 Lower Shift",
+   "type": "button",
+   "note": 64
+  },
+  {
+   "name": "Btn Bottom 4 Lower Shift",
+   "type": "button",
+   "note": 65
+  },
+  {
+   "name": "Btn Bottom 5 Lower Shift",
+   "type": "button",
+   "note": 66
+  },
+  {
+   "name": "Btn Bottom 6 Lower Shift",
+   "type": "button",
+   "note": 67
+  },
+  {
+   "name": "Btn Bottom 7 Lower Shift",
+   "type": "button",
+   "note": 68
+  },
+  {
+   "name": "Btn Bottom 8 Lower Shift",
+   "type": "button",
+   "note": 69
+  },
+  {
+   "name": "Btn Preset < Upper Shift",
+   "type": "button",
+   "note": 70
+  },
+  {
+   "name": "Btn Preset > Upper Shift",
+   "type": "button",
+   "note": 71
+  },
+  {
+   "name": "Btn Enc Group 4 Lower Shift",
+   "type": "button",
+   "note": 72
+  },
+  {
+   "name": "Btn Enc Group 2 Lower Shift",
+   "type": "button",
+   "note": 73
+  },
+  {
+   "name": "Btn Edit Lower Shift",
+   "type": "button",
+   "note": 74
+  },
+  {
+   "name": "Btn Store Lower Shift",
+   "type": "button",
+   "note": 75
+  },
+  {
+   "name": "Btn Exit Upper Shift",
+   "type": "button",
+   "note": 76
+  },
+  {
+   "name": "Btn Exit Lower Shift",
+   "type": "button",
+   "note": 78
+  },
+  {
+   "name": "Btn Enc Group 4 Upper Shift",
+   "type": "button",
+   "note": 79
+  },
+  {
+   "name": "Btn Learn Upper Shift",
+   "type": "button",
+   "note": 80
+  },
+  {
+   "name": "Btn Edit Upper Shift",
+   "type": "button",
+   "note": 81
+  },
+  {
+   "name": "Btn Top 9 Lower Shift",
+   "type": "button",
+   "note": 84
+  },
+  {
+   "name": "Btn Top 10 Lower Shift",
+   "type": "button",
+   "note": 85
+  },
+  {
+   "name": "Btn Bottom 9 Lower Shift",
+   "type": "button",
+   "note": 86
+  },
+  {
+   "name": "Btn Bottom 10 Lower Shift",
+   "type": "button",
+   "note": 87
+  },
+  {
+   "name": "Btn Top 9 Upper Shift",
+   "type": "button",
+   "note": 88
+  },
+  {
+   "name": "Btn Bottom 9 Upper Shift",
+   "type": "button",
+   "note": 89
+  },
+  {
+   "name": "Btn Top 10 Upper Shift",
+   "type": "button",
+   "note": 90
+  },
+  {
+   "name": "Btn Top 9",
+   "type": "button",
+   "note": 91
+  },
+  {
+   "name": "Btn Top 10",
+   "type": "button",
+   "note": 92
+  },
+  {
+   "name": "Btn Bottom 9",
+   "type": "button",
+   "note": 93
+  },
+  {
+   "name": "Btn Bottom 10",
+   "type": "button",
+   "note": 94
+  },
+  {
+   "name": "Btn Bottom 10 Upper Shift",
+   "type": "button",
+   "note": 95
+  },
+  {
+   "name": "Fader Slider 1",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Slider 2",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Slider 3",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Slider 4",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Slider 5",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Slider 6",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Slider 7",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Slider 8",
+   "type": "fader",
+   "pitchbend": true
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "QLC+ input profile Behringer-BCF2000inMackieControlMode.qxi (non-official)",
+   "url": "https://github.com/mcallegari/qlcplus/blob/6ed78ed0a697aaa48b1428271e004b22327e5be3/resources/inputprofiles/Behringer-BCF2000inMackieControlMode.qxi",
+   "note": "community profile by Jano Svitok,,,; Apache-2.0; numbers read from QLC+ channel numbers, not checked by this project"
+  }
+ ]
+}

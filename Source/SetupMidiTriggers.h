@@ -15,6 +15,8 @@ struct SetupMidiTrigger {
 
 class SetupMidiTriggers {
 public:
+    static constexpr const char* kClickToggleKey = "__fanfare_click_toggle__";
+
     static SetupMidiTriggers& getInstance() {
         static SetupMidiTriggers instance;
         return instance;

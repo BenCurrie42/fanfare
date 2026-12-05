@@ -1,0 +1,225 @@
+{
+ "schema": 1,
+ "id": "nektar-panorama-daw-mode",
+ "make": "Nektar",
+ "model": "Panorama (P1/P4/P6)",
+ "kind": "controller",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "panorama"
+  ]
+ },
+ "mode": "Nektar DAW integration mode (as mapped in Ardour)",
+ "notes": "Faders 40-47 + master 3, mutes 56-63, pan 32-39, plugin 48-55, rec 118, banks 103/104.",
+ "controls": [
+  {
+   "name": "F1",
+   "type": "fader",
+   "cc": 40
+  },
+  {
+   "name": "F2",
+   "type": "fader",
+   "cc": 41
+  },
+  {
+   "name": "F3",
+   "type": "fader",
+   "cc": 42
+  },
+  {
+   "name": "F4",
+   "type": "fader",
+   "cc": 43
+  },
+  {
+   "name": "F5",
+   "type": "fader",
+   "cc": 44
+  },
+  {
+   "name": "F6",
+   "type": "fader",
+   "cc": 45
+  },
+  {
+   "name": "F7",
+   "type": "fader",
+   "cc": 46
+  },
+  {
+   "name": "F8",
+   "type": "fader",
+   "cc": 47
+  },
+  {
+   "name": "F9 (master)",
+   "type": "fader",
+   "cc": 3
+  },
+  {
+   "name": "Mute 1",
+   "type": "button",
+   "cc": 56,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Mute 2",
+   "type": "button",
+   "cc": 57,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Mute 3",
+   "type": "button",
+   "cc": 58,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Mute 4",
+   "type": "button",
+   "cc": 59,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Mute 5",
+   "type": "button",
+   "cc": 60,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Mute 6",
+   "type": "button",
+   "cc": 61,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Mute 7",
+   "type": "button",
+   "cc": 62,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Mute 8",
+   "type": "button",
+   "cc": 63,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Pan 1",
+   "type": "knob",
+   "cc": 32
+  },
+  {
+   "name": "Pan 2",
+   "type": "knob",
+   "cc": 33
+  },
+  {
+   "name": "Pan 3",
+   "type": "knob",
+   "cc": 34
+  },
+  {
+   "name": "Pan 4",
+   "type": "knob",
+   "cc": 35
+  },
+  {
+   "name": "Pan 5",
+   "type": "knob",
+   "cc": 36
+  },
+  {
+   "name": "Pan 6",
+   "type": "knob",
+   "cc": 37
+  },
+  {
+   "name": "Pan 7",
+   "type": "knob",
+   "cc": 38
+  },
+  {
+   "name": "Pan 8",
+   "type": "knob",
+   "cc": 39
+  },
+  {
+   "name": "Plugin param 1",
+   "type": "knob",
+   "cc": 48
+  },
+  {
+   "name": "Plugin param 2",
+   "type": "knob",
+   "cc": 49
+  },
+  {
+   "name": "Plugin param 3",
+   "type": "knob",
+   "cc": 50
+  },
+  {
+   "name": "Plugin param 4",
+   "type": "knob",
+   "cc": 51
+  },
+  {
+   "name": "Plugin param 5",
+   "type": "knob",
+   "cc": 52
+  },
+  {
+   "name": "Plugin param 6",
+   "type": "knob",
+   "cc": 53
+  },
+  {
+   "name": "Plugin param 7",
+   "type": "knob",
+   "cc": 54
+  },
+  {
+   "name": "Plugin param 8",
+   "type": "knob",
+   "cc": 55
+  },
+  {
+   "name": "Rec",
+   "type": "button",
+   "cc": 118,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Bank -",
+   "type": "button",
+   "cc": 103
+  },
+  {
+   "name": "Bank +",
+   "type": "button",
+   "cc": 104
+  }
+ ],
+ "drawbars9": [
+  40,
+  41,
+  42,
+  43,
+  44,
+  45,
+  46,
+  47,
+  3
+ ],
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Ardour share/midi_maps (GPL-2.0-or-later; keep license + XML author credits when bundling)",
+   "url": "https://github.com/Ardour/ardour/tree/master/share/midi_maps"
+  }
+ ]
+}

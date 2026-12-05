@@ -4,6 +4,7 @@
 #include "AppSettings.h"
 #include "BoutiqueLookAndFeel.h"
 #include "ButtonRoles.h"
+#include "ControllerProfile.h"
 #include "FanfareConstants.h"
 #include "FanfareSplashScreen.h"
 #include "HelpLauncher.h"
@@ -199,6 +200,16 @@ public:
         scanPluginsBtn.setVisible(numPlugins <= 0);
         addChildComponent(scanPluginsBtn);
 
+        controllerMapsBtn.setButtonText("Keyboard CC maps...");
+        controllerMapsBtn.setTooltip(
+            "Pick from 65+ built-in keyboard & controller CC templates (also configures B3 drawbars)");
+        setButtonRole(controllerMapsBtn, ButtonRole::Standard);
+        controllerMapsBtn.setVisible(numPlugins > 0);
+        controllerMapsBtn.onClick = [this] {
+            dismiss([] { Fanfare::showControllerProfileEditor(); });
+        };
+        addChildComponent(controllerMapsBtn);
+
         newSongBtn.onClick = [this] { dismiss(actions.onNewSong); };
         openSongBtn.onClick = [this] { dismiss(actions.onOpenSong); };
         buildSongBtn.onClick = [this] { dismiss(actions.onBuildSong); };
@@ -336,6 +347,8 @@ public:
         bx += 134 + 8;
         if (scanPluginsBtn.isVisible())
             scanPluginsBtn.setBounds(bx, by, 148, bh);
+        else if (controllerMapsBtn.isVisible())
+            controllerMapsBtn.setBounds(bx, by, 148, bh);
 
         // Recessed recent-songs well
         const auto well = wellBounds();
@@ -487,6 +500,8 @@ private:
     void paintWhatsNew(juce::Graphics& g, juce::Rectangle<int> area, const Theme& t) const {
         struct Bullet { const char* title; const char* detail; };
         static constexpr Bullet kItems[] = {
+            {"Per-Strip Solo, Controller Templates, B3 Drawbars & macOS Fixes (v1.85)",
+             "Per-strip Solo (S) with amber solo-cut cue, 65 keyboard CC templates with B3 Auto drawbar-row awareness, MP3 Play/Pause fade-out + deck icons, IEM Click MIDI Learn, Setlist + Song path fixes, feedback pipe, and macOS VST3/AU fixes (thanks to scottanious)."},
             {"Live-Gig Stability, Off-Lock NAM/IR & Sample-Accurate Synths (v1.84)",
              "Fixed wedge-recovery & Web API timeout UAF, Plugin Mirror restart, off-lock NAM/Cab IR loading, sample-accurate Poly/FM timing, LushReverb NaN guard, save-history order, and security/docs updates."},
             {"MIDI Learn Overhaul, Live Mode & Stage Polish (v1.83)",
@@ -636,7 +651,7 @@ private:
     std::vector<RecentSongs::Entry> recentEntries;
 
     CloseCrossButton closeBtn;
-    juce::TextButton newSongBtn, openSongBtn, buildSongBtn, scanPluginsBtn;
+    juce::TextButton newSongBtn, openSongBtn, buildSongBtn, scanPluginsBtn, controllerMapsBtn;
     juce::ListBox recentList;
     PillToggleSwitch showOnStartupSwitch;
     FooterLink docsLink{"Documentation"};

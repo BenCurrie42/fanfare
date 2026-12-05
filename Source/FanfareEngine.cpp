@@ -1442,6 +1442,7 @@ void FanfareEngine::applyRig(const juce::var &rig)
         s->setIemEnabled(v.getProperty("iem", true));
         s->setFadersLinked(v.getProperty("fadersLinked", true));
         s->setBypass(v.getProperty("mute", false));
+        s->setSoloed(false); // solo is never part of a rig: clear what the last song left
         s->setInputChannelIndex(v.getProperty("inputIndex", -1));
         s->setInputStereo((bool)v.getProperty("inputStereo", i > 0));
         s->setAux1Send((float)v.getProperty("aux1", 0.0));
@@ -1725,6 +1726,7 @@ void FanfareEngine::applyRig(const juce::var &rig)
         s->setIemEnabled(false);
         s->setFadersLinked(true);
         s->setBypass(true);
+        s->setSoloed(false);
         s->clearChain(&pendingReapPlugins);
         s->clearAllCCMappings();
         s->clearAllCCPassthroughs();
@@ -1741,6 +1743,7 @@ void FanfareEngine::applyRig(const juce::var &rig)
         s->setIemEnabled(false);
         s->setFadersLinked(true);
         s->setBypass(true);
+        s->setSoloed(false);
         s->clearChain(&pendingReapPlugins);
         s->clearAllCCMappings();
         s->clearAllCCPassthroughs();
@@ -2184,6 +2187,9 @@ void FanfareEngine::importSlot(int slotIdx, const Fanfare::SongSlot& songSlot)
     s->setFohEnabled(songSlot.fohEnabled);
     s->setIemEnabled(songSlot.iemEnabled);
     s->setFadersLinked(songSlot.fadersLinked);
+    // Solo is deliberately left alone here: this is a single-strip load, and
+    // auditioning presets on a soloed channel must not release the solo.
+    // Full song/rig loads clear it in applyRig.
     s->setBypass(songSlot.bypassed);
     s->setInputChannelIndex(songSlot.inputChannelIndex);
     s->setInputStereo(songSlot.inputStereo);

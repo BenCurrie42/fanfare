@@ -1,0 +1,221 @@
+{
+ "schema": 1,
+ "id": "djtechtools-midi-fighter-twister",
+ "make": "DJ TechTools",
+ "model": "DJ TechTools Midi Fighter Twister",
+ "kind": "controller",
+ "mode": "Models the factory configuration of the Midi Fighter Utility, Bank 1 of 4 (the u",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "midi\\s*fighter\\s*twister"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Encoder 1",
+   "type": "encoder",
+   "cc": 0
+  },
+  {
+   "name": "Encoder 2",
+   "type": "encoder",
+   "cc": 1
+  },
+  {
+   "name": "Encoder 3",
+   "type": "encoder",
+   "cc": 2
+  },
+  {
+   "name": "Encoder 4",
+   "type": "encoder",
+   "cc": 3
+  },
+  {
+   "name": "Encoder 5",
+   "type": "encoder",
+   "cc": 4
+  },
+  {
+   "name": "Encoder 6",
+   "type": "encoder",
+   "cc": 5
+  },
+  {
+   "name": "Encoder 7",
+   "type": "encoder",
+   "cc": 6
+  },
+  {
+   "name": "Encoder 8",
+   "type": "encoder",
+   "cc": 7
+  },
+  {
+   "name": "Encoder 9",
+   "type": "encoder",
+   "cc": 8
+  },
+  {
+   "name": "Encoder 10",
+   "type": "encoder",
+   "cc": 9
+  },
+  {
+   "name": "Encoder 11",
+   "type": "encoder",
+   "cc": 10
+  },
+  {
+   "name": "Encoder 12",
+   "type": "encoder",
+   "cc": 11
+  },
+  {
+   "name": "Encoder 13",
+   "type": "encoder",
+   "cc": 12
+  },
+  {
+   "name": "Encoder 14",
+   "type": "encoder",
+   "cc": 13
+  },
+  {
+   "name": "Encoder 15",
+   "type": "encoder",
+   "cc": 14
+  },
+  {
+   "name": "Encoder 16",
+   "type": "encoder",
+   "cc": 15
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 0
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 1
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 2
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 3
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 4
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 5
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 6
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 7
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 8
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 9
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 10
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 11
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 12
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 13
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 14
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 15
+  },
+  {
+   "name": "Btn L1",
+   "type": "button",
+   "cc": 8
+  },
+  {
+   "name": "Btn ◀",
+   "type": "button",
+   "cc": 9
+  },
+  {
+   "name": "Btn L3",
+   "type": "button",
+   "cc": 10
+  },
+  {
+   "name": "Btn R1",
+   "type": "button",
+   "cc": 11
+  },
+  {
+   "name": "Btn ▶",
+   "type": "button",
+   "cc": 12
+  },
+  {
+   "name": "Btn R3",
+   "type": "button",
+   "cc": 13
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Midi Fighter Twister User Guide v1.01 (DJ TechTools)",
+   "url": "https://s3.amazonaws.com/MF_Support_Docs/Midi+Fighter+Twister+User+Guide.pdf",
+   "note": "official. Appendix 1, Bank 1: encoders CC 0–15, switches CC 0–15 (switch type defaults to CC), side switches CC 8–13; the guide counts channels 0–15, so its 'channel 0' is MIDI channel 1 on the wire; encoder types CC / Note / 'Enc 3FH/41H' (relative: 65 per clockwise step, 63 per anti-clockwise step); switch actions CC hold / toggle, note hold / toggle, reset, fine, shift; RGB segment: 'a MIDI message of the same MIDI number, on channel 1' (= MIDI channel 2), 0 = inactive colour, 127 = active colour, 1–126 a colour on the scale; animation messages on the next channel; bank change notes; banks 2–4 use CC 16–31, 32–47, 48–63"
+  },
+  {
+   "title": "Midi Fighter Twister User Guide v1.03 (DJ TechTools; copy hosted by a retailer, justmusic.de)",
+   "url": "http://media.justmusic.de/shop/assets/handbuch/DJ%20Techtools%20Midi-Fighter-Twister-User-Guide-2016.pdf",
+   "note": "official document, third-party host. Says it in 1-based channels: 'Channel 1: Encoders & LED Rings · Channel 2: Encoder Switches (RGB) · Channel 3: Encoder Switches animations & brightness · Channel 4: System MIDI Channel (Banks & Side Buttons) · Channel 5: Shift Encoders & LED Rings'; side-button messages on the system channel (4 by default); bank-select notes on channel 4, CC 0–3; the animation values 1–16 and brightness 17–47"
+  }
+ ]
+}

@@ -1,0 +1,306 @@
+{
+ "schema": 1,
+ "id": "akai-midimix",
+ "make": "AKAI Professional",
+ "model": "AKAI MIDImix",
+ "kind": "controller",
+ "mode": "The factory mapping (what the MIDImix Editor calls the default), channel 1. AKAI",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "midi\\s*mix"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Knob 1",
+   "type": "knob",
+   "cc": 16
+  },
+  {
+   "name": "Knob 2",
+   "type": "knob",
+   "cc": 20
+  },
+  {
+   "name": "Knob 3",
+   "type": "knob",
+   "cc": 24
+  },
+  {
+   "name": "Knob 4",
+   "type": "knob",
+   "cc": 28
+  },
+  {
+   "name": "Knob 5",
+   "type": "knob",
+   "cc": 46
+  },
+  {
+   "name": "Knob 6",
+   "type": "knob",
+   "cc": 50
+  },
+  {
+   "name": "Knob 7",
+   "type": "knob",
+   "cc": 54
+  },
+  {
+   "name": "Knob 8",
+   "type": "knob",
+   "cc": 58
+  },
+  {
+   "name": "Knob 9",
+   "type": "knob",
+   "cc": 17
+  },
+  {
+   "name": "Knob 10",
+   "type": "knob",
+   "cc": 21
+  },
+  {
+   "name": "Knob 11",
+   "type": "knob",
+   "cc": 25
+  },
+  {
+   "name": "Knob 12",
+   "type": "knob",
+   "cc": 29
+  },
+  {
+   "name": "Knob 13",
+   "type": "knob",
+   "cc": 47
+  },
+  {
+   "name": "Knob 14",
+   "type": "knob",
+   "cc": 51
+  },
+  {
+   "name": "Knob 15",
+   "type": "knob",
+   "cc": 55
+  },
+  {
+   "name": "Knob 16",
+   "type": "knob",
+   "cc": 59
+  },
+  {
+   "name": "Knob 17",
+   "type": "knob",
+   "cc": 18
+  },
+  {
+   "name": "Knob 18",
+   "type": "knob",
+   "cc": 22
+  },
+  {
+   "name": "Knob 19",
+   "type": "knob",
+   "cc": 26
+  },
+  {
+   "name": "Knob 20",
+   "type": "knob",
+   "cc": 30
+  },
+  {
+   "name": "Knob 21",
+   "type": "knob",
+   "cc": 48
+  },
+  {
+   "name": "Knob 22",
+   "type": "knob",
+   "cc": 52
+  },
+  {
+   "name": "Knob 23",
+   "type": "knob",
+   "cc": 56
+  },
+  {
+   "name": "Knob 24",
+   "type": "knob",
+   "cc": 60
+  },
+  {
+   "name": "Btn Mute",
+   "type": "button",
+   "note": 1
+  },
+  {
+   "name": "Btn Mute",
+   "type": "button",
+   "note": 4
+  },
+  {
+   "name": "Btn Mute",
+   "type": "button",
+   "note": 7
+  },
+  {
+   "name": "Btn Mute",
+   "type": "button",
+   "note": 10
+  },
+  {
+   "name": "Btn Mute",
+   "type": "button",
+   "note": 13
+  },
+  {
+   "name": "Btn Mute",
+   "type": "button",
+   "note": 16
+  },
+  {
+   "name": "Btn Mute",
+   "type": "button",
+   "note": 19
+  },
+  {
+   "name": "Btn Mute",
+   "type": "button",
+   "note": 22
+  },
+  {
+   "name": "Btn Rec",
+   "type": "button",
+   "note": 3
+  },
+  {
+   "name": "Btn Rec",
+   "type": "button",
+   "note": 6
+  },
+  {
+   "name": "Btn Rec",
+   "type": "button",
+   "note": 9
+  },
+  {
+   "name": "Btn Rec",
+   "type": "button",
+   "note": 12
+  },
+  {
+   "name": "Btn Rec",
+   "type": "button",
+   "note": 15
+  },
+  {
+   "name": "Btn Rec",
+   "type": "button",
+   "note": 18
+  },
+  {
+   "name": "Btn Rec",
+   "type": "button",
+   "note": 21
+  },
+  {
+   "name": "Btn Rec",
+   "type": "button",
+   "note": 24
+  },
+  {
+   "name": "Fader 1",
+   "type": "fader",
+   "cc": 19
+  },
+  {
+   "name": "Fader 2",
+   "type": "fader",
+   "cc": 23
+  },
+  {
+   "name": "Fader 3",
+   "type": "fader",
+   "cc": 27
+  },
+  {
+   "name": "Fader 4",
+   "type": "fader",
+   "cc": 31
+  },
+  {
+   "name": "Fader 5",
+   "type": "fader",
+   "cc": 49
+  },
+  {
+   "name": "Fader 6",
+   "type": "fader",
+   "cc": 53
+  },
+  {
+   "name": "Fader 7",
+   "type": "fader",
+   "cc": 57
+  },
+  {
+   "name": "Fader 8",
+   "type": "fader",
+   "cc": 61
+  },
+  {
+   "name": "Fader Master",
+   "type": "fader",
+   "cc": 62
+  },
+  {
+   "name": "Btn Bank ◀",
+   "type": "button",
+   "note": 25
+  },
+  {
+   "name": "Btn Bank ▶",
+   "type": "button",
+   "note": 26
+  },
+  {
+   "name": "Btn Solo",
+   "type": "button",
+   "note": 27
+  }
+ ],
+ "drawbars9": [
+  19,
+  23,
+  27,
+  31,
+  49,
+  53,
+  57,
+  61,
+  62
+ ],
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "MIDImix User Guide v1.0 (AKAI)",
+   "url": "https://cdn.inmusicbrands.com/akai/attachments/MIDIMIX/MIDImix-UserGuide-v1.0.pdf",
+   "note": "layout: 24 knobs (3 per channel), 8 mute buttons (amber-backlit; hold Solo to make them solo buttons), 8 record-arm buttons (red-backlit), 8 + 1 master faders, Bank Left / Right, Solo, Send All; Ableton Live control surface and port name \"MIDI Mix\"; 23.9 × 20.1 cm. It prints no MIDI numbers (the MIDImix Editor holds them)."
+  },
+  {
+   "title": "Ableton Live 12 MIDI Remote Script MIDI_Mix (decompiled; non-official)",
+   "url": "https://github.com/gluon/AbletonLive12_MIDIRemoteScripts/blob/main/MIDI_Mix/MIDI_Mix.py",
+   "note": "all on channel 1: knob rows CC 16 20 24 28 46 50 54 58 / +1 / +2 (the bottom row is pan), faders CC 19 23 27 31 49 53 57 61, master CC 62; mute notes 1 4 … 22, solo (Solo held) 2 5 … 23, rec arm 3 6 … 24; bank left 25, bank right 26, solo 27; LEDs note-on 127 / 0"
+  },
+  {
+   "title": "Ardour AKAI_MIDIMix_Normal_Mode.map and AKAI_MIDIMix_EQ_Mode.map (non-official)",
+   "url": "https://github.com/Ardour/ardour/blob/master/share/midi_maps/AKAI_MIDIMix_Normal_Mode.map",
+   "note": "agree with the Ableton script: faders 19 … 61, master 62, mute / solo / rec notes 1–24, bank 25 / 26, solo 27, knobs 16–18 … 58–60 (EQ map), channel 1"
+  }
+ ]
+}

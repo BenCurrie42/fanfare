@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "id": "arturia-keystep37",
+ "make": "Arturia",
+ "model": "Arturia KeyStep 37",
+ "kind": "controller",
+ "mode": "Channel 1 and lowest key C3 (48) are assumptions (the manual leaves the defaults",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "keystep\\s*37"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Strip Pitch",
+   "type": "strip",
+   "pitchbend": true
+  },
+  {
+   "name": "Strip Mod",
+   "type": "strip",
+   "cc": 1
+  },
+  {
+   "name": "Btn Sustain",
+   "type": "button",
+   "cc": 64
+  },
+  {
+   "name": "Knob 1",
+   "type": "knob",
+   "cc": 74
+  },
+  {
+   "name": "Knob 2",
+   "type": "knob",
+   "cc": 71
+  },
+  {
+   "name": "Knob 3",
+   "type": "knob",
+   "cc": 76
+  },
+  {
+   "name": "Knob 4",
+   "type": "knob",
+   "cc": 77
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "KeyStep Manual v1.1.2 (Arturia)",
+   "url": "https://www.arturia.com/api/download/products/keystep/manual/KeyStep_Manual_1_1_2_EN.pdf",
+   "note": "mod strip CC 1, pitch strip = pitch bend snapping to centre, sustain CC 64; user channel set with Shift + key"
+  },
+  {
+   "title": "Spectrasonics — Setting up the KeyStep 37 (non-official)",
+   "url": "https://support.spectrasonics.net/manual/Omnisphere3HW/3/en/topic/setting-up-the-keystep-37",
+   "note": "knob bank 1: CC 74, 71, 76, 77"
+  }
+ ]
+}

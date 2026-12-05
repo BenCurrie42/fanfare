@@ -1,0 +1,566 @@
+{
+ "schema": 1,
+ "id": "behringer-bcr2000",
+ "make": "Behringer",
+ "model": "Behringer BCR2000",
+ "kind": "controller",
+ "mode": "Imported from QLC+. The messages are what its community profile lists; nobody ha",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "^bcr\\s*2000(\\s+(midi|port))*(\\s+\\d+)?$"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Knob Top Group 1 - Knob 1",
+   "type": "knob",
+   "cc": 1
+  },
+  {
+   "name": "Knob Top Group 1 - Knob 2",
+   "type": "knob",
+   "cc": 2
+  },
+  {
+   "name": "Knob Top Group 1 - Knob 3",
+   "type": "knob",
+   "cc": 3
+  },
+  {
+   "name": "Knob Top Group 1 - Knob 4",
+   "type": "knob",
+   "cc": 4
+  },
+  {
+   "name": "Knob Top Group 1 - Knob 5",
+   "type": "knob",
+   "cc": 5
+  },
+  {
+   "name": "Knob Top Group 1 - Knob 6",
+   "type": "knob",
+   "cc": 6
+  },
+  {
+   "name": "Knob Top Group 1 - Knob 7",
+   "type": "knob",
+   "cc": 7
+  },
+  {
+   "name": "Knob Top Group 1 - Knob 8",
+   "type": "knob",
+   "cc": 8
+  },
+  {
+   "name": "Knob Top Group 2 - Knob 1",
+   "type": "knob",
+   "cc": 9
+  },
+  {
+   "name": "Knob Top Group 2 - Knob 2",
+   "type": "knob",
+   "cc": 10
+  },
+  {
+   "name": "Knob Top Group 2 - Knob 3",
+   "type": "knob",
+   "cc": 11
+  },
+  {
+   "name": "Knob Top Group 2 - Knob 4",
+   "type": "knob",
+   "cc": 12
+  },
+  {
+   "name": "Knob Top Group 2 - Knob 5",
+   "type": "knob",
+   "cc": 13
+  },
+  {
+   "name": "Knob Top Group 2 - Knob 6",
+   "type": "knob",
+   "cc": 14
+  },
+  {
+   "name": "Knob Top Group 2 - Knob 7",
+   "type": "knob",
+   "cc": 15
+  },
+  {
+   "name": "Knob Top Group 2 - Knob 8",
+   "type": "knob",
+   "cc": 16
+  },
+  {
+   "name": "Knob Top Group 3 - Knob 1",
+   "type": "knob",
+   "cc": 17
+  },
+  {
+   "name": "Knob Top Group 3 - Knob 2",
+   "type": "knob",
+   "cc": 18
+  },
+  {
+   "name": "Knob Top Group 3 - Knob 3",
+   "type": "knob",
+   "cc": 19
+  },
+  {
+   "name": "Knob Top Group 3 - Knob 4",
+   "type": "knob",
+   "cc": 20
+  },
+  {
+   "name": "Knob Top Group 3 - Knob 5",
+   "type": "knob",
+   "cc": 21
+  },
+  {
+   "name": "Knob Top Group 3 - Knob 6",
+   "type": "knob",
+   "cc": 22
+  },
+  {
+   "name": "Knob Top Group 3 - Knob 7",
+   "type": "knob",
+   "cc": 23
+  },
+  {
+   "name": "Knob Top Group 3 - Knob 8",
+   "type": "knob",
+   "cc": 24
+  },
+  {
+   "name": "Knob Top Group 4 - Knob 1",
+   "type": "knob",
+   "cc": 25
+  },
+  {
+   "name": "Knob Top Group 4 - Knob 2",
+   "type": "knob",
+   "cc": 26
+  },
+  {
+   "name": "Knob Top Group 4 - Knob 3",
+   "type": "knob",
+   "cc": 27
+  },
+  {
+   "name": "Knob Top Group 4 - Knob 4",
+   "type": "knob",
+   "cc": 28
+  },
+  {
+   "name": "Knob Top Group 4 - Knob 5",
+   "type": "knob",
+   "cc": 29
+  },
+  {
+   "name": "Knob Top Group 4 - Knob 6",
+   "type": "knob",
+   "cc": 30
+  },
+  {
+   "name": "Knob Top Group 4 - Knob 7",
+   "type": "knob",
+   "cc": 31
+  },
+  {
+   "name": "Knob Top Group 4 - Knob 8",
+   "type": "knob",
+   "cc": 32
+  },
+  {
+   "name": "Btn Top Group 1 - Knob 1 Push",
+   "type": "button",
+   "cc": 33
+  },
+  {
+   "name": "Btn Top Group 1 - Knob 2 Push",
+   "type": "button",
+   "cc": 34
+  },
+  {
+   "name": "Btn Top Group 1 - Knob 3 Push",
+   "type": "button",
+   "cc": 35
+  },
+  {
+   "name": "Btn Top Group 1 - Knob 4 Push",
+   "type": "button",
+   "cc": 36
+  },
+  {
+   "name": "Btn Top Group 1 - Knob 5 Push",
+   "type": "button",
+   "cc": 37
+  },
+  {
+   "name": "Btn Top Group 1 - Knob 6 Push",
+   "type": "button",
+   "cc": 38
+  },
+  {
+   "name": "Btn Top Group 1 - Knob 7 Push",
+   "type": "button",
+   "cc": 39
+  },
+  {
+   "name": "Btn Top Group 1 - Knob 8 Push",
+   "type": "button",
+   "cc": 40
+  },
+  {
+   "name": "Btn Top Group 2 - Knob 1 Push",
+   "type": "button",
+   "cc": 41
+  },
+  {
+   "name": "Btn Top Group 2 - Knob 2 Push",
+   "type": "button",
+   "cc": 42
+  },
+  {
+   "name": "Btn Top Group 2 - Knob 3 Push",
+   "type": "button",
+   "cc": 43
+  },
+  {
+   "name": "Btn Top Group 2 - Knob 4 Push",
+   "type": "button",
+   "cc": 44
+  },
+  {
+   "name": "Btn Top Group 2 - Knob 5 Push",
+   "type": "button",
+   "cc": 45
+  },
+  {
+   "name": "Btn Top Group 2 - Knob 6 Push",
+   "type": "button",
+   "cc": 46
+  },
+  {
+   "name": "Btn Top Group 2 - Knob 7 Push",
+   "type": "button",
+   "cc": 47
+  },
+  {
+   "name": "Btn Top Group 2 - Knob 8 Push",
+   "type": "button",
+   "cc": 48
+  },
+  {
+   "name": "Btn Top Group 3 - Knob 1 Push",
+   "type": "button",
+   "cc": 49
+  },
+  {
+   "name": "Btn Top Group 3 - Knob 2 Push",
+   "type": "button",
+   "cc": 50
+  },
+  {
+   "name": "Btn Top Group 3 - Knob 3 Push",
+   "type": "button",
+   "cc": 51
+  },
+  {
+   "name": "Btn Top Group 3 - Knob 4 Push",
+   "type": "button",
+   "cc": 52
+  },
+  {
+   "name": "Btn Top Group 3 - Knob 5 Push",
+   "type": "button",
+   "cc": 53
+  },
+  {
+   "name": "Btn Top Group 3 - Knob 6 Push",
+   "type": "button",
+   "cc": 54
+  },
+  {
+   "name": "Btn Top Group 3 - Knob 7 Push",
+   "type": "button",
+   "cc": 55
+  },
+  {
+   "name": "Btn Top Group 3 - Knob 8 Push",
+   "type": "button",
+   "cc": 56
+  },
+  {
+   "name": "Btn Top Group 4 - Knob 1 Push",
+   "type": "button",
+   "cc": 57
+  },
+  {
+   "name": "Btn Top Group 4 - Knob 2 Push",
+   "type": "button",
+   "cc": 58
+  },
+  {
+   "name": "Btn Top Group 4 - Knob 3 Push",
+   "type": "button",
+   "cc": 59
+  },
+  {
+   "name": "Btn Top Group 4 - Knob 4 Push",
+   "type": "button",
+   "cc": 60
+  },
+  {
+   "name": "Btn Top Group 4 - Knob 5 Push",
+   "type": "button",
+   "cc": 61
+  },
+  {
+   "name": "Btn Top Group 4 - Knob 6 Push",
+   "type": "button",
+   "cc": 62
+  },
+  {
+   "name": "Btn Top Group 4 - Knob 7 Push",
+   "type": "button",
+   "cc": 63
+  },
+  {
+   "name": "Btn Top Group 4 - Knob 8 Push",
+   "type": "button",
+   "cc": 64
+  },
+  {
+   "name": "Btn Button Top 1",
+   "type": "button",
+   "cc": 65
+  },
+  {
+   "name": "Btn Button Top 2",
+   "type": "button",
+   "cc": 66
+  },
+  {
+   "name": "Btn Button Top 3",
+   "type": "button",
+   "cc": 67
+  },
+  {
+   "name": "Btn Button Top 4",
+   "type": "button",
+   "cc": 68
+  },
+  {
+   "name": "Btn Button Top 5",
+   "type": "button",
+   "cc": 69
+  },
+  {
+   "name": "Btn Button Top 6",
+   "type": "button",
+   "cc": 70
+  },
+  {
+   "name": "Btn Button Top 7",
+   "type": "button",
+   "cc": 71
+  },
+  {
+   "name": "Btn Button Top 8",
+   "type": "button",
+   "cc": 72
+  },
+  {
+   "name": "Btn Button Bottom 1",
+   "type": "button",
+   "cc": 73
+  },
+  {
+   "name": "Btn Button Bottom 2",
+   "type": "button",
+   "cc": 74
+  },
+  {
+   "name": "Btn Button Bottom 3",
+   "type": "button",
+   "cc": 75
+  },
+  {
+   "name": "Btn Button Bottom 4",
+   "type": "button",
+   "cc": 76
+  },
+  {
+   "name": "Btn Button Bottom 5",
+   "type": "button",
+   "cc": 77
+  },
+  {
+   "name": "Btn Button Bottom 6",
+   "type": "button",
+   "cc": 78
+  },
+  {
+   "name": "Btn Button Bottom 7",
+   "type": "button",
+   "cc": 79
+  },
+  {
+   "name": "Btn Button Bottom 8",
+   "type": "button",
+   "cc": 80
+  },
+  {
+   "name": "Knob Knob 1-1",
+   "type": "knob",
+   "cc": 81
+  },
+  {
+   "name": "Knob Knob 1-2",
+   "type": "knob",
+   "cc": 82
+  },
+  {
+   "name": "Knob Knob 1-3",
+   "type": "knob",
+   "cc": 83
+  },
+  {
+   "name": "Knob Knob 1-4",
+   "type": "knob",
+   "cc": 84
+  },
+  {
+   "name": "Knob Knob 1-5",
+   "type": "knob",
+   "cc": 85
+  },
+  {
+   "name": "Knob Knob 1-6",
+   "type": "knob",
+   "cc": 86
+  },
+  {
+   "name": "Knob Knob 1-7",
+   "type": "knob",
+   "cc": 87
+  },
+  {
+   "name": "Knob Knob 1-8",
+   "type": "knob",
+   "cc": 88
+  },
+  {
+   "name": "Knob Knob 2-1",
+   "type": "knob",
+   "cc": 89
+  },
+  {
+   "name": "Knob Knob 2-2",
+   "type": "knob",
+   "cc": 90
+  },
+  {
+   "name": "Knob Knob 2-3",
+   "type": "knob",
+   "cc": 91
+  },
+  {
+   "name": "Knob Knob 2-4",
+   "type": "knob",
+   "cc": 92
+  },
+  {
+   "name": "Knob Knob 2-5",
+   "type": "knob",
+   "cc": 93
+  },
+  {
+   "name": "Knob Knob 2-6",
+   "type": "knob",
+   "cc": 94
+  },
+  {
+   "name": "Knob Knob 2-7",
+   "type": "knob",
+   "cc": 95
+  },
+  {
+   "name": "Knob Knob 2-8",
+   "type": "knob",
+   "cc": 96
+  },
+  {
+   "name": "Knob Knob 3-1",
+   "type": "knob",
+   "cc": 97
+  },
+  {
+   "name": "Knob Knob 3-2",
+   "type": "knob",
+   "cc": 98
+  },
+  {
+   "name": "Knob Knob 3-3",
+   "type": "knob",
+   "cc": 99
+  },
+  {
+   "name": "Knob Knob 3-4",
+   "type": "knob",
+   "cc": 100
+  },
+  {
+   "name": "Knob Knob 3-5",
+   "type": "knob",
+   "cc": 101
+  },
+  {
+   "name": "Knob Knob 3-6",
+   "type": "knob",
+   "cc": 102
+  },
+  {
+   "name": "Knob Knob 3-7",
+   "type": "knob",
+   "cc": 103
+  },
+  {
+   "name": "Knob Knob 3-8",
+   "type": "knob",
+   "cc": 104
+  },
+  {
+   "name": "Btn Button Right 1",
+   "type": "button",
+   "cc": 105
+  },
+  {
+   "name": "Btn Button Right 2",
+   "type": "button",
+   "cc": 106
+  },
+  {
+   "name": "Btn Button Right 3",
+   "type": "button",
+   "cc": 107
+  },
+  {
+   "name": "Btn Button Right 4",
+   "type": "button",
+   "cc": 108
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "QLC+ input profile Behringer-BCR2000.qxi (non-official)",
+   "url": "https://github.com/mcallegari/qlcplus/blob/6ed78ed0a697aaa48b1428271e004b22327e5be3/resources/inputprofiles/Behringer-BCR2000.qxi",
+   "note": "community profile by Michael Trojacher (xarumanx@gmail.com); Apache-2.0; numbers read from QLC+ channel numbers, not checked by this project"
+  }
+ ]
+}

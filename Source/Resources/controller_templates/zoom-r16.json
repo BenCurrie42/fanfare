@@ -1,0 +1,276 @@
+{
+ "schema": 1,
+ "id": "zoom-r16",
+ "make": "Zoom",
+ "model": "Zoom R16",
+ "kind": "controller",
+ "mode": "Imported from QLC+. The messages are what its community profile lists; nobody ha",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "^zoom\\s*r16(_r24)?(\\s+(midi|port))*(\\s+\\d+)?$"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Encoder Spinwheel",
+   "type": "encoder",
+   "cc": 60
+  },
+  {
+   "name": "Btn 01-Rec",
+   "type": "button",
+   "note": 0
+  },
+  {
+   "name": "Btn 02-Rec",
+   "type": "button",
+   "note": 1
+  },
+  {
+   "name": "Btn 03-Rec",
+   "type": "button",
+   "note": 2
+  },
+  {
+   "name": "Btn 04-Rec",
+   "type": "button",
+   "note": 3
+  },
+  {
+   "name": "Btn 05-Rec",
+   "type": "button",
+   "note": 4
+  },
+  {
+   "name": "Btn 06-Rec",
+   "type": "button",
+   "note": 5
+  },
+  {
+   "name": "Btn 07-Rec",
+   "type": "button",
+   "note": 6
+  },
+  {
+   "name": "Btn 08-Rec",
+   "type": "button",
+   "note": 7
+  },
+  {
+   "name": "Btn 01-Solo",
+   "type": "button",
+   "note": 8
+  },
+  {
+   "name": "Btn 02-Solo",
+   "type": "button",
+   "note": 9
+  },
+  {
+   "name": "Btn 03-Solo",
+   "type": "button",
+   "note": 10
+  },
+  {
+   "name": "Btn 04-Solo",
+   "type": "button",
+   "note": 11
+  },
+  {
+   "name": "Btn 05-Solo",
+   "type": "button",
+   "note": 12
+  },
+  {
+   "name": "Btn 06-Solo",
+   "type": "button",
+   "note": 13
+  },
+  {
+   "name": "Btn 07-Solo",
+   "type": "button",
+   "note": 14
+  },
+  {
+   "name": "Btn 08-Solo",
+   "type": "button",
+   "note": 15
+  },
+  {
+   "name": "Btn 01-Mute",
+   "type": "button",
+   "note": 16
+  },
+  {
+   "name": "Btn 02-Mute",
+   "type": "button",
+   "note": 17
+  },
+  {
+   "name": "Btn 03-Mute",
+   "type": "button",
+   "note": 18
+  },
+  {
+   "name": "Btn 04-Mute",
+   "type": "button",
+   "note": 19
+  },
+  {
+   "name": "Btn 05-Mute",
+   "type": "button",
+   "note": 20
+  },
+  {
+   "name": "Btn 06-Mute",
+   "type": "button",
+   "note": 21
+  },
+  {
+   "name": "Btn 07-Mute",
+   "type": "button",
+   "note": 22
+  },
+  {
+   "name": "Btn 08-Mute",
+   "type": "button",
+   "note": 23
+  },
+  {
+   "name": "Btn 1-8Tr",
+   "type": "button",
+   "note": 46
+  },
+  {
+   "name": "Btn 9-16Tr",
+   "type": "button",
+   "note": 47
+  },
+  {
+   "name": "Btn F1",
+   "type": "button",
+   "note": 54
+  },
+  {
+   "name": "Btn F2",
+   "type": "button",
+   "note": 55
+  },
+  {
+   "name": "Btn F3",
+   "type": "button",
+   "note": 56
+  },
+  {
+   "name": "Btn F4",
+   "type": "button",
+   "note": 57
+  },
+  {
+   "name": "Btn F5",
+   "type": "button",
+   "note": 58
+  },
+  {
+   "name": "Btn Recording-Rew",
+   "type": "button",
+   "note": 91
+  },
+  {
+   "name": "Btn Recording-FF",
+   "type": "button",
+   "note": 92
+  },
+  {
+   "name": "Btn Recording-Stop",
+   "type": "button",
+   "note": 93
+  },
+  {
+   "name": "Btn Recording-Play",
+   "type": "button",
+   "note": 94
+  },
+  {
+   "name": "Btn Recording-Rec",
+   "type": "button",
+   "note": 95
+  },
+  {
+   "name": "Btn Arrow-Up",
+   "type": "button",
+   "note": 96
+  },
+  {
+   "name": "Btn Arrow-Down",
+   "type": "button",
+   "note": 97
+  },
+  {
+   "name": "Btn Arrow-Left",
+   "type": "button",
+   "note": 98
+  },
+  {
+   "name": "Btn Arrow-Right",
+   "type": "button",
+   "note": 99
+  },
+  {
+   "name": "Fader Fader 1",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Fader 2",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Fader 3",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Fader 4",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Fader 5",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Fader 6",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Fader 7",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Fader 8",
+   "type": "fader",
+   "pitchbend": true
+  },
+  {
+   "name": "Fader Fader - Master",
+   "type": "fader",
+   "pitchbend": true
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "QLC+ input profile Zoom-R16.qxi (non-official)",
+   "url": "https://github.com/mcallegari/qlcplus/blob/6ed78ed0a697aaa48b1428271e004b22327e5be3/resources/inputprofiles/Zoom-R16.qxi",
+   "note": "community profile by Benedict Stein; Apache-2.0; numbers read from QLC+ channel numbers, not checked by this project"
+  }
+ ]
+}

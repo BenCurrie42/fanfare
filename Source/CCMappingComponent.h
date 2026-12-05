@@ -324,20 +324,24 @@ public:
     passBtn.addListener(this);
 
     addAndMakeVisible(ck88PresetBtn);
-    ck88PresetBtn.setButtonText("PROFILE");
+    {
+      const auto profName = Fanfare::ControllerProfile::get().getName().trim();
+      ck88PresetBtn.setButtonText(profName.isNotEmpty() ? ("Apply " + profName)
+                                                        : "Apply keyboard");
+    }
     Fanfare::setButtonRole(ck88PresetBtn, Fanfare::ButtonRole::Standard);
     ck88PresetBtn.setTooltip(
-        "Allow every control in your controller profile on this strip "
-        "(click). Right-click or press Edit to configure your controller's "
-        "knobs once.");
+        "Allow every control in your active keyboard profile on this strip "
+        "(click). Click 'Pick keyboard...' to choose from 65+ built-in templates.");
     ck88PresetBtn.addListener(this);
     ck88PresetBtn.addMouseListener(this, false);
 
     addAndMakeVisible(editProfileBtn);
-    editProfileBtn.setButtonText("EDIT...");
-    Fanfare::setButtonRole(editProfileBtn, Fanfare::ButtonRole::Subtle);
-    editProfileBtn.setTooltip("Define your controller's knobs, faders and "
-                              "pedals once (saved globally)");
+    editProfileBtn.setButtonText("Pick keyboard...");
+    Fanfare::setButtonRole(editProfileBtn, Fanfare::ButtonRole::Standard);
+    editProfileBtn.setTooltip(
+        "Choose from 65+ built-in keyboard & controller CC templates or edit "
+        "your controller's knobs, faders and pedals");
     editProfileBtn.onClick = [] { Fanfare::showControllerProfileEditor(); };
 
     // --- Quick Learn ---
@@ -1288,9 +1292,9 @@ public:
       auto row = r.removeFromTop(rowH);
       quickLearnBtn.setBounds(row.removeFromRight(60).reduced(0, 1));
       row.removeFromRight(6);
-      editProfileBtn.setBounds(row.removeFromRight(54).reduced(0, 1));
+      editProfileBtn.setBounds(row.removeFromRight(108).reduced(0, 1));
       row.removeFromRight(4);
-      ck88PresetBtn.setBounds(row.removeFromRight(68).reduced(0, 1));
+      ck88PresetBtn.setBounds(row.removeFromRight(116).reduced(0, 1));
       row.removeFromRight(10);
       passBtn.setBounds(row.removeFromRight(sBtnW).reduced(0, 1));
 

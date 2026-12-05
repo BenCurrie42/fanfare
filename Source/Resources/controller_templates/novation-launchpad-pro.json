@@ -1,0 +1,506 @@
+{
+ "schema": 1,
+ "id": "novation-launchpad-pro",
+ "make": "Novation",
+ "model": "Novation Launchpad Pro",
+ "kind": "controller",
+ "mode": "Imported from QLC+. The messages are what its community profile lists; nobody ha",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "^launchpad\\s*pro(\\s+standalone\\s+port)?(\\s+\\d+)?$"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Btn Record Arm",
+   "type": "button",
+   "cc": 1
+  },
+  {
+   "name": "Btn Track Select",
+   "type": "button",
+   "cc": 2
+  },
+  {
+   "name": "Btn Mute",
+   "type": "button",
+   "cc": 3
+  },
+  {
+   "name": "Btn Solo",
+   "type": "button",
+   "cc": 4
+  },
+  {
+   "name": "Btn Volume",
+   "type": "button",
+   "cc": 5
+  },
+  {
+   "name": "Btn Pan",
+   "type": "button",
+   "cc": 6
+  },
+  {
+   "name": "Btn Sends",
+   "type": "button",
+   "cc": 7
+  },
+  {
+   "name": "Btn Stop Clip",
+   "type": "button",
+   "cc": 8
+  },
+  {
+   "name": "Btn Record",
+   "type": "button",
+   "cc": 10
+  },
+  {
+   "name": "Btn Row 1 Arrow",
+   "type": "button",
+   "cc": 19
+  },
+  {
+   "name": "Btn Double",
+   "type": "button",
+   "cc": 20
+  },
+  {
+   "name": "Btn Row 2 Arrow",
+   "type": "button",
+   "cc": 29
+  },
+  {
+   "name": "Btn Duplicate",
+   "type": "button",
+   "cc": 30
+  },
+  {
+   "name": "Btn Row 3 Arrow",
+   "type": "button",
+   "cc": 39
+  },
+  {
+   "name": "Btn Quantise",
+   "type": "button",
+   "cc": 40
+  },
+  {
+   "name": "Btn Row 4 Arrow",
+   "type": "button",
+   "cc": 49
+  },
+  {
+   "name": "Btn Delete",
+   "type": "button",
+   "cc": 50
+  },
+  {
+   "name": "Btn Row 5 Arrow",
+   "type": "button",
+   "cc": 59
+  },
+  {
+   "name": "Btn Undo",
+   "type": "button",
+   "cc": 60
+  },
+  {
+   "name": "Btn Row 6 Arrow",
+   "type": "button",
+   "cc": 69
+  },
+  {
+   "name": "Btn Click",
+   "type": "button",
+   "cc": 70
+  },
+  {
+   "name": "Btn Row 7 Arrow",
+   "type": "button",
+   "cc": 79
+  },
+  {
+   "name": "Btn Shift",
+   "type": "button",
+   "cc": 80
+  },
+  {
+   "name": "Btn Row 8 Arrow",
+   "type": "button",
+   "cc": 89
+  },
+  {
+   "name": "Btn Up Arrow",
+   "type": "button",
+   "cc": 91
+  },
+  {
+   "name": "Btn Down Arrow",
+   "type": "button",
+   "cc": 92
+  },
+  {
+   "name": "Btn Left Arrow",
+   "type": "button",
+   "cc": 93
+  },
+  {
+   "name": "Btn Right Arrow",
+   "type": "button",
+   "cc": 94
+  },
+  {
+   "name": "Btn Session",
+   "type": "button",
+   "cc": 95
+  },
+  {
+   "name": "Btn Note",
+   "type": "button",
+   "cc": 96
+  },
+  {
+   "name": "Btn Device",
+   "type": "button",
+   "cc": 97
+  },
+  {
+   "name": "Btn User",
+   "type": "button",
+   "cc": 98
+  },
+  {
+   "name": "Fader Pad 1-1",
+   "type": "fader",
+   "note": 11
+  },
+  {
+   "name": "Fader Pad 1-2",
+   "type": "fader",
+   "note": 12
+  },
+  {
+   "name": "Fader Pad 1-3",
+   "type": "fader",
+   "note": 13
+  },
+  {
+   "name": "Fader Pad 1-4",
+   "type": "fader",
+   "note": 14
+  },
+  {
+   "name": "Fader Pad 1-5",
+   "type": "fader",
+   "note": 15
+  },
+  {
+   "name": "Fader Pad 1-6",
+   "type": "fader",
+   "note": 16
+  },
+  {
+   "name": "Fader Pad 1-7",
+   "type": "fader",
+   "note": 17
+  },
+  {
+   "name": "Fader Pad 1-8",
+   "type": "fader",
+   "note": 18
+  },
+  {
+   "name": "Fader Pad 2-1",
+   "type": "fader",
+   "note": 21
+  },
+  {
+   "name": "Fader Pad 2-2",
+   "type": "fader",
+   "note": 22
+  },
+  {
+   "name": "Fader Pad 2-3",
+   "type": "fader",
+   "note": 23
+  },
+  {
+   "name": "Fader Pad 2-4",
+   "type": "fader",
+   "note": 24
+  },
+  {
+   "name": "Fader Pad 2-5",
+   "type": "fader",
+   "note": 25
+  },
+  {
+   "name": "Fader Pad 2-6",
+   "type": "fader",
+   "note": 26
+  },
+  {
+   "name": "Fader Pad 2-7",
+   "type": "fader",
+   "note": 27
+  },
+  {
+   "name": "Fader Pad 2-8",
+   "type": "fader",
+   "note": 28
+  },
+  {
+   "name": "Fader Pad 3-1",
+   "type": "fader",
+   "note": 31
+  },
+  {
+   "name": "Fader Pad 3-2",
+   "type": "fader",
+   "note": 32
+  },
+  {
+   "name": "Fader Pad 3-3",
+   "type": "fader",
+   "note": 33
+  },
+  {
+   "name": "Fader Pad 3-4",
+   "type": "fader",
+   "note": 34
+  },
+  {
+   "name": "Fader Pad 3-5",
+   "type": "fader",
+   "note": 35
+  },
+  {
+   "name": "Fader Pad 3-6",
+   "type": "fader",
+   "note": 36
+  },
+  {
+   "name": "Fader Pad 3-7",
+   "type": "fader",
+   "note": 37
+  },
+  {
+   "name": "Fader Pad 3-8",
+   "type": "fader",
+   "note": 38
+  },
+  {
+   "name": "Fader Pad 4-1",
+   "type": "fader",
+   "note": 41
+  },
+  {
+   "name": "Fader Pad 4-2",
+   "type": "fader",
+   "note": 42
+  },
+  {
+   "name": "Fader Pad 4-3",
+   "type": "fader",
+   "note": 43
+  },
+  {
+   "name": "Fader Pad 4-4",
+   "type": "fader",
+   "note": 44
+  },
+  {
+   "name": "Fader Pad 4-5",
+   "type": "fader",
+   "note": 45
+  },
+  {
+   "name": "Fader Pad 4-6",
+   "type": "fader",
+   "note": 46
+  },
+  {
+   "name": "Fader Pad 4-7",
+   "type": "fader",
+   "note": 47
+  },
+  {
+   "name": "Fader Pad 4-8",
+   "type": "fader",
+   "note": 48
+  },
+  {
+   "name": "Fader Pad 5-1",
+   "type": "fader",
+   "note": 51
+  },
+  {
+   "name": "Fader Pad 5-2",
+   "type": "fader",
+   "note": 52
+  },
+  {
+   "name": "Fader Pad 5-3",
+   "type": "fader",
+   "note": 53
+  },
+  {
+   "name": "Fader Pad 5-4",
+   "type": "fader",
+   "note": 54
+  },
+  {
+   "name": "Fader Pad 5-5",
+   "type": "fader",
+   "note": 55
+  },
+  {
+   "name": "Fader Pad 5-6",
+   "type": "fader",
+   "note": 56
+  },
+  {
+   "name": "Fader Pad 5-7",
+   "type": "fader",
+   "note": 57
+  },
+  {
+   "name": "Fader Pad 5-8",
+   "type": "fader",
+   "note": 58
+  },
+  {
+   "name": "Fader Pad 6-1",
+   "type": "fader",
+   "note": 61
+  },
+  {
+   "name": "Fader Pad 6-2",
+   "type": "fader",
+   "note": 62
+  },
+  {
+   "name": "Fader Pad 6-3",
+   "type": "fader",
+   "note": 63
+  },
+  {
+   "name": "Fader Pad 6-4",
+   "type": "fader",
+   "note": 64
+  },
+  {
+   "name": "Fader Pad 6-5",
+   "type": "fader",
+   "note": 65
+  },
+  {
+   "name": "Fader Pad 6-6",
+   "type": "fader",
+   "note": 66
+  },
+  {
+   "name": "Fader Pad 6-7",
+   "type": "fader",
+   "note": 67
+  },
+  {
+   "name": "Fader Pad 6-8",
+   "type": "fader",
+   "note": 68
+  },
+  {
+   "name": "Fader Pad 7-1",
+   "type": "fader",
+   "note": 71
+  },
+  {
+   "name": "Fader Pad 7-2",
+   "type": "fader",
+   "note": 72
+  },
+  {
+   "name": "Fader Pad 7-3",
+   "type": "fader",
+   "note": 73
+  },
+  {
+   "name": "Fader Pad 7-4",
+   "type": "fader",
+   "note": 74
+  },
+  {
+   "name": "Fader Pad 7-5",
+   "type": "fader",
+   "note": 75
+  },
+  {
+   "name": "Fader Pad 7-6",
+   "type": "fader",
+   "note": 76
+  },
+  {
+   "name": "Fader Pad 7-7",
+   "type": "fader",
+   "note": 77
+  },
+  {
+   "name": "Fader Pad 7-8",
+   "type": "fader",
+   "note": 78
+  },
+  {
+   "name": "Fader Pad 8-1",
+   "type": "fader",
+   "note": 81
+  },
+  {
+   "name": "Fader Pad 8-2",
+   "type": "fader",
+   "note": 82
+  },
+  {
+   "name": "Fader Pad 8-3",
+   "type": "fader",
+   "note": 83
+  },
+  {
+   "name": "Fader Pad 8-4",
+   "type": "fader",
+   "note": 84
+  },
+  {
+   "name": "Fader Pad 8-5",
+   "type": "fader",
+   "note": 85
+  },
+  {
+   "name": "Fader Pad 8-6",
+   "type": "fader",
+   "note": 86
+  },
+  {
+   "name": "Fader Pad 8-7",
+   "type": "fader",
+   "note": 87
+  },
+  {
+   "name": "Fader Pad 8-8",
+   "type": "fader",
+   "note": 88
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "QLC+ input profile Novation-LaunchpadPro.qxi (non-official)",
+   "url": "https://github.com/mcallegari/qlcplus/blob/6ed78ed0a697aaa48b1428271e004b22327e5be3/resources/inputprofiles/Novation-LaunchpadPro.qxi",
+   "note": "community profile by Nate Doyon; Apache-2.0; numbers read from QLC+ channel numbers, not checked by this project"
+  }
+ ]
+}

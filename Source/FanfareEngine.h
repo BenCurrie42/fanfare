@@ -441,6 +441,52 @@ void processAudio(const float *const *inputData, int numInputs,
       }
     }
 
+    // Solo (a listening tool, never saved). While any non-muted strip is
+    // soloed, only soloed strips reach the buses, plus two group rules so
+    // soloing behaves the way it does on a console:
+    //  - a soloed group lets its members through ("listen to everything
+    //    routed through this group"), and
+    //  - a group that an audible member feeds stays audible, so soloing one
+    //    channel of a group is not swallowed by its parent.
+    // Every strip keeps processing; only the sums are gated, so un-soloing is
+    // instant and nothing sticks. Direct hardware outs are deliberately
+    // untouched: they are feeds to hardware, not part of the mix.
+    bool anySolo = false;
+    for (int i = 0; i < numActiveSlots; ++i)
+      if (slots[i]->isSoloed() && !slots[i]->isBypassed())
+        anySolo = true;
+
+    // audible[i]: strip i's output may leave the strip toward the buses. A
+    // muted strip is never audible, and nothing else is pre-set, so a muted
+    // group cannot vouch for its members.
+    bool audible[FanfareConstants::kNumSlots] = {};
+    if (!anySolo) {
+      for (int i = 0; i < numActiveSlots; ++i)
+        audible[i] = !slots[i]->isBypassed(); // no solo anywhere: only mute applies
+    } else {
+      // A group sits above its members (target > i), so a top-down pass has
+      // the group's answer ready before each member asks for it.
+      for (int i = numActiveSlots - 1; i >= 0; --i) {
+        if (slots[i]->isBypassed())
+          continue;
+        audible[i] = slots[i]->isSoloed();
+        const int tgt = slots[i]->getOutputTarget();
+        if (!audible[i] && slots[i]->isSubgroupTarget() && tgt > i && tgt < numActiveSlots)
+          audible[i] = audible[tgt];
+      }
+      for (int i = 0; i < numActiveSlots; ++i) {
+        const int tgt = slots[i]->getOutputTarget();
+        if (audible[i] && slots[i]->isSubgroupTarget() && tgt > i && tgt < numActiveSlots &&
+            !slots[tgt]->isBypassed())
+          audible[tgt] = true;
+      }
+    }
+    for (int i = 0; i < numActiveSlots; ++i) {
+      const bool cut = !audible[i] && !slots[i]->isBypassed();
+      if (slots[i]->isSoloCut() != cut) // written only on a change: the UI polls it
+        slots[i]->setSoloCut(cut);
+    }
+
     int numDspCandidates = 0;
     for (int i = 0; i < numActiveSlots; ++i) {
       if (!isSubgroupTgt[i] && slots[i]->hasActivePlugins() && !slots[i]->isBypassed())
@@ -461,6 +507,8 @@ void processAudio(const float *const *inputData, int numInputs,
       aux2Bus.clear(0, numSamples);
       for (int i = 0; i < numActiveSlots; ++i) {
         executeSlotDsp(i, inputData, numInputs, false, numSamples);
+        if (!audible[i])
+          continue;
 
         int target = slots[i]->getOutputTarget();
         if (slots[i]->isSubgroupTarget() && target < numActiveSlots && target > i) {
@@ -572,6 +620,8 @@ void processAudio(const float *const *inputData, int numInputs,
         aux1Bus.clear(0, numSamples);
         aux2Bus.clear(0, numSamples);
         for (int i = 0; i < numActiveSlots; ++i) {
+          if (!audible[i])
+            continue;
           int target = slots[i]->getOutputTarget();
           if (slots[i]->isSubgroupTarget() && target < numActiveSlots && target > i) {
             slots[i]->sumToSubgroup(scratchBuffers[i], scratchBuffers[target], aux1Bus, aux2Bus, numSamples);
@@ -591,6 +641,8 @@ void processAudio(const float *const *inputData, int numInputs,
 
         // Step 3: Sum to buses (subgroup targets sum to FOH only to avoid IEM double-feeding)
         for (int i = 0; i < numActiveSlots; ++i) {
+          if (!audible[i])
+            continue;
           int target = slots[i]->getOutputTarget();
           if (slots[i]->isSubgroupTarget() && target < numActiveSlots && target > i)
             continue;

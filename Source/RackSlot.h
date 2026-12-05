@@ -1417,6 +1417,16 @@ public:
   }
   bool isBypassed() const { return bypassed.load(); }
 
+  // Solo is a listening tool, not mix state: it is never written to a song and
+  // is cleared whenever a song loads. While any non-muted strip is soloed the
+  // engine only sums soloed strips (and the subgroups they feed) to the buses.
+  void setSoloed(bool shouldSolo) { soloed.store(shouldSolo); }
+  bool isSoloed() const { return soloed.load(); }
+  // Engine-owned, updated once per block: true when this strip is not muted
+  // but is silenced because another strip is soloed. Only the UI reads it.
+  void setSoloCut(bool cut) { soloCut.store(cut); }
+  bool isSoloCut() const { return soloCut.load(); }
+
   // CC to Level mapping
   void mapCCToLevel(int ccNum) {
     levelCC = ccNum;
@@ -2405,6 +2415,8 @@ private:
   std::atomic<bool> fohEnabled{true};
   std::atomic<bool> iemEnabled{true};
   std::atomic<bool> bypassed{false};
+  std::atomic<bool> soloed{false};   // solo latch (transient: never saved)
+  std::atomic<bool> soloCut{false};  // silenced by another strip's solo (engine-owned)
   std::atomic<bool> unbypassPanicPending{false};
   std::atomic<bool> pendingBypassReset{false};
   std::atomic<bool> pendingChainSynthReset[3]{false, false, false};

@@ -13,6 +13,7 @@
 #include "B3Leslie122.h"
 #include "B3MasterFx.h"
 #include "../../ChannelStripProcessor.h"
+#include "../../ControllerProfile.h"
 #include "../../FanfareConstants.h"
 #include "../../Logger.h"
 
@@ -64,6 +65,7 @@ public:
     presetDirty.store(false);
     refreshPresetCatalog();
     refreshCustomCcMaps();
+    refreshProfileRowIfNeeded();
   }
 
   void prepare(double sampleRate, int maxBlockSize = 8192) {
@@ -531,9 +533,35 @@ public:
   std::atomic<uint32_t> lastCcSeq{0};
   std::atomic<int> lastCcNum{-1};
 
+  // Controller-profile drawbar row (profile schema v2), mirrored from the
+  // global ControllerProfile so CcAuto can consult the player's own
+  // keyboard before the built-in CC conventions. Lock-free: the audio
+  // thread polls the profile revision and copies the row's atomics only
+  // when it changed.
+  std::array<std::atomic<int>, 9> profileDrawbarCc{};
+  std::atomic<bool> profileRowValid{false};
+
+  void refreshProfileRowIfNeeded() {
+    auto &prof = Fanfare::ControllerProfile::get();
+    const uint32_t rev = prof.revisionRef().load(std::memory_order_acquire);
+    if (rev == profileRowRevisionSeen.load(std::memory_order_relaxed))
+      return;
+    const bool valid = prof.drawbarRowValid();
+    for (int i = 0; i < 9; ++i)
+      profileDrawbarCc[(size_t) i].store(prof.drawbarCcAt(i),
+                                         std::memory_order_relaxed);
+    profileRowValid.store(valid, std::memory_order_release);
+    profileRowRevisionSeen.store(rev, std::memory_order_relaxed);
+  }
+
+  bool autoUsesProfileRow() const {
+    return profileRowValid.load(std::memory_order_acquire);
+  }
+
 private:
   std::vector<DrawbarCcMap> customCcMaps;
   juce::String customCcMapName;
+  std::atomic<uint32_t> profileRowRevisionSeen{0};
 
   bool writeCustomCcMapsFile() const {
     auto file = customCcMapsFile();
@@ -739,7 +767,23 @@ private:
             }
           }
         } else {
-          dbIdx = mapCCToDrawbarIndex(cc, prof);
+          // CcAuto prefers the player's own controller-profile drawbar row
+          // (set by loading a keyboard template) before the built-in
+          // conventions; an explicit non-Auto choice stays exactly as chosen.
+          if (prof == CcAuto) {
+            refreshProfileRowIfNeeded();
+            if (profileRowValid.load(std::memory_order_acquire)) {
+              for (int i = 0; i < 9; ++i) {
+                if (profileDrawbarCc[(size_t) i].load(
+                        std::memory_order_relaxed) == cc) {
+                  dbIdx = i;
+                  break;
+                }
+              }
+            }
+          }
+          if (dbIdx < 0)
+            dbIdx = mapCCToDrawbarIndex(cc, prof);
         }
         if (dbIdx >= 0) {
           const float dbNorm =

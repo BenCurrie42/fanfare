@@ -1,0 +1,557 @@
+{
+ "schema": 1,
+ "id": "novation-launchpad-pro-mk3",
+ "make": "Novation",
+ "model": "Novation Launchpad Pro MK3",
+ "kind": "controller",
+ "mode": "Models Programmer mode, the one layout in which every pad and button has a docum",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "lppromk3",
+   "launchpad\\s*pro\\s*(\\[?mk\\s*3\\]?|3\\b)"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 11
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 12
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 13
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 14
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 15
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 16
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 17
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 18
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 21
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 22
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 23
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 24
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 25
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 26
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 27
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 28
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 31
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 32
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 33
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 34
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 35
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 36
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 37
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 38
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 41
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 42
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 43
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 44
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 45
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 46
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 47
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 48
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 51
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 52
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 53
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 54
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 55
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 56
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 57
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 58
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 61
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 62
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 63
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 64
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 65
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 66
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 67
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 68
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 71
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 72
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 73
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 74
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 75
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 76
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 77
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 78
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 81
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 82
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 83
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 84
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 85
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 86
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 87
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 88
+  },
+  {
+   "name": "Btn Shift",
+   "type": "button",
+   "cc": 90
+  },
+  {
+   "name": "Btn ◀",
+   "type": "button",
+   "cc": 91
+  },
+  {
+   "name": "Btn ▶",
+   "type": "button",
+   "cc": 92
+  },
+  {
+   "name": "Btn Session",
+   "type": "button",
+   "cc": 93
+  },
+  {
+   "name": "Btn Note",
+   "type": "button",
+   "cc": 94
+  },
+  {
+   "name": "Btn Chord",
+   "type": "button",
+   "cc": 95
+  },
+  {
+   "name": "Btn Custom",
+   "type": "button",
+   "cc": 96
+  },
+  {
+   "name": "Btn Seq",
+   "type": "button",
+   "cc": 97
+  },
+  {
+   "name": "Btn Projects",
+   "type": "button",
+   "cc": 98
+  },
+  {
+   "name": "Btn ▲",
+   "type": "button",
+   "cc": 80
+  },
+  {
+   "name": "Btn ▼",
+   "type": "button",
+   "cc": 70
+  },
+  {
+   "name": "Btn Clear",
+   "type": "button",
+   "cc": 60
+  },
+  {
+   "name": "Btn Dup",
+   "type": "button",
+   "cc": 50
+  },
+  {
+   "name": "Btn Quant",
+   "type": "button",
+   "cc": 40
+  },
+  {
+   "name": "Btn Fixed",
+   "type": "button",
+   "cc": 30
+  },
+  {
+   "name": "Btn ▷",
+   "type": "button",
+   "cc": 20
+  },
+  {
+   "name": "Btn ○",
+   "type": "button",
+   "cc": 10
+  },
+  {
+   "name": "Btn Pattern",
+   "type": "button",
+   "cc": 89
+  },
+  {
+   "name": "Btn Steps",
+   "type": "button",
+   "cc": 79
+  },
+  {
+   "name": "Btn Pat Set",
+   "type": "button",
+   "cc": 69
+  },
+  {
+   "name": "Btn Vel",
+   "type": "button",
+   "cc": 59
+  },
+  {
+   "name": "Btn Prob",
+   "type": "button",
+   "cc": 49
+  },
+  {
+   "name": "Btn Mutate",
+   "type": "button",
+   "cc": 39
+  },
+  {
+   "name": "Btn Micro",
+   "type": "button",
+   "cc": 29
+  },
+  {
+   "name": "Btn Print",
+   "type": "button",
+   "cc": 19
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 101
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 102
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 103
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 104
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 105
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 106
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 107
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 108
+  },
+  {
+   "name": "Btn Arm",
+   "type": "button",
+   "cc": 1
+  },
+  {
+   "name": "Btn Mute",
+   "type": "button",
+   "cc": 2
+  },
+  {
+   "name": "Btn Solo",
+   "type": "button",
+   "cc": 3
+  },
+  {
+   "name": "Btn Vol",
+   "type": "button",
+   "cc": 4
+  },
+  {
+   "name": "Btn Pan",
+   "type": "button",
+   "cc": 5
+  },
+  {
+   "name": "Btn Sends",
+   "type": "button",
+   "cc": 6
+  },
+  {
+   "name": "Btn Device",
+   "type": "button",
+   "cc": 7
+  },
+  {
+   "name": "Btn Stop",
+   "type": "button",
+   "cc": 8
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Launchpad Pro [MK3] Programmer's reference manual (Novation)",
+   "url": "https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/downloads/LPP3_prog_ref_guide_200415.pdf",
+   "note": "official. 'Programmer mode layout' diagram (p.19): 8×8 pads = notes 11–88, 11 bottom-left, +1 to the right, +10 per row up; top row CC 91–98 (CC 90 top-left, CC 99 the logo); left column CC 80, 70 … 10 (top to bottom); right column CC 89, 79 … 19; the row under the grid CC 101–108, the row under that CC 1–8; 'all buttons and pads accept either Note or Control Change messages. The indicated type is which is sent by the device'. LEDs: note-on or CC on ch 1 = static, ch 2 = flashing, ch 3 = pulsing, velocity / value = palette index (0 off, 3 white, 5 red, 13 yellow, 21 green, 37 turquoise, 45 blue); Live/Programmer toggle F0 00 20 29 02 0E 0E <0|1> F7; three ports LPProMK3 MIDI / DIN / DAW"
+  },
+  {
+   "title": "Launchpad Pro [MK3] User Guide v1 (Novation)",
+   "url": "https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/downloads/Launchpad%20Pro%20User%20Guide.pdf",
+   "note": "official. §3 Hardware Overview (what is printed on each button: the top row ◀ ▶ Session Note Chord Custom Sequencer Projects, the left column ▲ ▼ Clear Duplicate Quantise Fixed Length Play Record, the right column Patterns … Print to Clip, the Ableton track controls Record Arm … Stop Clip); §10.4 pressure mode off / polyphonic / channel; §10.7 Programmer mode: hold Setup, press the orange Scene Launch button, release Setup; the unit always powers on into Live mode"
+  }
+ ]
+}

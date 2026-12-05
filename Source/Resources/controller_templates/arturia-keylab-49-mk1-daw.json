@@ -1,0 +1,139 @@
+{
+ "schema": 1,
+ "id": "arturia-keylab-49-mk1-daw",
+ "make": "Arturia",
+ "model": "KeyLab 49 (MK1)",
+ "kind": "controller",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "keylab"
+  ]
+ },
+ "mode": "DAW map (as bound in Ardour)",
+ "notes": "Gain bank 72,73,75,79,80,81,82,83 + master 85 (skips 74,76-78 which the mk1 uses for pan encoders 16-19,71,74,76-77); solo 22-29; width 93; banks 30/31.",
+ "controls": [
+  {
+   "name": "F1",
+   "type": "fader",
+   "cc": 72
+  },
+  {
+   "name": "F2",
+   "type": "fader",
+   "cc": 73
+  },
+  {
+   "name": "F3",
+   "type": "fader",
+   "cc": 75
+  },
+  {
+   "name": "F4",
+   "type": "fader",
+   "cc": 79
+  },
+  {
+   "name": "F5",
+   "type": "fader",
+   "cc": 80
+  },
+  {
+   "name": "F6",
+   "type": "fader",
+   "cc": 81
+  },
+  {
+   "name": "F7",
+   "type": "fader",
+   "cc": 82
+  },
+  {
+   "name": "F8",
+   "type": "fader",
+   "cc": 83
+  },
+  {
+   "name": "F9 (master)",
+   "type": "fader",
+   "cc": 85
+  },
+  {
+   "name": "Solo 1",
+   "type": "button",
+   "cc": 22,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Solo 2",
+   "type": "button",
+   "cc": 23,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Solo 3",
+   "type": "button",
+   "cc": 24,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Solo 4",
+   "type": "button",
+   "cc": 25,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Solo 5",
+   "type": "button",
+   "cc": 26,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Solo 6",
+   "type": "button",
+   "cc": 27,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Solo 7",
+   "type": "button",
+   "cc": 28,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Solo 8",
+   "type": "button",
+   "cc": 29,
+   "buttonMode": "toggle"
+  },
+  {
+   "name": "Bank -",
+   "type": "button",
+   "cc": 30
+  },
+  {
+   "name": "Bank +",
+   "type": "button",
+   "cc": 31
+  }
+ ],
+ "drawbars9": [
+  72,
+  73,
+  75,
+  79,
+  80,
+  81,
+  82,
+  83,
+  85
+ ],
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Ardour share/midi_maps (GPL-2.0-or-later; keep license + XML author credits when bundling)",
+   "url": "https://github.com/Ardour/ardour/tree/master/share/midi_maps"
+  }
+ ]
+}

@@ -1,0 +1,151 @@
+{
+ "schema": 1,
+ "id": "yamaha-yc61-yc73-yc88",
+ "make": "Yamaha",
+ "model": "YC61 / YC73 / YC88",
+ "kind": "controller",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "yc(?:61|73|88)"
+  ]
+ },
+ "mode": "Organ drawbar rows (community-verified; Data List pending)",
+ "notes": "Upper section = CC 102-110, lower section = CC 111-119 (YamahaSynth community, single source; matches CK section C block). Reface YC sources conflict (102-110 vs 111-119) - verify on hardware via MIDI monitor or the official YC Data List before marking verified. Two rows = drive two B3 strips (upper/lower) from one board.",
+ "controls": [
+  {
+   "name": "Upper drawbar 1",
+   "type": "slider",
+   "cc": 102
+  },
+  {
+   "name": "Upper drawbar 2",
+   "type": "slider",
+   "cc": 103
+  },
+  {
+   "name": "Upper drawbar 3",
+   "type": "slider",
+   "cc": 104
+  },
+  {
+   "name": "Upper drawbar 4",
+   "type": "slider",
+   "cc": 105
+  },
+  {
+   "name": "Upper drawbar 5",
+   "type": "slider",
+   "cc": 106
+  },
+  {
+   "name": "Upper drawbar 6",
+   "type": "slider",
+   "cc": 107
+  },
+  {
+   "name": "Upper drawbar 7",
+   "type": "slider",
+   "cc": 108
+  },
+  {
+   "name": "Upper drawbar 8",
+   "type": "slider",
+   "cc": 109
+  },
+  {
+   "name": "Upper drawbar 9",
+   "type": "slider",
+   "cc": 110
+  },
+  {
+   "name": "Lower drawbar 1",
+   "type": "slider",
+   "cc": 111
+  },
+  {
+   "name": "Lower drawbar 2",
+   "type": "slider",
+   "cc": 112
+  },
+  {
+   "name": "Lower drawbar 3",
+   "type": "slider",
+   "cc": 113
+  },
+  {
+   "name": "Lower drawbar 4",
+   "type": "slider",
+   "cc": 114
+  },
+  {
+   "name": "Lower drawbar 5",
+   "type": "slider",
+   "cc": 115
+  },
+  {
+   "name": "Lower drawbar 6",
+   "type": "slider",
+   "cc": 116
+  },
+  {
+   "name": "Lower drawbar 7",
+   "type": "slider",
+   "cc": 117
+  },
+  {
+   "name": "Lower drawbar 8",
+   "type": "slider",
+   "cc": 118
+  },
+  {
+   "name": "Lower drawbar 9",
+   "type": "slider",
+   "cc": 119
+  },
+  {
+   "name": "Sustain pedal",
+   "type": "pedal",
+   "cc": 64
+  }
+ ],
+ "drawbars9": [
+  102,
+  103,
+  104,
+  105,
+  106,
+  107,
+  108,
+  109,
+  110
+ ],
+ "drawbars9Alt": [
+  {
+   "name": "Lower",
+   "ccs": [
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    117,
+    118,
+    119
+   ]
+  }
+ ],
+ "invert": false,
+ "verified": false,
+ "sources": [
+  {
+   "title": "YamahaSynth community: YC88 upper/lower rows (single source)",
+   "url": "https://yamahasynth.com/community/postid/122237/"
+  },
+  {
+   "title": "Qwen exhaustive guide (cross-ref, same community origin)",
+   "url": "local:Downloads/Qwen MIDI CC guide"
+  }
+ ]
+}

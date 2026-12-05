@@ -1,0 +1,346 @@
+{
+ "schema": 1,
+ "id": "behringer-x-touch-extender",
+ "make": "Behringer",
+ "model": "Behringer X-Touch Extender",
+ "kind": "controller",
+ "mode": "Imported from QLC+. The messages are what its community profile lists; nobody ha",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "^x-?touch[\\s-]*ext(ender)?(\\s+(midi|port))*(\\s+\\d+)?$"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Fader Channel 1 slider",
+   "type": "fader",
+   "cc": 70
+  },
+  {
+   "name": "Fader Channel 2 slider",
+   "type": "fader",
+   "cc": 71
+  },
+  {
+   "name": "Fader Channel 3 slider",
+   "type": "fader",
+   "cc": 72
+  },
+  {
+   "name": "Fader Channel 4 slider",
+   "type": "fader",
+   "cc": 73
+  },
+  {
+   "name": "Fader Channel 5 slider",
+   "type": "fader",
+   "cc": 74
+  },
+  {
+   "name": "Fader Channel 6 slider",
+   "type": "fader",
+   "cc": 75
+  },
+  {
+   "name": "Fader Channel 7 slider",
+   "type": "fader",
+   "cc": 76
+  },
+  {
+   "name": "Fader Channel 8 slider",
+   "type": "fader",
+   "cc": 77
+  },
+  {
+   "name": "Encoder Channel 1 encoder",
+   "type": "encoder",
+   "cc": 80
+  },
+  {
+   "name": "Encoder Channel 2 encoder",
+   "type": "encoder",
+   "cc": 81
+  },
+  {
+   "name": "Encoder Channel 3 encoder",
+   "type": "encoder",
+   "cc": 82
+  },
+  {
+   "name": "Encoder Channel 4 encoder",
+   "type": "encoder",
+   "cc": 83
+  },
+  {
+   "name": "Encoder Channel 5 encoder",
+   "type": "encoder",
+   "cc": 84
+  },
+  {
+   "name": "Encoder Channel 6 encoder",
+   "type": "encoder",
+   "cc": 85
+  },
+  {
+   "name": "Encoder Channel 7 encoder",
+   "type": "encoder",
+   "cc": 86
+  },
+  {
+   "name": "Encoder Channel 8 encoder",
+   "type": "encoder",
+   "cc": 87
+  },
+  {
+   "name": "Btn Channel 1 encoder push",
+   "type": "button",
+   "note": 0
+  },
+  {
+   "name": "Btn Channel 2 encoder push",
+   "type": "button",
+   "note": 1
+  },
+  {
+   "name": "Btn Channel 3 encoder push",
+   "type": "button",
+   "note": 2
+  },
+  {
+   "name": "Btn Channel 4 encoder push",
+   "type": "button",
+   "note": 3
+  },
+  {
+   "name": "Btn Channel 5 encoder push",
+   "type": "button",
+   "note": 4
+  },
+  {
+   "name": "Btn Channel 6 encoder push",
+   "type": "button",
+   "note": 5
+  },
+  {
+   "name": "Btn Channel 7 encoder push",
+   "type": "button",
+   "note": 6
+  },
+  {
+   "name": "Btn Channel 8 encoder push",
+   "type": "button",
+   "note": 7
+  },
+  {
+   "name": "Btn Channel 1 record",
+   "type": "button",
+   "note": 8
+  },
+  {
+   "name": "Btn Channel 2 record",
+   "type": "button",
+   "note": 9
+  },
+  {
+   "name": "Btn Channel 3 record",
+   "type": "button",
+   "note": 10
+  },
+  {
+   "name": "Btn Channel 4 record",
+   "type": "button",
+   "note": 11
+  },
+  {
+   "name": "Btn Channel 5 record",
+   "type": "button",
+   "note": 12
+  },
+  {
+   "name": "Btn Channel 6 record",
+   "type": "button",
+   "note": 13
+  },
+  {
+   "name": "Btn Channel 7 record",
+   "type": "button",
+   "note": 14
+  },
+  {
+   "name": "Btn Channel 8 record",
+   "type": "button",
+   "note": 15
+  },
+  {
+   "name": "Btn Channel 1 solo",
+   "type": "button",
+   "note": 16
+  },
+  {
+   "name": "Btn Channel 2 solo",
+   "type": "button",
+   "note": 17
+  },
+  {
+   "name": "Btn Channel 3 solo",
+   "type": "button",
+   "note": 18
+  },
+  {
+   "name": "Btn Channel 4 solo",
+   "type": "button",
+   "note": 19
+  },
+  {
+   "name": "Btn Channel 5 solo",
+   "type": "button",
+   "note": 20
+  },
+  {
+   "name": "Btn Channel 6 solo",
+   "type": "button",
+   "note": 21
+  },
+  {
+   "name": "Btn Channel 7 solo",
+   "type": "button",
+   "note": 22
+  },
+  {
+   "name": "Btn Channel 8 solo",
+   "type": "button",
+   "note": 23
+  },
+  {
+   "name": "Btn Channel 1 mute",
+   "type": "button",
+   "note": 24
+  },
+  {
+   "name": "Btn Channel 2 mute",
+   "type": "button",
+   "note": 25
+  },
+  {
+   "name": "Btn Channel 3 mute",
+   "type": "button",
+   "note": 26
+  },
+  {
+   "name": "Btn Channel 4 mute",
+   "type": "button",
+   "note": 27
+  },
+  {
+   "name": "Btn Channel 5 mute",
+   "type": "button",
+   "note": 28
+  },
+  {
+   "name": "Btn Channel 6 mute",
+   "type": "button",
+   "note": 29
+  },
+  {
+   "name": "Btn Channel 7 mute",
+   "type": "button",
+   "note": 30
+  },
+  {
+   "name": "Btn Channel 8 mute",
+   "type": "button",
+   "note": 31
+  },
+  {
+   "name": "Btn Channel 1 select",
+   "type": "button",
+   "note": 32
+  },
+  {
+   "name": "Btn Channel 2 select",
+   "type": "button",
+   "note": 33
+  },
+  {
+   "name": "Btn Channel 3 select",
+   "type": "button",
+   "note": 34
+  },
+  {
+   "name": "Btn Channel 4 select",
+   "type": "button",
+   "note": 35
+  },
+  {
+   "name": "Btn Channel 5 select",
+   "type": "button",
+   "note": 36
+  },
+  {
+   "name": "Btn Channel 6 select",
+   "type": "button",
+   "note": 37
+  },
+  {
+   "name": "Btn Channel 7 select",
+   "type": "button",
+   "note": 38
+  },
+  {
+   "name": "Btn Channel 8 select",
+   "type": "button",
+   "note": 39
+  },
+  {
+   "name": "Btn Channel 1 slider touch",
+   "type": "button",
+   "note": 110
+  },
+  {
+   "name": "Btn Channel 2 slider touch",
+   "type": "button",
+   "note": 111
+  },
+  {
+   "name": "Btn Channel 3 slider touch",
+   "type": "button",
+   "note": 112
+  },
+  {
+   "name": "Btn Channel 4 slider touch",
+   "type": "button",
+   "note": 113
+  },
+  {
+   "name": "Btn Channel 5 slider touch",
+   "type": "button",
+   "note": 114
+  },
+  {
+   "name": "Btn Channel 6 slider touch",
+   "type": "button",
+   "note": 115
+  },
+  {
+   "name": "Btn Channel 7 slider touch",
+   "type": "button",
+   "note": 116
+  },
+  {
+   "name": "Btn Channel 8 slider touch",
+   "type": "button",
+   "note": 117
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "QLC+ input profile Behringer-X-TouchExtender.qxi (non-official)",
+   "url": "https://github.com/mcallegari/qlcplus/blob/6ed78ed0a697aaa48b1428271e004b22327e5be3/resources/inputprofiles/Behringer-X-TouchExtender.qxi",
+   "note": "community profile by Tim Cullingworth; Apache-2.0; numbers read from QLC+ channel numbers, not checked by this project"
+  }
+ ]
+}

@@ -1,0 +1,154 @@
+{
+ "schema": 1,
+ "id": "akai-mpk-mini-play",
+ "make": "Akai",
+ "model": "MPK Mini Play",
+ "kind": "controller",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "mpk\\s*mini\\s*play"
+  ]
+ },
+ "mode": "Default",
+ "notes": "Distinct from MPK Mini Mk3 (knobs 70-77): Play ships knobs on 56-63, pads Bank A 40-47 / Bank B 48-55 (CC mode), joystick X = CC64(left)/CC65(right), Y = pitch bend.",
+ "controls": [
+  {
+   "name": "Pad A1",
+   "type": "pad",
+   "cc": 40
+  },
+  {
+   "name": "Pad A2",
+   "type": "pad",
+   "cc": 41
+  },
+  {
+   "name": "Pad A3",
+   "type": "pad",
+   "cc": 42
+  },
+  {
+   "name": "Pad A4",
+   "type": "pad",
+   "cc": 43
+  },
+  {
+   "name": "Pad A5",
+   "type": "pad",
+   "cc": 44
+  },
+  {
+   "name": "Pad A6",
+   "type": "pad",
+   "cc": 45
+  },
+  {
+   "name": "Pad A7",
+   "type": "pad",
+   "cc": 46
+  },
+  {
+   "name": "Pad A8",
+   "type": "pad",
+   "cc": 47
+  },
+  {
+   "name": "Pad B1",
+   "type": "pad",
+   "cc": 48
+  },
+  {
+   "name": "Pad B2",
+   "type": "pad",
+   "cc": 49
+  },
+  {
+   "name": "Pad B3",
+   "type": "pad",
+   "cc": 50
+  },
+  {
+   "name": "Pad B4",
+   "type": "pad",
+   "cc": 51
+  },
+  {
+   "name": "Pad B5",
+   "type": "pad",
+   "cc": 52
+  },
+  {
+   "name": "Pad B6",
+   "type": "pad",
+   "cc": 53
+  },
+  {
+   "name": "Pad B7",
+   "type": "pad",
+   "cc": 54
+  },
+  {
+   "name": "Pad B8",
+   "type": "pad",
+   "cc": 55
+  },
+  {
+   "name": "Knob 1",
+   "type": "knob",
+   "cc": 56
+  },
+  {
+   "name": "Knob 2",
+   "type": "knob",
+   "cc": 57
+  },
+  {
+   "name": "Knob 3",
+   "type": "knob",
+   "cc": 58
+  },
+  {
+   "name": "Knob 4",
+   "type": "knob",
+   "cc": 59
+  },
+  {
+   "name": "Knob 5",
+   "type": "knob",
+   "cc": 60
+  },
+  {
+   "name": "Knob 6",
+   "type": "knob",
+   "cc": 61
+  },
+  {
+   "name": "Knob 7",
+   "type": "knob",
+   "cc": 62
+  },
+  {
+   "name": "Knob 8",
+   "type": "knob",
+   "cc": 63
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": false,
+ "sources": [
+  {
+   "title": "Qwen exhaustive MIDI CC guide (user-supplied PDF, pp.2-8)",
+   "url": "local:C:/Users/dwaug/Downloads/From Generic Defaults to Software Integration_ An Exhaustive Guide to MIDI CC Mappings on Modern Controllers.pdf"
+  },
+  {
+   "title": "ZynthianWiki: Akai MPK Series",
+   "url": "https://wiki.zynthian.org/Akai_MPK_Series"
+  },
+  {
+   "title": "Akai: MPK Mini Play editor",
+   "url": "https://support.akaipro.com/en/support/solutions/articles/69000798941"
+  }
+ ]
+}

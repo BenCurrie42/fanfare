@@ -1,0 +1,121 @@
+{
+ "schema": 1,
+ "id": "akai-lpd8",
+ "make": "AKAI Professional",
+ "model": "AKAI LPD8 (mk2)",
+ "kind": "controller",
+ "mode": "Pad note numbers are the common program-1 layout (36–43) but not printed in the ",
+ "channel": 0,
+ "match": {
+  "ports": [
+   "lpd\\s*8"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Pad Pad 1",
+   "type": "pad",
+   "note": 36
+  },
+  {
+   "name": "Pad Pad 2",
+   "type": "pad",
+   "note": 37
+  },
+  {
+   "name": "Pad Pad 3",
+   "type": "pad",
+   "note": 38
+  },
+  {
+   "name": "Pad Pad 4",
+   "type": "pad",
+   "note": 39
+  },
+  {
+   "name": "Pad Pad 5",
+   "type": "pad",
+   "note": 40
+  },
+  {
+   "name": "Pad Pad 6",
+   "type": "pad",
+   "note": 41
+  },
+  {
+   "name": "Pad Pad 7",
+   "type": "pad",
+   "note": 42
+  },
+  {
+   "name": "Pad Pad 8",
+   "type": "pad",
+   "note": 43
+  },
+  {
+   "name": "Knob K1",
+   "type": "knob",
+   "cc": 70
+  },
+  {
+   "name": "Knob K2",
+   "type": "knob",
+   "cc": 71
+  },
+  {
+   "name": "Knob K3",
+   "type": "knob",
+   "cc": 72
+  },
+  {
+   "name": "Knob K4",
+   "type": "knob",
+   "cc": 73
+  },
+  {
+   "name": "Knob K5",
+   "type": "knob",
+   "cc": 74
+  },
+  {
+   "name": "Knob K6",
+   "type": "knob",
+   "cc": 75
+  },
+  {
+   "name": "Knob K7",
+   "type": "knob",
+   "cc": 76
+  },
+  {
+   "name": "Knob K8",
+   "type": "knob",
+   "cc": 77
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "LPD8 mk2 User Guide v1.2 (AKAI)",
+   "url": "https://cdn.inmusicbrands.com/akai/LPD8/LPD8%20mk2%20-%20User%20Guide%20-%20v1.2.pdf",
+   "note": "4 programs, pad modes Note / Prog Chng / CC; no default numbers listed"
+  },
+  {
+   "title": "AKAI_LPD8.tox (the artist's TouchDesigner tool)",
+   "url": "",
+   "note": "pads arrive as notes on channel 10, knobs as CCs on channel 1 on his unit"
+  },
+  {
+   "title": "Spectrasonics — Setting up the LPD8 mk2 (non-official)",
+   "url": "https://support.spectrasonics.net/manual/Omnisphere3HW/3/en/topic/setting-up-the-lpd8-mk2",
+   "note": "knobs CC 70–77 in program 1"
+  },
+  {
+   "title": "AKAI support — LPD8 MKII: How to use 16 pads and knobs in MPC Beats",
+   "url": "https://support.akaipro.com/en/support/solutions/articles/69000867977",
+   "note": "pad notes 36–43 (as a setting, not stated as the default)"
+  }
+ ]
+}

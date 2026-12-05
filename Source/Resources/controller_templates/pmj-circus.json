@@ -1,0 +1,374 @@
+{
+ "schema": 1,
+ "id": "pmj-circus",
+ "make": "PMJ",
+ "model": "PMJ Circus",
+ "kind": "controller",
+ "mode": "Imported from QLC+. The messages are what its community profile lists; nobody ha",
+ "channel": 1,
+ "match": {
+  "ports": []
+ },
+ "controls": [
+  {
+   "name": "Encoder Row 1 Encoder 1",
+   "type": "encoder",
+   "cc": 41
+  },
+  {
+   "name": "Encoder Row 1 Encoder 2",
+   "type": "encoder",
+   "cc": 42
+  },
+  {
+   "name": "Encoder Row 1 Encoder 3",
+   "type": "encoder",
+   "cc": 43
+  },
+  {
+   "name": "Encoder Row 1 Encoder 4",
+   "type": "encoder",
+   "cc": 44
+  },
+  {
+   "name": "Encoder Row 1 Encoder 5",
+   "type": "encoder",
+   "cc": 45
+  },
+  {
+   "name": "Encoder Row 1 Encoder 6",
+   "type": "encoder",
+   "cc": 46
+  },
+  {
+   "name": "Encoder Row 1 Encoder 7",
+   "type": "encoder",
+   "cc": 47
+  },
+  {
+   "name": "Encoder Row 1 Encoder 8",
+   "type": "encoder",
+   "cc": 48
+  },
+  {
+   "name": "Encoder Row 1 Encoder 9",
+   "type": "encoder",
+   "cc": 49
+  },
+  {
+   "name": "Encoder Row 1 Encoder 10",
+   "type": "encoder",
+   "cc": 50
+  },
+  {
+   "name": "Encoder Row 2 Encoder 1",
+   "type": "encoder",
+   "cc": 51
+  },
+  {
+   "name": "Encoder Row 2 Encoder 2",
+   "type": "encoder",
+   "cc": 52
+  },
+  {
+   "name": "Encoder Row 2 Encoder 3",
+   "type": "encoder",
+   "cc": 53
+  },
+  {
+   "name": "Encoder Row 2 Encoder 4",
+   "type": "encoder",
+   "cc": 54
+  },
+  {
+   "name": "Encoder Row 2 Encoder 5",
+   "type": "encoder",
+   "cc": 55
+  },
+  {
+   "name": "Encoder Row 2 Encoder 6",
+   "type": "encoder",
+   "cc": 56
+  },
+  {
+   "name": "Encoder Row 2 Encoder 7",
+   "type": "encoder",
+   "cc": 58
+  },
+  {
+   "name": "Encoder Row 2 Encoder 8",
+   "type": "encoder",
+   "cc": 59
+  },
+  {
+   "name": "Encoder Row 2 Encoder 9",
+   "type": "encoder",
+   "cc": 60
+  },
+  {
+   "name": "Encoder Row 2 Encoder 10",
+   "type": "encoder",
+   "cc": 61
+  },
+  {
+   "name": "Fader Slider 1",
+   "type": "fader",
+   "cc": 62
+  },
+  {
+   "name": "Fader Slider 2",
+   "type": "fader",
+   "cc": 63
+  },
+  {
+   "name": "Fader Slider 3",
+   "type": "fader",
+   "cc": 64
+  },
+  {
+   "name": "Fader Slider 4",
+   "type": "fader",
+   "cc": 65
+  },
+  {
+   "name": "Fader Slider 5",
+   "type": "fader",
+   "cc": 66
+  },
+  {
+   "name": "Fader Slider 6",
+   "type": "fader",
+   "cc": 67
+  },
+  {
+   "name": "Fader Slider 7",
+   "type": "fader",
+   "cc": 68
+  },
+  {
+   "name": "Fader Slider 8",
+   "type": "fader",
+   "cc": 69
+  },
+  {
+   "name": "Fader Slider 9",
+   "type": "fader",
+   "cc": 70
+  },
+  {
+   "name": "Fader Slider 10",
+   "type": "fader",
+   "cc": 71
+  },
+  {
+   "name": "Btn Row 1 (top) Button 1",
+   "type": "button",
+   "note": 1
+  },
+  {
+   "name": "Btn Row 1 (top) Button 2",
+   "type": "button",
+   "note": 2
+  },
+  {
+   "name": "Btn Row 1 (top) Button 3",
+   "type": "button",
+   "note": 3
+  },
+  {
+   "name": "Btn Row 1 (top) Button 4",
+   "type": "button",
+   "note": 4
+  },
+  {
+   "name": "Btn Row 1 (top) Button 5",
+   "type": "button",
+   "note": 5
+  },
+  {
+   "name": "Btn Row 1 (top) Button 6",
+   "type": "button",
+   "note": 6
+  },
+  {
+   "name": "Btn Row 1 (top) Button 7",
+   "type": "button",
+   "note": 7
+  },
+  {
+   "name": "Btn Row 1 (top) Button 8",
+   "type": "button",
+   "note": 8
+  },
+  {
+   "name": "Btn Row 1 (top) Button 9",
+   "type": "button",
+   "note": 9
+  },
+  {
+   "name": "Btn Row 1 (top) Button 10",
+   "type": "button",
+   "note": 10
+  },
+  {
+   "name": "Btn Row 2 Button 1",
+   "type": "button",
+   "note": 11
+  },
+  {
+   "name": "Btn Row 2 Button 2",
+   "type": "button",
+   "note": 12
+  },
+  {
+   "name": "Btn Row 2 Button 3",
+   "type": "button",
+   "note": 13
+  },
+  {
+   "name": "Btn Row 2 Button 4",
+   "type": "button",
+   "note": 14
+  },
+  {
+   "name": "Btn Row 2 Button 5",
+   "type": "button",
+   "note": 15
+  },
+  {
+   "name": "Btn Row 2 Button 6",
+   "type": "button",
+   "note": 16
+  },
+  {
+   "name": "Btn Row 2 Button 7",
+   "type": "button",
+   "note": 17
+  },
+  {
+   "name": "Btn Row 2 Button 8",
+   "type": "button",
+   "note": 18
+  },
+  {
+   "name": "Btn Row 2 Button 9",
+   "type": "button",
+   "note": 19
+  },
+  {
+   "name": "Btn Row 2 Button 10",
+   "type": "button",
+   "note": 20
+  },
+  {
+   "name": "Btn Row 3 Button 1",
+   "type": "button",
+   "note": 21
+  },
+  {
+   "name": "Btn Row 2 Button 2",
+   "type": "button",
+   "note": 22
+  },
+  {
+   "name": "Btn Row 3 Button 3",
+   "type": "button",
+   "note": 23
+  },
+  {
+   "name": "Btn Row 3 Button 4",
+   "type": "button",
+   "note": 24
+  },
+  {
+   "name": "Btn Row 3 Button 5",
+   "type": "button",
+   "note": 25
+  },
+  {
+   "name": "Btn Row 3 Button 6",
+   "type": "button",
+   "note": 26
+  },
+  {
+   "name": "Btn Row 3 Button 7",
+   "type": "button",
+   "note": 27
+  },
+  {
+   "name": "Btn Row 3 Button 8",
+   "type": "button",
+   "note": 28
+  },
+  {
+   "name": "Btn Row 3 Button 9",
+   "type": "button",
+   "note": 29
+  },
+  {
+   "name": "Btn Row 3 Button 10",
+   "type": "button",
+   "note": 30
+  },
+  {
+   "name": "Btn Row 4 (bottom) Button 1",
+   "type": "button",
+   "note": 31
+  },
+  {
+   "name": "Btn Row 4 (bottom) Button 2",
+   "type": "button",
+   "note": 32
+  },
+  {
+   "name": "Btn Row 4 (bottom) Button 3",
+   "type": "button",
+   "note": 33
+  },
+  {
+   "name": "Btn Row 4 (bottom) Button 4",
+   "type": "button",
+   "note": 34
+  },
+  {
+   "name": "Btn Row 4 (bottom) Button 5",
+   "type": "button",
+   "note": 35
+  },
+  {
+   "name": "Btn Row 4 (bottom) Button 6",
+   "type": "button",
+   "note": 36
+  },
+  {
+   "name": "Btn Row 4 (bottom) Button 7",
+   "type": "button",
+   "note": 37
+  },
+  {
+   "name": "Btn Row 4 (bottom) Button 8",
+   "type": "button",
+   "note": 38
+  },
+  {
+   "name": "Btn Row 4 (bottom) Button 9",
+   "type": "button",
+   "note": 39
+  },
+  {
+   "name": "Btn Row 4 (bottom) Button 10",
+   "type": "button",
+   "note": 40
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "QLC+ input profile PMJ-Circus.qxi (non-official)",
+   "url": "https://github.com/mcallegari/qlcplus/blob/6ed78ed0a697aaa48b1428271e004b22327e5be3/resources/inputprofiles/PMJ-Circus.qxi",
+   "note": "community profile by Yestalgia; Apache-2.0; numbers read from QLC+ channel numbers, not checked by this project"
+  }
+ ]
+}

@@ -1991,6 +1991,8 @@ juce::var WebServer::buildStatusJson() {
         slObj->setProperty("fohEnabled", slot->isFohEnabled());
         slObj->setProperty("iemEnabled", slot->isIemEnabled());
         slObj->setProperty("bypassed", slot->isBypassed());
+        slObj->setProperty("soloed", slot->isSoloed());
+        slObj->setProperty("soloCut", slot->isSoloCut());
         slObj->setProperty("lowNote", slot->getLowNote());
         slObj->setProperty("highNote", slot->getHighNote());
         slotsArr.add(juce::var(slObj.get()));
@@ -2167,6 +2169,8 @@ juce::var WebServer::buildMixerJson() {
         slObj->setProperty("fohEnabled", slot->isFohEnabled());
         slObj->setProperty("iemEnabled", slot->isIemEnabled());
         slObj->setProperty("bypassed", slot->isBypassed());
+        slObj->setProperty("soloed", slot->isSoloed());
+        slObj->setProperty("soloCut", slot->isSoloCut());
         slObj->setProperty("lowNote", slot->getLowNote());
         slObj->setProperty("highNote", slot->getHighNote());
         slotsArr.add(juce::var(slObj.get()));

@@ -1,0 +1,112 @@
+{
+ "schema": 1,
+ "id": "novation-launchkey-49-mk1-daw",
+ "make": "Novation",
+ "model": "LaunchKey 49 (MK1)",
+ "kind": "controller",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "launchkey\\s*49"
+  ]
+ },
+ "mode": "Factory DAW map (as bound in Ardour)",
+ "notes": "Faders 41-48 + master 7; transport 112 rewind/113 ff/114 stop/115 play/116 loop/117 rec.",
+ "controls": [
+  {
+   "name": "F1",
+   "type": "fader",
+   "cc": 41
+  },
+  {
+   "name": "F2",
+   "type": "fader",
+   "cc": 42
+  },
+  {
+   "name": "F3",
+   "type": "fader",
+   "cc": 43
+  },
+  {
+   "name": "F4",
+   "type": "fader",
+   "cc": 44
+  },
+  {
+   "name": "F5",
+   "type": "fader",
+   "cc": 45
+  },
+  {
+   "name": "F6",
+   "type": "fader",
+   "cc": 46
+  },
+  {
+   "name": "F7",
+   "type": "fader",
+   "cc": 47
+  },
+  {
+   "name": "F8",
+   "type": "fader",
+   "cc": 48
+  },
+  {
+   "name": "F9 (master)",
+   "type": "fader",
+   "cc": 7
+  },
+  {
+   "name": "Rewind",
+   "type": "button",
+   "cc": 112
+  },
+  {
+   "name": "Forward",
+   "type": "button",
+   "cc": 113
+  },
+  {
+   "name": "Stop",
+   "type": "button",
+   "cc": 114
+  },
+  {
+   "name": "Play",
+   "type": "button",
+   "cc": 115
+  },
+  {
+   "name": "Loop",
+   "type": "button",
+   "cc": 116
+  },
+  {
+   "name": "Rec",
+   "type": "button",
+   "cc": 117,
+   "buttonMode": "toggle"
+  }
+ ],
+ "drawbars9": [
+  41,
+  42,
+  43,
+  44,
+  45,
+  46,
+  47,
+  48,
+  7
+ ],
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Ardour share/midi_maps (GPL-2.0-or-later; keep license + XML author credits when bundling)",
+   "url": "https://github.com/Ardour/ardour/tree/master/share/midi_maps"
+  }
+ ]
+}

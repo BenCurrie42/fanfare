@@ -1,0 +1,181 @@
+{
+ "schema": 1,
+ "id": "novation-launchkey-mini-mk3",
+ "make": "Novation",
+ "model": "Novation Launchkey Mini MK3",
+ "kind": "controller",
+ "mode": "Standalone, MIDI port: pads in Drum mode (hold Shift, press the 2nd top-row pad)",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "launchkey\\s*mini\\s*(mk\\s*3|mkiii)"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Strip Pitch",
+   "type": "strip",
+   "pitchbend": true
+  },
+  {
+   "name": "Strip Mod",
+   "type": "strip",
+   "cc": 1
+  },
+  {
+   "name": "Knob 1",
+   "type": "knob",
+   "cc": 21
+  },
+  {
+   "name": "Knob 2",
+   "type": "knob",
+   "cc": 22
+  },
+  {
+   "name": "Knob 3",
+   "type": "knob",
+   "cc": 23
+  },
+  {
+   "name": "Knob 4",
+   "type": "knob",
+   "cc": 24
+  },
+  {
+   "name": "Knob 5",
+   "type": "knob",
+   "cc": 25
+  },
+  {
+   "name": "Knob 6",
+   "type": "knob",
+   "cc": 26
+  },
+  {
+   "name": "Knob 7",
+   "type": "knob",
+   "cc": 27
+  },
+  {
+   "name": "Knob 8",
+   "type": "knob",
+   "cc": 28
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 36
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 37
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 38
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 39
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 44
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 45
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 46
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 47
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 40
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 41
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 42
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 43
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 48
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 49
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 50
+  },
+  {
+   "name": "Pad",
+   "type": "pad",
+   "note": 51
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Launchkey Mini [MK3] User Guide 1.1 (Novation)",
+   "url": "https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/downloads/Launchkey%20Mini%20MK3%20User%20Guide%201.1%20English%20EN.pdf",
+   "note": "pitch and modulation touch strips; 8 knobs; 16 pads with Session / Drum / Custom pad modes (hold Shift, press a top-row pad: Session, Drum, Custom left; Device, Volume, Pan, Sends, Custom pot modes right); custom modes send notes (pads) and CCs (knobs), edited in Novation Components; Shift + Transpose picks the keyboard MIDI channel; ports \"Launchkey Mini MK3 (DAW Port)\" on Mac, \"MIDI IN2\" on Windows for the DAW. No note or CC numbers are printed."
+  },
+  {
+   "title": "Launchkey [MK3] Programmer's Reference Guide v1 (Novation; the full-size MK3 family)",
+   "url": "https://fael-downloads-prod.focusrite.com/customer/prod/downloads/launchkey_mk3_programmer_s_reference_guide_v1_en.pdf",
+   "note": "the family powers into Standalone mode; keys, pitch/mod wheels, sustain and the Drum layout of the pads stay on the MIDI port, the rest of the surface talks only to a DAW on the DAW port; note-off = note-on velocity 0; mentions script compatibility with the Launchkey Mini [MK3]"
+  },
+  {
+   "title": "Ableton Live 12 MIDI Remote Script novation/launchkey_elements.py (used by Launchkey_Mini_MK3; decompiled, non-official)",
+   "url": "https://github.com/gluon/AbletonLive12_MIDIRemoteScripts/blob/main/novation/launchkey_elements.py",
+   "note": "drum pads notes 36–51 on channel 10 (DRUM_CHANNEL = 9); in DAW mode the pots are CC 21–28 on channel 16"
+  },
+  {
+   "title": "DrivenByMoss LaunchkeyPadGrid.java, Launchkey Mini MK3 (Bitwig; non-official)",
+   "url": "https://github.com/git-moss/DrivenByMoss/blob/master/src/main/java/de/mossgrabers/controller/novation/launchkey/mini/controller/LaunchkeyPadGrid.java",
+   "note": "Drum layout on the 2 × 8 pads, channel 10: bottom row 36 37 38 39 44 45 46 47, top row 40 41 42 43 48 49 50 51; Windows ports \"Launchkey Mini MK3\" and \"MIDIIN2 (Launchkey Mini MK3)\""
+  },
+  {
+   "title": "giezu/LaunchkeyMiniMK3 — reverse-engineered MIDI implementation (non-official)",
+   "url": "https://github.com/giezu/LaunchkeyMiniMK3",
+   "note": "Drum-mode pads send notes on channel 10; keys, custom-mode knobs and pads, pitch bend and modulation arrive on \"Launchkey Mini MK3 MIDI 1\", DAW traffic on \"MIDI 2\" (Linux names)"
+  },
+  {
+   "title": "Spectrasonics — Setting up the Launchkey Mini mk3 (non-official)",
+   "url": "https://support.spectrasonics.net/manual/Omnisphere3HW/3/en/topic/setting-up-the-launchkey-mini-mk3",
+   "note": "relies on the factory Custom pot mode: knobs 1–8 = CC 21–28 (hold Shift, press the Custom pad on the top row)"
+  }
+ ]
+}

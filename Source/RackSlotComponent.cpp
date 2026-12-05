@@ -651,6 +651,16 @@ RackSlotComponent::RackSlotComponent(RackSlot &s, int index, juce::LookAndFeel &
   };
   bypassButton.addMouseListener(&longPressListener, false);
 
+  addAndMakeVisible(soloButton);
+  Fanfare::setButtonRole(soloButton, Fanfare::ButtonRole::Foh);
+  soloButton.setTooltip("Solo: silences every other strip while this one is soloed. "
+                        "Press again to release. Solo is not saved with the song.");
+  soloButton.setClickingTogglesState(true);
+  soloButton.onClick = [this] {
+    slot.setSoloed(soloButton.getToggleState());
+    collapsedSoloBtn.setToggleState(soloButton.getToggleState(), juce::dontSendNotification);
+  };
+
   addChildComponent(expandBtn);
   expandBtn.setButtonText("+");
   Fanfare::setButtonRole(expandBtn, Fanfare::ButtonRole::Subtle);
@@ -675,6 +685,16 @@ RackSlotComponent::RackSlotComponent(RackSlot &s, int index, juce::LookAndFeel &
     if (onBypassChanged) onBypassChanged(m);
   };
   collapsedMuteBtn.addMouseListener(&longPressListener, false);
+
+  addChildComponent(collapsedSoloBtn);
+  Fanfare::setButtonRole(collapsedSoloBtn, Fanfare::ButtonRole::Foh);
+  collapsedSoloBtn.setTooltip("Solo: silences every other strip while this one is soloed. "
+                              "Press again to release.");
+  collapsedSoloBtn.setClickingTogglesState(true);
+  collapsedSoloBtn.onClick = [this] {
+    slot.setSoloed(collapsedSoloBtn.getToggleState());
+    soloButton.setToggleState(collapsedSoloBtn.getToggleState(), juce::dontSendNotification);
+  };
 
   addAndMakeVisible(collapseBtn);
   collapseBtn.setButtonText("-");
@@ -796,8 +816,15 @@ RackSlotComponent::RackSlotComponent(RackSlot &s, int index, juce::LookAndFeel &
 
   addAndMakeVisible(midiLed);
   addChildComponent(mp3BadgeBtn);
-  mp3BadgeBtn.setTooltip("Open MP3 Playlist Player");
+  mp3BadgeBtn.setTooltip("Click: Play / Pause (with Xfade) | Right-click: Open MP3 Player");
   mp3BadgeBtn.onClick = [this] {
+    auto &mp3 = slot.getMp3Player();
+    if (mp3.isPlaying() && !mp3.isFadingOutToPause())
+      mp3.pauseWithFadeOut();
+    else
+      mp3.play();
+  };
+  mp3BadgeBtn.onRightClick = [this] {
     if (onShowMp3Player)
       onShowMp3Player();
   };
@@ -812,7 +839,7 @@ RackSlotComponent::RackSlotComponent(RackSlot &s, int index, juce::LookAndFeel &
   noteRangeLabel.addMouseListener(&noteRangeLabelListener, false);
 
   for (auto *b : {&ccButton, &noteRangeButton, &customizeButton, &arpButton,
-                  &samplerButton, &mp3Button, &synthButton, &bypassButton, &fohRoutingBtn, &iemRoutingBtn,
+                  &samplerButton, &mp3Button, &synthButton, &bypassButton, &soloButton, &fohRoutingBtn, &iemRoutingBtn,
                   &saveStripBtn, &loadStripBtn})
     b->addMouseListener(this, false);
 
@@ -938,7 +965,7 @@ void RackSlotComponent::Mp3BadgeButton::paintButton(juce::Graphics &g,
   if (compact) {
     g.setFont(t.isStudio() ? BoutiqueLookAndFeel::monoFont(9.5f, true)
                            : BoutiqueLookAndFeel::condensedFont(9.5f, 0.04f));
-    g.drawFittedText("MP3", getLocalBounds().reduced(1, 0),
+    g.drawFittedText(playing ? "PAUSE" : "PLAY", getLocalBounds().reduced(1, 0),
                      juce::Justification::centred, 1, 0.75f);
     return;
   }
@@ -947,38 +974,25 @@ void RackSlotComponent::Mp3BadgeButton::paintButton(juce::Graphics &g,
   auto iconArea = inner.removeFromLeft(13.0f).withSizeKeepingCentre(11.0f, 11.0f);
 
   if (playing) {
-    // Crisp play triangle
+    // Crisp pause bars (click to pause with fade-out)
+    const float barW = 2.6f;
+    const float barH = iconArea.getHeight() - 2.4f;
+    const float barY = iconArea.getY() + 1.2f;
+    g.fillRoundedRectangle(iconArea.getX() + 1.8f, barY, barW, barH, 0.8f);
+    g.fillRoundedRectangle(iconArea.getRight() - 1.8f - barW, barY, barW, barH, 0.8f);
+  } else {
+    // Crisp play triangle (click to play / resume)
     juce::Path tri;
-    tri.addTriangle(iconArea.getX() + 1.5f, iconArea.getY() + 1.2f,
-                    iconArea.getX() + 1.5f, iconArea.getBottom() - 1.2f,
+    tri.addTriangle(iconArea.getX() + 1.8f, iconArea.getY() + 1.2f,
+                    iconArea.getX() + 1.8f, iconArea.getBottom() - 1.2f,
                     iconArea.getRight() - 1.0f, iconArea.getCentreY());
     g.fillPath(tri);
-  } else {
-    // Crisp beamed eighth-notes icon
-    const float xL = iconArea.getX() + 2.6f;
-    const float xR = iconArea.getRight() - 2.0f;
-    const float yTop = iconArea.getY() + 1.5f;
-    const float yBotL = iconArea.getBottom() - 2.2f;
-    const float yBotR = iconArea.getBottom() - 2.8f;
-
-    juce::Path notes;
-    notes.addEllipse(xL - 2.3f, yBotL - 1.6f, 3.8f, 3.0f);
-    notes.addEllipse(xR - 2.3f, yBotR - 1.6f, 3.8f, 3.0f);
-    g.fillPath(notes);
-
-    juce::Path stems;
-    stems.startNewSubPath(xL + 1.1f, yBotL);
-    stems.lineTo(xL + 1.1f, yTop + 1.2f);
-    stems.lineTo(xR + 1.1f, yTop);
-    stems.lineTo(xR + 1.1f, yBotR);
-    g.strokePath(stems, juce::PathStrokeType(1.35f, juce::PathStrokeType::curved,
-                                             juce::PathStrokeType::rounded));
   }
 
   inner.removeFromLeft(3.0f);
-  juce::String label = "MP3";
-  if (trackCount > 0 && getWidth() >= 84)
-    label << "  " << juce::String(trackCount);
+  juce::String label = playing ? "Pause" : "Play";
+  if (trackCount > 0 && getWidth() >= 96)
+    label << " (" << juce::String(trackCount) << ")";
 
   g.setFont(t.isStudio() ? BoutiqueLookAndFeel::uiFont(11.0f, true)
                          : BoutiqueLookAndFeel::condensedFont(11.5f, 0.05f));
@@ -1027,7 +1041,7 @@ void RackSlotComponent::timerCallback() {
   if (kMp3DecksEnabled && !isReturn && !isMonitorIn) {
     auto &mp3 = slot.getMp3Player();
     const bool mp3Loaded = mp3.hasAnyTracks();
-    const bool mp3Playing = mp3Loaded && mp3.isPlaying();
+    const bool mp3Playing = mp3Loaded && mp3.isPlaying() && !mp3.isFadingOutToPause();
     const int mp3Count = mp3Loaded ? mp3.getPlaylistCount() : 0;
     const float pulse =
         mp3Playing ? (0.5f + 0.5f * std::sin((float)juce::Time::getMillisecondCounter() * 0.008f))
@@ -1050,12 +1064,12 @@ void RackSlotComponent::timerCallback() {
       prevMp3Title = curTitle;
       juce::String tip = "Open MP3 Playlist Player";
       if (mp3Loaded) {
-        tip = mp3Playing ? "MP3 Player (Playing" : "MP3 Player (Loaded";
+        tip = mp3Playing ? "Pause MP3 (fade out)" : "Play / Resume MP3";
         if (mp3Count > 0)
           tip << " - " << juce::String(mp3Count) << (mp3Count == 1 ? " track" : " tracks");
         if (curTitle.isNotEmpty())
           tip << ": " << curTitle;
-        tip << ") - Click to open";
+        tip << " (Right-click to open player)";
       }
       mp3BadgeBtn.setTooltip(tip);
       mp3Button.setTooltip(tip);
@@ -1170,6 +1184,17 @@ void RackSlotComponent::timerCallback() {
     prevBypassed = slot.isBypassed();
     bypassButton.setToggleState(prevBypassed, juce::dontSendNotification);
     collapsedMuteBtn.setToggleState(prevBypassed, juce::dontSendNotification);
+    stateChanged = true;
+  }
+  if (slot.isSoloed() != prevSoloed) {
+    prevSoloed = slot.isSoloed();
+    soloButton.setToggleState(prevSoloed, juce::dontSendNotification);
+    collapsedSoloBtn.setToggleState(prevSoloed, juce::dontSendNotification);
+    stateChanged = true;
+  }
+  // Another strip's solo silences this one: the panel is drawn like a muted strip.
+  if (slot.isSoloCut() != prevSoloCut) {
+    prevSoloCut = slot.isSoloCut();
     stateChanged = true;
   }
   if (slot.isFohEnabled() != prevFohEnabled) {
@@ -1287,7 +1312,7 @@ void RackSlotComponent::paint(juce::Graphics &g) {
     }
 
     // Collapsed populated / muted strip
-    juce::Colour bg = slot.isBypassed() ? t.sunken
+    juce::Colour bg = (slot.isBypassed() || slot.isSoloCut()) ? t.sunken
                     : ((slotIndex % 2 == 0) ? t.panel : t.panelAlt);
     if (stripTintAmt > 0.0f)
       bg = bg.interpolatedWith(categoryCol, stripTintAmt);
@@ -1303,6 +1328,8 @@ void RackSlotComponent::paint(juce::Graphics &g) {
     juce::Colour collapsedBorder = t.border;
     if (borderTintAmt > 0.0f)
       collapsedBorder = collapsedBorder.interpolatedWith(categoryCol, borderTintAmt);
+    if (slot.isSoloCut())
+      collapsedBorder = t.faderCapFoh; // solo-cut rim, matches the expanded strips
     g.setColour(collapsedBorder);
     g.drawRoundedRectangle(bounds, 3.0f, 1.0f);
 
@@ -1323,8 +1350,9 @@ void RackSlotComponent::paint(juce::Graphics &g) {
                                ? nameText
                                : (juce::String(slotIndex) + ". " + nameText);
       if (slot.isBypassed() && !t.isStudio()) label += " [MUTED]";
+      else if (slot.isSoloCut()) label += " [SOLO]";
 
-      g.setColour(slot.isBypassed() ? t.textDim : t.text);
+      g.setColour((slot.isBypassed() || slot.isSoloCut()) ? t.textDim : t.text);
       g.setFont(t.isStudio() ? BoutiqueLookAndFeel::uiFont(12.0f, true)
                              : BoutiqueLookAndFeel::condensedFont(12.0f, 0.05f));
       juce::Rectangle<float> rotRect(cx - textArea.getHeight() / 2.0f,
@@ -1343,7 +1371,7 @@ void RackSlotComponent::paint(juce::Graphics &g) {
 
   // Expanded channel strip
   auto bounds = getLocalBounds().toFloat().reduced(0.5f);
-  juce::Colour panelFace = slot.isBypassed() ? t.sunken
+  juce::Colour panelFace = (slot.isBypassed() || slot.isSoloCut()) ? t.sunken
                          : ((slotIndex % 2 == 0) ? t.panel : t.panelAlt);
   if (stripTintAmt > 0.0f)
     panelFace = panelFace.interpolatedWith(categoryCol, stripTintAmt);
@@ -1368,6 +1396,10 @@ void RackSlotComponent::paint(juce::Graphics &g) {
   juce::Colour stripBorder = (t.isStudio() && isFocused) ? t.accent : t.border;
   if (!(t.isStudio() && isFocused) && borderTintAmt > 0.0f)
     stripBorder = stripBorder.interpolatedWith(categoryCol, borderTintAmt);
+  // Solo-cut rim: the lit-S amber marks "silenced by another strip's solo;
+  // comes straight back on release". Real mute keeps its own colouring.
+  if (slot.isSoloCut())
+    stripBorder = t.faderCapFoh;
   g.setColour(stripBorder);
   g.drawRoundedRectangle(bounds, 3.0f, (t.isStudio() && isFocused) ? 1.5f : 1.0f);
 
@@ -1481,7 +1513,7 @@ void RackSlotComponent::paint(juce::Graphics &g) {
       if (title.isEmpty()) title = "Slot " + juce::String(slotIndex + 1);
       int titleLeft = studioStripNumBounds.isEmpty() ? (int)plateF.getX() + 5 : studioStripNumBounds.getRight() + 3;
       int titleRight = studioSetupBtnBounds.isEmpty() ? (int)plateF.getRight() - 4 : studioSetupBtnBounds.getX() - 2;
-      g.setColour(slot.isBypassed() ? t.textDim : t.text);
+      g.setColour(slot.isBypassed() ? t.textDim : (slot.isSoloCut() ? t.faderCapFoh : t.text));
       g.setFont(BoutiqueLookAndFeel::uiFont(11.0f, true));
       g.drawFittedText(title, titleLeft, (int)plateF.getY() + 3,
                        juce::jmax(10, titleRight - titleLeft), 15,
@@ -1684,7 +1716,7 @@ void RackSlotComponent::paint(juce::Graphics &g) {
                  3.0f, nameplateRect.getHeight() - 4.0f);
     }
 
-    g.setColour(slot.isBypassed() ? t.textDim : t.text);
+    g.setColour(slot.isBypassed() ? t.textDim : (slot.isSoloCut() ? t.faderCapFoh : t.text));
     g.setFont(BoutiqueLookAndFeel::condensedFont(12.5f, 0.03f));
     juce::String plateTitle = slot.getName();
     if (!isReturn && !isMonitorIn)
@@ -1740,6 +1772,7 @@ void RackSlotComponent::resized() {
     inputSelector.setVisible(false);
     outputSelector.setVisible(false);
     bypassButton.setVisible(false);
+    soloButton.setVisible(false);
     fohRoutingBtn.setVisible(false);
     iemRoutingBtn.setVisible(false);
     ccButton.setVisible(false);
@@ -1774,6 +1807,7 @@ void RackSlotComponent::resized() {
     if (isUnusedEmptyStrip()) {
       expandBtn.setVisible(false);
       collapsedMuteBtn.setVisible(false);
+      collapsedSoloBtn.setVisible(false);
       midiLed.setVisible(false);
       mp3BadgeBtn.setVisible(false);
       cachedMeterArea = {};
@@ -1789,6 +1823,10 @@ void RackSlotComponent::resized() {
     collapsedMuteBtn.setVisible(true);
     collapsedMuteBtn.setBounds(2, getHeight() - 25, getWidth() - 4, 20);
     collapsedMuteBtn.setToggleState(slot.isBypassed(), juce::dontSendNotification);
+    // A collapsed strip is only 28px wide, so solo stacks above mute.
+    collapsedSoloBtn.setVisible(true);
+    collapsedSoloBtn.setBounds(2, getHeight() - 47, getWidth() - 4, 20);
+    collapsedSoloBtn.setToggleState(slot.isSoloed(), juce::dontSendNotification);
 
     const bool showMp3Badge =
         kMp3DecksEnabled && !isReturn && !isMonitorIn && slot.getMp3Player().hasAnyTracks();
@@ -1798,11 +1836,11 @@ void RackSlotComponent::resized() {
       mp3BadgeBtn.setBounds(2, 27, getWidth() - 4, 18);
       midiLed.setVisible(true);
       midiLed.setBounds(getWidth() / 2 - 4, 48, 8, 8);
-      cachedMeterArea = juce::Rectangle<int>(getWidth() - 7, 58, 5, juce::jmax(0, getHeight() - 88));
+      cachedMeterArea = juce::Rectangle<int>(getWidth() - 7, 58, 5, juce::jmax(0, getHeight() - 110));
     } else {
       midiLed.setVisible(true);
       midiLed.setBounds(getWidth() / 2 - 4, 27, 8, 8);
-      cachedMeterArea = juce::Rectangle<int>(getWidth() - 7, 38, 5, juce::jmax(0, getHeight() - 68));
+      cachedMeterArea = juce::Rectangle<int>(getWidth() - 7, 38, 5, juce::jmax(0, getHeight() - 90));
     }
     return;
   }
@@ -1811,6 +1849,7 @@ void RackSlotComponent::resized() {
   setTooltip(juce::String());
   expandBtn.setVisible(false);
   collapsedMuteBtn.setVisible(false);
+  collapsedSoloBtn.setVisible(false);
 
   const bool studio = ThemeManager::isStudio();
   for (int i = 0; i < (isReturn ? 2 : 3); ++i) {
@@ -1820,6 +1859,7 @@ void RackSlotComponent::resized() {
   inputSelector.setVisible(!studio);
   outputSelector.setVisible(!studio && !isReturn);
   bypassButton.setVisible(true);
+  soloButton.setVisible(true);
   fohRoutingBtn.setVisible(true);
   iemRoutingBtn.setVisible(true);
   channelSlider.setVisible(true);
@@ -1909,7 +1949,10 @@ void RackSlotComponent::resized() {
     // 4. Bottom MUTE / FOH / IEM (64px) + ctrlRow (20px)
     auto buttonArea = bounds.removeFromBottom(64);
     const int btnHeight = 21;
-    bypassButton.setBounds(buttonArea.removeFromTop(btnHeight).reduced(3, 1));
+    auto muteRow = buttonArea.removeFromTop(btnHeight).reduced(3, 1);
+    soloButton.setBounds(muteRow.removeFromLeft(22));
+    muteRow.removeFromLeft(2);
+    bypassButton.setBounds(muteRow);
     fohRoutingBtn.setBounds(buttonArea.removeFromTop(btnHeight).reduced(3, 1));
     iemRoutingBtn.setBounds(buttonArea.removeFromTop(btnHeight).reduced(3, 1));
 
@@ -2063,7 +2106,10 @@ void RackSlotComponent::resized() {
   // Bottom area: MUTE / FOH / IEM caps
   auto buttonArea = bounds.removeFromBottom(64);
   const int btnHeight = 21;
-  bypassButton.setBounds(buttonArea.removeFromTop(btnHeight).reduced(3, 1));
+  auto muteRow = buttonArea.removeFromTop(btnHeight).reduced(3, 1);
+  soloButton.setBounds(muteRow.removeFromLeft(22));
+  muteRow.removeFromLeft(2);
+  bypassButton.setBounds(muteRow);
   fohRoutingBtn.setBounds(buttonArea.removeFromTop(btnHeight).reduced(3, 1));
   iemRoutingBtn.setBounds(buttonArea.removeFromTop(btnHeight).reduced(3, 1));
 
@@ -2438,6 +2484,9 @@ void RackSlotComponent::showButtonHelpPopup(juce::Component *src) {
               "trigger audio samples across the keyboard.") ||
         match(mp3Button, "MP3 Playlist",
               "Opens the MP3 playlist engine for between-set music playback.") ||
+        match(soloButton, "Solo",
+              "Silences every other strip while this one is soloed. Press again "
+              "to release. Solo is not saved with the song.") ||
         match(bypassButton, "Mute Strip",
               "Instantly cuts all audio output for this track. Click again "
               "to restore. Hold to learn a mute CC.") ||

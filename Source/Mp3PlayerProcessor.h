@@ -145,6 +145,12 @@ private:
             nextTrack(true);
         if (trackFinishPending.exchange(false, std::memory_order_acq_rel))
             onTrackFinished();
+        if (pauseFadeCompletePending.exchange(false, std::memory_order_acq_rel)) {
+            deckA.transportSource.stop();
+            deckB.transportSource.stop();
+            pauseFadeGain.store(1.0f, std::memory_order_relaxed);
+            notifyTrackChanged();
+        }
     }
 
     void notifyPlayStarted() {
@@ -392,6 +398,33 @@ public:
         float g = gain.load();
         mixBuffer.applyGain(0, numSamples, g);
 
+        // Optional pause fade-out over current Xfade duration
+        if (pauseFadeActive.load(std::memory_order_acquire)) {
+            float fg = pauseFadeGain.load(std::memory_order_relaxed);
+            const float fadeStep = (xfadeDuration > 0.05f && currentSampleRate > 0.0)
+                ? (float)(1.0 / (xfadeDuration * currentSampleRate)) : 1.0f;
+            float* chL = mixBuffer.getWritePointer(0);
+            float* chR = mixBuffer.getNumChannels() > 1 ? mixBuffer.getWritePointer(1) : nullptr;
+            bool finishedFade = false;
+            for (int i = 0; i < numSamples; ++i) {
+                fg = juce::jmax(0.0f, fg - fadeStep);
+                chL[i] *= fg;
+                if (chR != nullptr) chR[i] *= fg;
+                if (fg <= 0.0f && !finishedFade) {
+                    finishedFade = true;
+                }
+            }
+            pauseFadeGain.store(fg, std::memory_order_relaxed);
+            if (finishedFade) {
+                pauseFadeActive.store(false, std::memory_order_release);
+                deckA.isPlaying.store(false);
+                deckB.isPlaying.store(false);
+                playing.store(false);
+                pauseFadeCompletePending.store(true, std::memory_order_release);
+                triggerAsyncUpdate();
+            }
+        }
+
         // Sum directly into target outBuffer
         for (int ch = 0; ch < numChannels; ++ch) {
             int srcCh = juce::jmin(ch, mixBuffer.getNumChannels() - 1);
@@ -401,7 +434,8 @@ public:
         // Auto-DJ Detection (Check if active song is near completion and crossfade to next track)
         int activeIdx = activeDeckIndex.load();
         Deck& curDeck = (activeIdx == 0) ? deckA : deckB;
-        if (curDeck.isPlaying.load() && !isCrossfading.load()) {
+        if (curDeck.isPlaying.load() && !isCrossfading.load() &&
+            !pauseFadeActive.load(std::memory_order_acquire)) {
             double curPos = curDeck.transportSource.getCurrentPosition();
             double curLen = curDeck.transportSource.getLengthInSeconds();
 
@@ -431,6 +465,9 @@ public:
 
     // --- Dual-Deck Playback & Crossfading Actions ---
     void play() {
+        pauseFadeActive.store(false, std::memory_order_release);
+        pauseFadeGain.store(1.0f, std::memory_order_relaxed);
+        pauseFadeCompletePending.store(false, std::memory_order_release);
         if (!deckA.isLoaded.load() && !deckB.isLoaded.load()) {
             if (!playlist.empty()) {
                 playTrack(0, true);
@@ -458,6 +495,9 @@ public:
     }
 
     void pause() {
+        pauseFadeActive.store(false, std::memory_order_release);
+        pauseFadeGain.store(1.0f, std::memory_order_relaxed);
+        pauseFadeCompletePending.store(false, std::memory_order_release);
         deckA.transportSource.stop();
         deckB.transportSource.stop();
         deckA.isPlaying.store(false);
@@ -466,7 +506,32 @@ public:
         notifyTrackChanged();
     }
 
+    // Fade out over the current Xfade duration, then pause at the position
+    // reached at the end of the fade. Xfade Cut (<= 0.05s) pauses immediately.
+    void pauseWithFadeOut() {
+        if (!playing.load())
+            return;
+        const float xfadeDuration = crossfadeDurationSec.load();
+        if (xfadeDuration <= 0.05f || currentSampleRate <= 0.0) {
+            pause();
+            return;
+        }
+        if (!pauseFadeActive.load(std::memory_order_acquire)) {
+            pauseFadeGain.store(1.0f, std::memory_order_relaxed);
+            pauseFadeCompletePending.store(false, std::memory_order_release);
+            pauseFadeActive.store(true, std::memory_order_release);
+            notifyTrackChanged();
+        }
+    }
+
+    bool isFadingOutToPause() const {
+        return pauseFadeActive.load(std::memory_order_acquire);
+    }
+
     void stop() {
+        pauseFadeActive.store(false, std::memory_order_release);
+        pauseFadeGain.store(1.0f, std::memory_order_relaxed);
+        pauseFadeCompletePending.store(false, std::memory_order_release);
         autoDjAdvanceLatched.store(false, std::memory_order_release);
         autoDjAdvancePending.store(false, std::memory_order_release);
         trackFinishLatched.store(false, std::memory_order_release);
@@ -481,6 +546,9 @@ public:
         juce::ScopedLock sl(playlistLock);
         if (index < 0 || index >= (int)playlist.size()) return;
 
+        pauseFadeActive.store(false, std::memory_order_release);
+        pauseFadeGain.store(1.0f, std::memory_order_relaxed);
+        pauseFadeCompletePending.store(false, std::memory_order_release);
         autoDjAdvanceLatched.store(false, std::memory_order_release);
         autoDjAdvancePending.store(false, std::memory_order_release);
         trackFinishLatched.store(false, std::memory_order_release);
@@ -875,15 +943,33 @@ public:
         Deck& target = (targetDeckId == 0) ? deckA : deckB;
         if (!target.isLoaded.load()) return;
 
+        pauseFadeActive.store(false, std::memory_order_release);
+        pauseFadeGain.store(1.0f, std::memory_order_relaxed);
+        pauseFadeCompletePending.store(false, std::memory_order_release);
+
         // Auto Beat-Sync if enabled
         if (beatSyncEnabled.load()) {
             syncDeckToOther(targetDeckId);
         }
 
+        // Start the target deck's transport if it isn't already running
+        if (!target.transportSource.isPlaying()) {
+            if (target.transportSource.hasStreamFinished()) {
+                target.transportSource.setPosition(
+                    target.trackInfo.cueInSeconds > 0.0 ? target.trackInfo.cueInSeconds : 0.0);
+            }
+            target.transportSource.start();
+        }
+
+        // Preserve any manual crossfader position as the fade starting point
+        const float manualPos = manualCrossfadePos.load();
+        if (manualPos >= 0.0f)
+            crossfadeProgress.store(juce::jlimit(0.0f, 1.0f, manualPos));
+        manualCrossfadePos.store(-1.0f);
+
         float dur = (customDuration > 0.0f) ? customDuration : crossfadeDurationSec.load();
         if (dur <= 0.05f) {
-            manualCrossfadePos.store(-1.0f);
-        isCrossfading.store(false);
+            isCrossfading.store(false);
             crossfadeProgress.store((targetDeckId == 0) ? 0.0f : 1.0f);
             activeDeckIndex.store(targetDeckId);
             target.isPlaying.store(true);
@@ -891,12 +977,12 @@ public:
             playing.store(true);
         } else {
             crossfadeDurationSec.store(dur);
-            isCrossfading.store(true);
             activeDeckIndex.store(targetDeckId);
             target.isPlaying.store(true);
+            isCrossfading.store(true);
             playing.store(true);
         }
-        manualCrossfadePos.store(-1.0f);
+        notifyPlayStarted();
         notifyTrackChanged();
     }
 
@@ -1582,7 +1668,12 @@ public:
     void setAutoDjEnabled(bool enabled) { autoDjEnabled.store(enabled); }
     bool isAutoDjEnabled() const { return autoDjEnabled.load(); }
 
-    void setManualCrossfadePos(float pos) { manualCrossfadePos.store(pos); }
+    void setManualCrossfadePos(float pos) {
+        const float clamped = juce::jlimit(0.0f, 1.0f, pos);
+        isCrossfading.store(false);
+        crossfadeProgress.store(clamped);
+        manualCrossfadePos.store(clamped);
+    }
     float getManualCrossfadePos() const { return manualCrossfadePos.load(); }
 
     float getDeckAGain() const { return deckA.gain.load(); }
@@ -1896,6 +1987,9 @@ private:
     std::atomic<bool> trackFinishPending{false};
     juce::ListenerList<Listener> listeners;
     std::atomic<bool> playing{false};
+    std::atomic<bool> pauseFadeActive{false};
+    std::atomic<float> pauseFadeGain{1.0f};
+    std::atomic<bool> pauseFadeCompletePending{false};
     std::atomic<bool> isShuttingDown{false};
     std::atomic<bool> deckAStopPending{false};
     std::atomic<bool> deckBStopPending{false};

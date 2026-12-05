@@ -10,7 +10,7 @@ if(APPLE)
         set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "macOS architectures" FORCE)
     endif()
 endif()
-project(Fanfare VERSION 1.8.40 LANGUAGES C CXX)
+project(Fanfare VERSION 1.8.50 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

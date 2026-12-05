@@ -1,0 +1,506 @@
+{
+ "schema": 1,
+ "id": "behringer-bcf2000",
+ "make": "Behringer",
+ "model": "Behringer BCF2000",
+ "kind": "controller",
+ "mode": "Imported from QLC+. The messages are what its community profile lists; nobody ha",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "^bcf\\s*2000(\\s+(midi|port))*(\\s+\\d+)?$"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Knob Encoder 1 - Group A",
+   "type": "knob",
+   "cc": 1
+  },
+  {
+   "name": "Knob Encoder 2 - Group A",
+   "type": "knob",
+   "cc": 2
+  },
+  {
+   "name": "Knob Encoder 3 - Group A",
+   "type": "knob",
+   "cc": 3
+  },
+  {
+   "name": "Knob Encoder 4 - Group A",
+   "type": "knob",
+   "cc": 4
+  },
+  {
+   "name": "Knob Encoder 5 - Group A",
+   "type": "knob",
+   "cc": 5
+  },
+  {
+   "name": "Knob Encoder 6 - Group A",
+   "type": "knob",
+   "cc": 6
+  },
+  {
+   "name": "Knob Encoder 7 - Group A",
+   "type": "knob",
+   "cc": 7
+  },
+  {
+   "name": "Knob Encoder 8 - Group A",
+   "type": "knob",
+   "cc": 8
+  },
+  {
+   "name": "Knob Encoder 1 - Group B",
+   "type": "knob",
+   "cc": 9
+  },
+  {
+   "name": "Knob Encoder 2 - Group B",
+   "type": "knob",
+   "cc": 10
+  },
+  {
+   "name": "Knob Encoder 3 - Group B",
+   "type": "knob",
+   "cc": 11
+  },
+  {
+   "name": "Knob Encoder 4 - Group B",
+   "type": "knob",
+   "cc": 12
+  },
+  {
+   "name": "Knob Encoder 5 - Group B",
+   "type": "knob",
+   "cc": 13
+  },
+  {
+   "name": "Knob Encoder 6 - Group B",
+   "type": "knob",
+   "cc": 14
+  },
+  {
+   "name": "Knob Encoder 7 - Group B",
+   "type": "knob",
+   "cc": 15
+  },
+  {
+   "name": "Knob Encoder 8 - Group B",
+   "type": "knob",
+   "cc": 16
+  },
+  {
+   "name": "Knob Encoder 1 - Group C",
+   "type": "knob",
+   "cc": 17
+  },
+  {
+   "name": "Knob Encoder 2 - Group C",
+   "type": "knob",
+   "cc": 18
+  },
+  {
+   "name": "Knob Encoder 3 - Group C",
+   "type": "knob",
+   "cc": 19
+  },
+  {
+   "name": "Knob Encoder 4 - Group C",
+   "type": "knob",
+   "cc": 20
+  },
+  {
+   "name": "Knob Encoder 5 - Group C",
+   "type": "knob",
+   "cc": 21
+  },
+  {
+   "name": "Knob Encoder 6 - Group C",
+   "type": "knob",
+   "cc": 22
+  },
+  {
+   "name": "Knob Encoder 7 - Group C",
+   "type": "knob",
+   "cc": 23
+  },
+  {
+   "name": "Knob Encoder 8 - Group C",
+   "type": "knob",
+   "cc": 24
+  },
+  {
+   "name": "Knob Encoder 1 - Group D",
+   "type": "knob",
+   "cc": 25
+  },
+  {
+   "name": "Knob Encoder 2 - Group D",
+   "type": "knob",
+   "cc": 26
+  },
+  {
+   "name": "Knob Encoder 3 - Group D",
+   "type": "knob",
+   "cc": 27
+  },
+  {
+   "name": "Knob Encoder 4 - Group D",
+   "type": "knob",
+   "cc": 28
+  },
+  {
+   "name": "Knob Encoder 5 - Group D",
+   "type": "knob",
+   "cc": 29
+  },
+  {
+   "name": "Knob Encoder 6 - Group D",
+   "type": "knob",
+   "cc": 30
+  },
+  {
+   "name": "Knob Encoder 7 - Group D",
+   "type": "knob",
+   "cc": 31
+  },
+  {
+   "name": "Knob Encoder 8 - Group D",
+   "type": "knob",
+   "cc": 32
+  },
+  {
+   "name": "Btn Encoder Push 1 - Group A",
+   "type": "button",
+   "cc": 33
+  },
+  {
+   "name": "Btn Encoder Push 2 - Group A",
+   "type": "button",
+   "cc": 34
+  },
+  {
+   "name": "Btn Encoder Push 3 - Group A",
+   "type": "button",
+   "cc": 35
+  },
+  {
+   "name": "Btn Encoder Push 4 - Group A",
+   "type": "button",
+   "cc": 36
+  },
+  {
+   "name": "Btn Encoder Push 5 - Group A",
+   "type": "button",
+   "cc": 37
+  },
+  {
+   "name": "Btn Encoder Push 6 - Group A",
+   "type": "button",
+   "cc": 38
+  },
+  {
+   "name": "Btn Encoder Push 7 - Group A",
+   "type": "button",
+   "cc": 39
+  },
+  {
+   "name": "Btn Encoder Push 8 - Group A",
+   "type": "button",
+   "cc": 40
+  },
+  {
+   "name": "Btn Encoder Push 1 - Group B",
+   "type": "button",
+   "cc": 41
+  },
+  {
+   "name": "Btn Encoder Push 2 - Group B",
+   "type": "button",
+   "cc": 42
+  },
+  {
+   "name": "Btn Encoder Push 3 - Group B",
+   "type": "button",
+   "cc": 43
+  },
+  {
+   "name": "Btn Encoder Push 4 - Group B",
+   "type": "button",
+   "cc": 44
+  },
+  {
+   "name": "Btn Encoder Push 5 - Group B",
+   "type": "button",
+   "cc": 45
+  },
+  {
+   "name": "Btn Encoder Push 6 - Group B",
+   "type": "button",
+   "cc": 46
+  },
+  {
+   "name": "Btn Encoder Push 7 - Group B",
+   "type": "button",
+   "cc": 47
+  },
+  {
+   "name": "Btn Encoder Push 8 - Group B",
+   "type": "button",
+   "cc": 48
+  },
+  {
+   "name": "Btn Encoder Push 1 - Group C",
+   "type": "button",
+   "cc": 49
+  },
+  {
+   "name": "Btn Encoder Push 2 - Group C",
+   "type": "button",
+   "cc": 50
+  },
+  {
+   "name": "Btn Encoder Push 3 - Group C",
+   "type": "button",
+   "cc": 51
+  },
+  {
+   "name": "Btn Encoder Push 4 - Group C",
+   "type": "button",
+   "cc": 52
+  },
+  {
+   "name": "Btn Encoder Push 5 - Group C",
+   "type": "button",
+   "cc": 53
+  },
+  {
+   "name": "Btn Encoder Push 6 - Group C",
+   "type": "button",
+   "cc": 54
+  },
+  {
+   "name": "Btn Encoder Push 7 - Group C",
+   "type": "button",
+   "cc": 55
+  },
+  {
+   "name": "Btn Encoder Push 8 - Group C",
+   "type": "button",
+   "cc": 56
+  },
+  {
+   "name": "Btn Encoder Push 1 - Group D",
+   "type": "button",
+   "cc": 57
+  },
+  {
+   "name": "Btn Encoder Push 2 - Group D",
+   "type": "button",
+   "cc": 58
+  },
+  {
+   "name": "Btn Encoder Push 3 - Group D",
+   "type": "button",
+   "cc": 59
+  },
+  {
+   "name": "Btn Encoder Push 4 - Group D",
+   "type": "button",
+   "cc": 60
+  },
+  {
+   "name": "Btn Encoder Push 5 - Group D",
+   "type": "button",
+   "cc": 61
+  },
+  {
+   "name": "Btn Encoder Push 6 - Group D",
+   "type": "button",
+   "cc": 62
+  },
+  {
+   "name": "Btn Encoder Push 7 - Group D",
+   "type": "button",
+   "cc": 63
+  },
+  {
+   "name": "Btn Encoder Push 8 - Group D",
+   "type": "button",
+   "cc": 64
+  },
+  {
+   "name": "Btn Button 1 Top",
+   "type": "button",
+   "cc": 65
+  },
+  {
+   "name": "Btn Button 2 Top",
+   "type": "button",
+   "cc": 66
+  },
+  {
+   "name": "Btn Button 3 Top",
+   "type": "button",
+   "cc": 67
+  },
+  {
+   "name": "Btn Button 4 Top",
+   "type": "button",
+   "cc": 68
+  },
+  {
+   "name": "Btn Button 5 Top",
+   "type": "button",
+   "cc": 69
+  },
+  {
+   "name": "Btn Button 6 Top",
+   "type": "button",
+   "cc": 70
+  },
+  {
+   "name": "Btn Button 7 Top",
+   "type": "button",
+   "cc": 71
+  },
+  {
+   "name": "Btn Button 8 Top",
+   "type": "button",
+   "cc": 72
+  },
+  {
+   "name": "Btn Button 1 Bottom",
+   "type": "button",
+   "cc": 73
+  },
+  {
+   "name": "Btn Button 2 Bottom",
+   "type": "button",
+   "cc": 74
+  },
+  {
+   "name": "Btn Button 3 Bottom",
+   "type": "button",
+   "cc": 75
+  },
+  {
+   "name": "Btn Button 4 Bottom",
+   "type": "button",
+   "cc": 76
+  },
+  {
+   "name": "Btn Button 5 Bottom",
+   "type": "button",
+   "cc": 77
+  },
+  {
+   "name": "Btn Button 6 Bottom",
+   "type": "button",
+   "cc": 78
+  },
+  {
+   "name": "Btn Button 7 Bottom",
+   "type": "button",
+   "cc": 79
+  },
+  {
+   "name": "Btn Button 8 Bottom",
+   "type": "button",
+   "cc": 80
+  },
+  {
+   "name": "Fader Slider 1",
+   "type": "fader",
+   "cc": 81
+  },
+  {
+   "name": "Fader Slider 2",
+   "type": "fader",
+   "cc": 82
+  },
+  {
+   "name": "Fader Slider 3",
+   "type": "fader",
+   "cc": 83
+  },
+  {
+   "name": "Fader Slider 4",
+   "type": "fader",
+   "cc": 84
+  },
+  {
+   "name": "Fader Slider 5",
+   "type": "fader",
+   "cc": 85
+  },
+  {
+   "name": "Fader Slider 6",
+   "type": "fader",
+   "cc": 86
+  },
+  {
+   "name": "Fader Slider 7",
+   "type": "fader",
+   "cc": 87
+  },
+  {
+   "name": "Fader Slider 8",
+   "type": "fader",
+   "cc": 88
+  },
+  {
+   "name": "Btn Button 9 Top",
+   "type": "button",
+   "cc": 89
+  },
+  {
+   "name": "Btn Button 10 Top",
+   "type": "button",
+   "cc": 90
+  },
+  {
+   "name": "Btn Button 9 Bottom",
+   "type": "button",
+   "cc": 91
+  },
+  {
+   "name": "Btn Button 10 Bottom",
+   "type": "button",
+   "cc": 92
+  },
+  {
+   "name": "Btn Foot Switch",
+   "type": "button",
+   "cc": 93
+  },
+  {
+   "name": "Fader Foot Controller",
+   "type": "fader",
+   "cc": 94
+  }
+ ],
+ "drawbars9": [
+  81,
+  82,
+  83,
+  84,
+  85,
+  86,
+  87,
+  88,
+  94
+ ],
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "QLC+ input profile Behringer-BCF2000.qxi (non-official)",
+   "url": "https://github.com/mcallegari/qlcplus/blob/6ed78ed0a697aaa48b1428271e004b22327e5be3/resources/inputprofiles/Behringer-BCF2000.qxi",
+   "note": "community profile by Heikki Junnila, Lorenzo Andreani, Massimo Callegari; Apache-2.0; numbers read from QLC+ channel numbers, not checked by this project"
+  }
+ ]
+}

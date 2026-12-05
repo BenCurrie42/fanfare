@@ -110,15 +110,14 @@ public:
         forceImmediatePaint();
     }
 
-    // Smoothly completes the bar, ensures the splash stays visible for at least
-    // ~2 seconds total from launch, and fades out over ~240ms.
+    // Smoothly completes the bar, ensures the splash stays visible for at
+    // least kMinDisplayMs total from launch (the artwork deserves more than a
+    // flash), gives "Ready" a beat of its own, and fades out over ~240ms.
     void finishAndDismiss() {
         targetProgress = 1.0f;
         stageLabel = "Ready";
         closingPhase = Phase::Completing;
-        const auto elapsedMs = juce::Time::getMillisecondCounter() - shownAtMs;
-        const auto remainingMs = juce::jmax<juce::int64>(260, kMinDisplayMs - elapsedMs);
-        holdFrames = (int)juce::jlimit<juce::int64>(16, 150, (remainingMs * 60) / 1000);
+        holdFrames = 16; // ~0.27s minimum of the completed bar before the fade
         startTimerHz(60);
     }
 
@@ -203,7 +202,9 @@ public:
 private:
     static constexpr int kWidth  = 620;
     static constexpr int kHeight = 380;
-    static constexpr juce::int64 kMinDisplayMs = 2000;
+    // Wall-clock minimum, checked in the Holding phase: a fast startup holds
+    // the finished splash for the remainder; a slow one only adds the "Ready" beat.
+    static constexpr juce::int64 kMinDisplayMs = 4000;
 
     enum class Phase { Idle, Completing, Holding, Fading };
     Phase closingPhase = Phase::Idle;
@@ -238,7 +239,8 @@ private:
             }
             repaint();
         } else if (closingPhase == Phase::Holding) {
-            if (--holdFrames <= 0)
+            const auto elapsedMs = juce::Time::getMillisecondCounter() - shownAtMs;
+            if (elapsedMs >= kMinDisplayMs && --holdFrames <= 0)
                 closingPhase = Phase::Fading;
         } else if (closingPhase == Phase::Fading) {
             windowAlpha -= 0.075f;

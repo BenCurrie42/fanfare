@@ -1,0 +1,216 @@
+{
+ "schema": 1,
+ "id": "teenage-engineering-op-1-field",
+ "make": "teenage engineering",
+ "model": "OP-1 field",
+ "kind": "controller",
+ "mode": "Before anything is sent: COM → T1 sys → midi, set NOTES and OTHER to OUT (both w",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "\\bop-?1\\b"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Encoder",
+   "type": "encoder",
+   "cc": 1
+  },
+  {
+   "name": "Encoder",
+   "type": "encoder",
+   "cc": 2
+  },
+  {
+   "name": "Encoder",
+   "type": "encoder",
+   "cc": 3
+  },
+  {
+   "name": "Encoder",
+   "type": "encoder",
+   "cc": 4
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 66
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 67
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 68
+  },
+  {
+   "name": "Btn",
+   "type": "button",
+   "cc": 69
+  },
+  {
+   "name": "Btn ?",
+   "type": "button",
+   "cc": 5
+  },
+  {
+   "name": "Btn ♩",
+   "type": "button",
+   "cc": 6
+  },
+  {
+   "name": "Btn ↗",
+   "type": "button",
+   "cc": 48
+  },
+  {
+   "name": "Btn com",
+   "type": "button",
+   "cc": 49
+  },
+  {
+   "name": "Btn ∿∿",
+   "type": "button",
+   "cc": 7
+  },
+  {
+   "name": "Btn ◉",
+   "type": "button",
+   "cc": 8
+  },
+  {
+   "name": "Btn ꝏ",
+   "type": "button",
+   "cc": 9
+  },
+  {
+   "name": "Btn ılı",
+   "type": "button",
+   "cc": 10
+  },
+  {
+   "name": "Btn 1",
+   "type": "button",
+   "cc": 11
+  },
+  {
+   "name": "Btn 2",
+   "type": "button",
+   "cc": 12
+  },
+  {
+   "name": "Btn 3",
+   "type": "button",
+   "cc": 13
+  },
+  {
+   "name": "Btn 4",
+   "type": "button",
+   "cc": 14
+  },
+  {
+   "name": "Btn 1 in",
+   "type": "button",
+   "cc": 50
+  },
+  {
+   "name": "Btn 2 out",
+   "type": "button",
+   "cc": 51
+  },
+  {
+   "name": "Btn 3 ↺",
+   "type": "button",
+   "cc": 52
+  },
+  {
+   "name": "Btn 4 ꝏ",
+   "type": "button",
+   "cc": 21
+  },
+  {
+   "name": "Btn 5 я",
+   "type": "button",
+   "cc": 22
+  },
+  {
+   "name": "Btn 6 ⋯",
+   "type": "button",
+   "cc": 23
+  },
+  {
+   "name": "Btn 7 m1",
+   "type": "button",
+   "cc": 24
+  },
+  {
+   "name": "Btn 8 m2",
+   "type": "button",
+   "cc": 25
+  },
+  {
+   "name": "Btn ⋰",
+   "type": "button",
+   "cc": 26
+  },
+  {
+   "name": "Btn ⤒",
+   "type": "button",
+   "cc": 15
+  },
+  {
+   "name": "Btn ⤓",
+   "type": "button",
+   "cc": 16
+  },
+  {
+   "name": "Btn ✂",
+   "type": "button",
+   "cc": 17
+  },
+  {
+   "name": "Btn ●",
+   "type": "button",
+   "cc": 38
+  },
+  {
+   "name": "Btn ▶",
+   "type": "button",
+   "cc": 39
+  },
+  {
+   "name": "Btn ■",
+   "type": "button",
+   "cc": 40
+  },
+  {
+   "name": "Btn ←",
+   "type": "button",
+   "cc": 41
+  },
+  {
+   "name": "Btn →",
+   "type": "button",
+   "cc": 42
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "OP-1 field user guide, fw 1.7 (teenage engineering)",
+   "url": "https://assets.teenage.engineering/_img/69f248938d433104c4dd1846_original.pdf",
+   "note": "CTRL mode (shift + COM → T2) turns the unit into a controller; control MIDI channel settable 1–16; encoders send relative or absolute (unit setting); MIDI over USB and Bluetooth LE; the field's encoders are blue, ochre, gray and orange"
+  },
+  {
+   "title": "Support for Teenage Engineering OP-1 — Zynthian forum (non-official)",
+   "url": "https://discourse.zynthian.org/t/support-for-teenage-engineering-op-1/12201",
+   "note": "community report for the original OP-1: encoders = CC 1–4 (blue, green, white, orange on the original — blue, ochre, gray, orange on the field — in the MIDI log's column order), relative 1 = right, 127 = left; encoder push = CC 64–67, 127 press / 0 release. On the tested OP-1 field the encoders matched (CC 1–4); its pushes send CC 66–69 instead"
+  }
+ ]
+}

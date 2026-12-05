@@ -11,6 +11,7 @@
 
 #include <JuceHeader.h>
 #include "AppSettings.h"
+#include "ControllerTemplateLibrary.h"
 #include "CpuTopology.h"
 #include "FanfareEngine.h"
 #include "GlitchTelemetry.h"
@@ -333,6 +334,143 @@ void runOfflineRenderTest(CheckFn&& check) {
                 bypassPeak, (int)bypassFinite);
     check(bypassFinite && bypassPeak < 1e-6f,
           "OfflineRender: bypassed slot renders silence");
+}
+
+// Solo, driven through the real processAudio.
+//
+// Two strips are fed steady DC from the test inputs, 0.25 into strip 0 and
+// 0.125 into strip 1, so the value left on each bus says exactly which strips
+// got through. Strip 2 is a group with no input of its own: it only passes on
+// what its members send it.
+//
+// The same scenario list runs once per engine path. A MIDI OUT chain slot
+// makes a strip count as a DSP candidate without touching its audio, so with
+// two such strips the engine takes its parallel path, whose three summing
+// loops are written separately from the sequential one.
+template <typename CheckFn>
+void runSoloRenderTest(CheckFn&& check) {
+    constexpr int kBlockSize = 512;
+    constexpr double kSampleRate = 44100.0;
+
+    auto runOnPath = [&](const char* path, bool parallel) {
+        FanfareEngine engine;
+        engine.prepareToPlay(kBlockSize, kSampleRate);
+        engine.setParallelProcessingEnabled(parallel);
+        engine.setActiveDspHelperLimit(1);
+
+        auto setup = [](RackSlot* s, int inputChannel) {
+            s->setChainSlotMidiOut(0, -1, 1, juce::String(), juce::String());
+            s->setBypass(false);
+            s->setSoloed(false);
+            s->setInputChannelIndex(inputChannel);
+            s->setInputStereo(false);
+            s->setChannelLevel(1.0f);
+            s->setFohEnabled(true);
+            s->setIemEnabled(true);
+            s->setOutputTarget(-1);
+        };
+        RackSlot* s0 = engine.getSlot(0);
+        RackSlot* s1 = engine.getSlot(1);
+        RackSlot* s2 = engine.getSlot(2);
+        setup(s0, 0);
+        setup(s1, 1);
+        setup(s2, -1);
+
+        juce::AudioBuffer<float> inBuf(2, kBlockSize);
+        juce::FloatVectorOperations::fill(inBuf.getWritePointer(0), 0.25f, kBlockSize);
+        juce::FloatVectorOperations::fill(inBuf.getWritePointer(1), 0.125f, kBlockSize);
+        juce::AudioBuffer<float> outBuf(4, kBlockSize);
+        const float* inPtrs[2] = {inBuf.getReadPointer(0), inBuf.getReadPointer(1)};
+        float* outPtrs[4] = {
+            outBuf.getWritePointer(0), outBuf.getWritePointer(1),
+            outBuf.getWritePointer(2), outBuf.getWritePointer(3)
+        };
+
+        // Mirrors the engine's rule for the strips set up here; every other strip is muted.
+        auto dspCandidates = [&]() {
+            const bool groupIsTarget = s0->getOutputTarget() == 2 || s1->getOutputTarget() == 2;
+            int n = 0;
+            for (int i = 0; i < 3; ++i) {
+                RackSlot* s = engine.getSlot(i);
+                const bool isTarget = (i == 2) && groupIsTarget;
+                if (!isTarget && !s->isBypassed() && s->hasActivePlugins())
+                    ++n;
+            }
+            return n;
+        };
+
+        // Two blocks, so nothing is still ramping. Reports the last FOH-L and IEM-L sample.
+        auto render = [&](float& foh, float& iem) {
+            juce::MidiBuffer emptyMidi;
+            for (int blk = 0; blk < 2; ++blk) {
+                outBuf.clear();
+                engine.processAudio(inPtrs, 2, outPtrs, 4, kBlockSize, emptyMidi);
+            }
+            foh = outBuf.getSample(0, kBlockSize - 1);
+            iem = outBuf.getSample(2, kBlockSize - 1);
+        };
+        auto isCut = [](RackSlot* s) { return s->isSoloCut(); };
+
+        int parallelScenarios = 0;
+        auto expectBuses = [&](const char* what, float wantFoh, float wantIem,
+                               bool cut0, bool cut1, bool cut2) {
+            float foh = 0.0f, iem = 0.0f;
+            render(foh, iem);
+            const int candidates = dspCandidates();
+            if (parallel && candidates > 1)
+                ++parallelScenarios;
+            const bool ok = std::abs(foh - wantFoh) < 1e-4f && std::abs(iem - wantIem) < 1e-4f &&
+                            isCut(s0) == cut0 && isCut(s1) == cut1 && isCut(s2) == cut2;
+            std::printf("  solo %-4s %-44s FOH %.3f (want %.3f)  IEM %.3f (want %.3f)  "
+                        "cut %d%d%d (want %d%d%d)  dsp %d\n",
+                        path, what, foh, wantFoh, iem, wantIem,
+                        (int)isCut(s0), (int)isCut(s1), (int)isCut(s2), (int)cut0, (int)cut1, (int)cut2,
+                        candidates);
+            check(ok, (juce::String("Solo [") + path + "]: " + what).toRawUTF8());
+        };
+
+        // Until strip 2 becomes a group below, it is just an unmuted strip with no
+        // input: while a solo is active that excludes it, it is cut like any other.
+        expectBuses("nothing soloed", 0.375f, 0.375f, false, false, false);
+        s0->setSoloed(true);
+        expectBuses("solo strip 0", 0.25f, 0.25f, false, true, true);
+        s1->setSoloed(true);
+        expectBuses("solo strips 0 and 1", 0.375f, 0.375f, false, false, true);
+        s0->setSoloed(false);
+        expectBuses("release strip 0, strip 1 stays soloed", 0.125f, 0.125f, true, false, true);
+        s1->setBypass(true);
+        expectBuses("mute the only soloed strip: none left", 0.25f, 0.25f, false, false, false);
+        s1->setBypass(false);
+        expectBuses("unmute it: the solo re-engages", 0.125f, 0.125f, true, false, true);
+        s1->setSoloed(false);
+
+        // Strip 0 now feeds group 2. Members reach IEM directly; the group reaches FOH only.
+        s0->setOutputTarget(2);
+        expectBuses("strip 0 into group 2, nothing soloed", 0.375f, 0.375f, false, false, false);
+        s0->setSoloed(true);
+        expectBuses("solo a member: its group passes it", 0.25f, 0.25f, false, true, false);
+        s0->setSoloed(false);
+        s2->setSoloed(true);
+        expectBuses("solo the group: its members pass", 0.25f, 0.25f, false, true, false);
+        s2->setSoloed(false);
+        s1->setSoloed(true);
+        expectBuses("solo the strip outside the group", 0.125f, 0.125f, true, false, true);
+        s2->setBypass(true);
+        expectBuses("same, group muted: no member leaks", 0.125f, 0.125f, true, false, false);
+        s1->setSoloed(false);
+        s0->setSoloed(true);
+        expectBuses("solo a member of a muted group", 0.0f, 0.25f, false, true, false);
+        s2->setBypass(false);
+        s0->setSoloed(false);
+        expectBuses("all released", 0.375f, 0.375f, false, false, false);
+
+        if (parallel)
+            check(parallelScenarios >= 10,
+                  "Solo [par]: the scenarios had the two DSP candidates the parallel path needs");
+    };
+
+    runOnPath("seq", false);
+    runOnPath("par", true);
 }
 
 template <typename CheckFn>
@@ -840,6 +978,33 @@ void runEvaluationRegressionTests(CheckFn&& check) {
         }
         check(finiteOk, "Eval-D20/D3: FmSynthProcessor::prepare(0.0) clamps rate and renders finite sub-block audio");
     }
+
+    // ControllerTemplateLibrary: embedded count, non-CC filtering, fullName, CK88 drawbar row
+    {
+        const auto& templates = Fanfare::ControllerTemplateLibrary::all();
+        check(templates.size() >= 65, "Templates: all 65 CC-carrying embedded controller templates load");
+        bool foundCk = false;
+        bool nordNoDup = false;
+        bool padGridNoZeroCc = true;
+        for (const auto& t : templates) {
+            if (t.id == "yamaha-ck61-ck73-ck88") {
+                foundCk = t.hasDrawbarRow &&
+                          t.drawbars9 == std::array<int, 9>{{77, 78, 79, 80, 81, 82, 83, 85, 86}};
+            }
+            if (t.id == "nord-stage-3") {
+                nordNoDup = (t.fullName() == "Nord Stage 3");
+            }
+            if (t.id == "akai-apc-mini-mk2") {
+                for (const auto& c : t.controls) {
+                    if (c.cc == 0)
+                        padGridNoZeroCc = false;
+                }
+            }
+        }
+        check(foundCk, "Templates: Yamaha CK61/73/88 drawbar row matches 77-83,85-86");
+        check(nordNoDup, "Templates: fullName avoids doubled manufacturer prefix");
+        check(padGridNoZeroCc, "Templates: note-only controls are not imported as CC 0");
+    }
 }
 
 int runSelftestBody(int argc, char** argv, std::atomic<bool>& run) {
@@ -879,6 +1044,7 @@ int runSelftestBody(int argc, char** argv, std::atomic<bool>& run) {
     if (juce::String(argv[1]) == "--unit") {
         runDefectRegressionTests(check);
         runOfflineRenderTest(check);
+        runSoloRenderTest(check);
         runPhase2Tests(check);
         runPhase3Tests(check);
         runEvaluationRegressionTests(check);
@@ -887,6 +1053,7 @@ int runSelftestBody(int argc, char** argv, std::atomic<bool>& run) {
 
     if (juce::String(argv[1]) == "--offline-render") {
         runOfflineRenderTest(check);
+        runSoloRenderTest(check);
         return failures ? 1 : 0;
     }
 

@@ -97,7 +97,15 @@ void MainComponent::showAboutDialog() {
       footerLabel.setJustificationType(juce::Justification::topLeft);
       addAndMakeVisible(footerLabel);
 
-      setSize(470, 166);
+      feedbackBtn.setButtonText("Send a feature request...");
+      feedbackBtn.setColour(juce::TextButton::buttonColourId,
+                            juce::Colours::transparentBlack);
+      feedbackBtn.setColour(juce::TextButton::textColourOffId,
+                            ThemeManager::get(Theme::Role::accent));
+      feedbackBtn.onClick = [] { Fanfare::showFeatureRequestDialog(); };
+      addAndMakeVisible(feedbackBtn);
+
+      setSize(470, 200);
     }
 
     void resized() override {
@@ -125,6 +133,9 @@ void MainComponent::showAboutDialog() {
 
       bounds.removeFromTop(10);
       footerLabel.setBounds(bounds.removeFromTop(34));
+
+      bounds.removeFromTop(8);
+      feedbackBtn.setBounds(bounds.removeFromTop(26));
     }
 
   private:
@@ -132,6 +143,7 @@ void MainComponent::showAboutDialog() {
     juce::Label statementLabel;
     juce::HyperlinkButton linkButton;
     juce::Label footerLabel;
+    juce::TextButton feedbackBtn;
   };
 
   w->addCustomComponent(new AboutCustomComponent());
@@ -565,6 +577,14 @@ bool MainComponent::keyPressed(const juce::KeyPress &key,
         if (key.isKeyCode('M') || key.isKeyCode('m')) {
           if (auto *sl = engine.getSlot(focusedStripIndex)) {
             sl->setBypass(!sl->isBypassed());
+            fc->repaint();
+          }
+          return true;
+        }
+        // Solo mirrors mute: S on the focused strip, press again to release.
+        if (key.isKeyCode('S') || key.isKeyCode('s')) {
+          if (auto *sl = engine.getSlot(focusedStripIndex)) {
+            sl->setSoloed(!sl->isSoloed());
             fc->repaint();
           }
           return true;
@@ -1090,7 +1110,7 @@ void MainComponent::showPluginManagerOverlay() {
 }
 
 void MainComponent::showClickPopover() {
-  struct ClickPopoverComp : public juce::Component {
+  struct ClickPopoverComp : public juce::Component, private juce::Timer {
     Fanfare::IemClickTrack &clk;
     juce::Label titleLbl{"", "IEM-ONLY CLICK / COUNT-IN"};
     juce::Label bpmLbl{"", "BPM"};
@@ -1102,7 +1122,12 @@ void MainComponent::showClickPopover() {
     juce::ComboBox modeCombo;
     juce::Label lvlLbl{"", "IEM LEVEL"};
     juce::Slider lvlSlider;
+    juce::Label midiLbl{"", "MIDI"};
+    juce::Label midiBindingLbl{"", "Not set"};
+    juce::TextButton midiLearnBtn{"Learn"};
+    juce::TextButton midiClearBtn{"Clear"};
     juce::TextButton startStopBtn{"START CLICK"};
+    bool learningMidi = false;
     double lastTapMs = 0.0;
 
     explicit ClickPopoverComp(Fanfare::IemClickTrack &c) : clk(c) {
@@ -1161,13 +1186,84 @@ void MainComponent::showClickPopover() {
       lvlSlider.onValueChange = [this] { clk.setLevel((float)lvlSlider.getValue()); };
       addAndMakeVisible(lvlSlider);
 
+      midiLbl.setFont(BoutiqueLookAndFeel::condensedFont(11.0f, 0.04f));
+      addAndMakeVisible(midiLbl);
+      midiBindingLbl.setFont(BoutiqueLookAndFeel::monoFont(11.0f));
+      midiBindingLbl.setColour(juce::Label::textColourId,
+                               ThemeManager::get(Theme::Role::textDim));
+      addAndMakeVisible(midiBindingLbl);
+
+      Fanfare::setButtonRole(midiLearnBtn, Fanfare::ButtonRole::Standard);
+      midiLearnBtn.setTooltip("Learn a MIDI CC to toggle IEM Click Start/Stop");
+      midiLearnBtn.onClick = [this] {
+        if (learningMidi) {
+          Fanfare::MidiLearnBus::getInstance().disarmIfOwner(this);
+          learningMidi = false;
+          syncMidiBinding();
+          return;
+        }
+        learningMidi = true;
+        midiLearnBtn.setButtonText("Move CC...");
+        Fanfare::setButtonRole(midiLearnBtn, Fanfare::ButtonRole::Primary);
+        juce::Component::SafePointer<ClickPopoverComp> safeThis(this);
+        Fanfare::MidiLearnBus::Target target;
+        target.label = "IEM Click Start/Stop";
+        target.targetId = SetupMidiTriggers::kClickToggleKey;
+        target.onBind = [safeThis](int cc) {
+          if (safeThis == nullptr)
+            return;
+          SetupMidiTrigger t;
+          t.isProgramChange = false;
+          t.number = cc;
+          t.channel = 0; // omni
+          SetupMidiTriggers::getInstance().setTrigger(
+              SetupMidiTriggers::kClickToggleKey, t);
+          safeThis->learningMidi = false;
+          safeThis->syncMidiBinding();
+        };
+        Fanfare::MidiLearnBus::getInstance().arm(std::move(target), this);
+      };
+      addAndMakeVisible(midiLearnBtn);
+
+      Fanfare::setButtonRole(midiClearBtn, Fanfare::ButtonRole::Subtle);
+      midiClearBtn.onClick = [this] {
+        Fanfare::MidiLearnBus::getInstance().disarmIfOwner(this);
+        learningMidi = false;
+        SetupMidiTriggers::getInstance().clearTrigger(
+            SetupMidiTriggers::kClickToggleKey);
+        syncMidiBinding();
+      };
+      addAndMakeVisible(midiClearBtn);
+      syncMidiBinding();
+
       syncButton();
       startStopBtn.onClick = [this] {
         clk.setEnabled(!clk.isEnabled());
         syncButton();
       };
       addAndMakeVisible(startStopBtn);
-      setSize(320, 214);
+      startTimerHz(10);
+      setSize(320, 248);
+    }
+
+    ~ClickPopoverComp() override {
+      stopTimer();
+      Fanfare::MidiLearnBus::getInstance().disarmIfOwner(this);
+    }
+
+    void timerCallback() override { syncButton(); }
+
+    void syncMidiBinding() {
+      const auto t = SetupMidiTriggers::getInstance().getTrigger(
+          SetupMidiTriggers::kClickToggleKey);
+      const bool bound = (t.number >= 0);
+      midiBindingLbl.setText(bound ? t.toString() : "Not set",
+                             juce::dontSendNotification);
+      midiClearBtn.setEnabled(bound);
+      if (!learningMidi) {
+        midiLearnBtn.setButtonText("Learn");
+        Fanfare::setButtonRole(midiLearnBtn, Fanfare::ButtonRole::Standard);
+      }
     }
 
     void syncButton() {
@@ -1197,6 +1293,14 @@ void MainComponent::showClickPopover() {
       auto r3 = r.removeFromTop(26);
       lvlLbl.setBounds(r3.removeFromLeft(56));
       lvlSlider.setBounds(r3);
+      r.removeFromTop(6);
+      auto r4 = r.removeFromTop(26);
+      midiLbl.setBounds(r4.removeFromLeft(56));
+      midiClearBtn.setBounds(r4.removeFromRight(48).reduced(0, 1));
+      r4.removeFromRight(4);
+      midiLearnBtn.setBounds(r4.removeFromRight(76).reduced(0, 1));
+      r4.removeFromRight(4);
+      midiBindingLbl.setBounds(r4);
       r.removeFromTop(10);
       startStopBtn.setBounds(r.removeFromTop(30));
     }

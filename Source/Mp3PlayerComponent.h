@@ -125,16 +125,24 @@ public:
         deckAClrCueBtn.onClick = [this] { processor.clearDeckCues(0); updateTrackUI(); };
         addAndMakeVisible(deckAClrCueBtn);
 
-        deckAPlayBtn.setButtonText("PLAY");
+        // Transport buttons use the same glyph set as the tablet web remote
+        // (app.js: play &#9658;, pause &#10074;&#10074;); stop is U+25A0. All are
+        // core-font glyphs, and UTF-8 escapes keep the source ASCII (MSVC would
+        // mangle raw \u literals to "?" in narrow strings under the default
+        // codepage).
+        deckAPlayBtn.setButtonText(juce::String::fromUTF8("\xE2\x96\xBA")); // ►
+        deckAPlayBtn.setTooltip("Play Deck A");
         Fanfare::setButtonRole(deckAPlayBtn, Fanfare::ButtonRole::Primary);
         deckAPlayBtn.onClick = [this] { processor.playDeck(0); updateTrackUI(); };
         addAndMakeVisible(deckAPlayBtn);
 
-        deckAPauseBtn.setButtonText("PAUSE");
+        deckAPauseBtn.setButtonText(juce::String::fromUTF8("\xE2\x9D\x9A\xE2\x9D\x9A")); // ❚❚
+        deckAPauseBtn.setTooltip("Pause Deck A");
         deckAPauseBtn.onClick = [this] { processor.pauseDeck(0); updateTrackUI(); };
         addAndMakeVisible(deckAPauseBtn);
 
-        deckAStopBtn.setButtonText("STOP");
+        deckAStopBtn.setButtonText(juce::String::fromUTF8("\xE2\x96\xA0")); // ■
+        deckAStopBtn.setTooltip("Stop Deck A");
         deckAStopBtn.onClick = [this] { processor.stopDeck(0); updateTrackUI(); };
         addAndMakeVisible(deckAStopBtn);
 
@@ -204,16 +212,19 @@ public:
         deckBClrCueBtn.onClick = [this] { processor.clearDeckCues(1); updateTrackUI(); };
         addAndMakeVisible(deckBClrCueBtn);
 
-        deckBPlayBtn.setButtonText("PLAY");
+        deckBPlayBtn.setButtonText(juce::String::fromUTF8("\xE2\x96\xBA")); // ►
+        deckBPlayBtn.setTooltip("Play Deck B");
         Fanfare::setButtonRole(deckBPlayBtn, Fanfare::ButtonRole::Primary);
         deckBPlayBtn.onClick = [this] { processor.playDeck(1); updateTrackUI(); };
         addAndMakeVisible(deckBPlayBtn);
 
-        deckBPauseBtn.setButtonText("PAUSE");
+        deckBPauseBtn.setButtonText(juce::String::fromUTF8("\xE2\x9D\x9A\xE2\x9D\x9A")); // ❚❚
+        deckBPauseBtn.setTooltip("Pause Deck B");
         deckBPauseBtn.onClick = [this] { processor.pauseDeck(1); updateTrackUI(); };
         addAndMakeVisible(deckBPauseBtn);
 
-        deckBStopBtn.setButtonText("STOP");
+        deckBStopBtn.setButtonText(juce::String::fromUTF8("\xE2\x96\xA0")); // ■
+        deckBStopBtn.setTooltip("Stop Deck B");
         deckBStopBtn.onClick = [this] { processor.stopDeck(1); updateTrackUI(); };
         addAndMakeVisible(deckBStopBtn);
 

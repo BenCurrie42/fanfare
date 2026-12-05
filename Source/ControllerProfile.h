@@ -1,9 +1,14 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include <array>
+#include <atomic>
+
 #include "BoutiqueLookAndFeel.h"
 #include "ButtonRoles.h"
+#include "ControllerTemplateLibrary.h"
 #include "FanfareConstants.h"
+#include "FeedbackClient.h"
 #include "MidiLearnBus.h"
 #include "ThemeManager.h"
 
@@ -47,6 +52,26 @@ public:
         return controls;
     }
 
+    // --- Drawbar row (profile schema v2) ---
+    // The 9 CCs, in Hammond slider order, that this controller's physical
+    // drawbar/fader row sends. Set by loading a template that carries a
+    // drawbars9 row; absent = no row and the B3's Auto mode falls back to
+    // the built-in CC conventions. Exposed as atomics + a revision counter
+    // so the B3 audio thread can pick the row up without locks or copies.
+    static constexpr int kNumDrawbarCcs = 9;
+    const std::atomic<uint32_t>& revisionRef() const { return revision; }
+    bool drawbarRowValid() const {
+        return drawbarRowValid_.load(std::memory_order_acquire);
+    }
+    int drawbarCcAt(int i) const {
+        return drawbarRowAtomic_[(size_t) juce::jlimit(0, kNumDrawbarCcs - 1, i)]
+            .load(std::memory_order_relaxed);
+    }
+    juce::String getDrawbarRowName() const {
+        const juce::SpinLock::ScopedLockType sl(profileLock);
+        return drawbarRowName;
+    }
+
     void setProfile(const juce::String& newName,
                     const std::vector<ControllerControl>& newControls) {
         std::vector<ControllerControl> normalized;
@@ -60,18 +85,42 @@ public:
         const juce::SpinLock::ScopedLockType sl(profileLock);
         name = newName;
         controls = std::move(normalized);
+        revision.fetch_add(1, std::memory_order_release);
+    }
+
+    void setProfile(const juce::String& newName,
+                    const std::vector<ControllerControl>& newControls,
+                    const std::array<int, kNumDrawbarCcs>& drawbarRow,
+                    const juce::String& drawbarRowName) {
+        setProfile(newName, newControls);
+        publishDrawbarRow(drawbarRow, drawbarRowName);
+    }
+
+    void clearDrawbarRow() {
+        {
+            const juce::SpinLock::ScopedLockType sl(profileLock);
+            drawbarRowName.clear();
+        }
+        drawbarRowValid_.store(false, std::memory_order_release);
+        for (int i = 0; i < kNumDrawbarCcs; ++i)
+            drawbarRowAtomic_[(size_t) i].store(-1, std::memory_order_relaxed);
+        revision.fetch_add(1, std::memory_order_release);
     }
 
     void seedDefaults() {
-        const juce::SpinLock::ScopedLockType sl(profileLock);
-        name = "Roland CK88";
-        controls = {
-            {"Mod wheel", 1}, {"Sustain pedal", 64}, {"Chorus / delay knob", 93},
-            {"Reverb knob", 92}, {"Drawbar 16'", 77}, {"Drawbar 5-1/3'", 78},
-            {"Drawbar 8'", 79}, {"Drawbar 4'", 80}, {"Drawbar 2-2/3'", 81},
-            {"Drawbar 2'", 82}, {"Drawbar 1-3/5'", 83}, {"Drawbar 1-1/3'", 85},
-            {"Drawbar 1'", 86},
-        };
+        {
+            const juce::SpinLock::ScopedLockType sl(profileLock);
+            name = "Yamaha CK88";   // (CK88 is a Yamaha; earlier builds said Roland)
+            controls = {
+                {"Mod wheel", 1}, {"Sustain pedal", 64}, {"Chorus / delay knob", 93},
+                {"Reverb knob", 92}, {"Drawbar 16'", 77}, {"Drawbar 5-1/3'", 78},
+                {"Drawbar 8'", 79}, {"Drawbar 4'", 80}, {"Drawbar 2-2/3'", 81},
+                {"Drawbar 2'", 82}, {"Drawbar 1-3/5'", 83}, {"Drawbar 1-1/3'", 85},
+                {"Drawbar 1'", 86},
+            };
+        }
+        // Organ section B drawbar row (CC 84 intentionally unused by Yamaha).
+        publishDrawbarRow({77, 78, 79, 80, 81, 82, 83, 85, 86}, "CK88");
     }
 
     void load() {
@@ -103,22 +152,53 @@ public:
                 }
             }
         }
-        const juce::SpinLock::ScopedLockType sl(profileLock);
-        name = std::move(loadedName);
-        controls = std::move(loadedControls);
+        {
+            const juce::SpinLock::ScopedLockType sl(profileLock);
+            name = std::move(loadedName);
+            controls = std::move(loadedControls);
+        }
+        bool loadedDrawbarRow = false;
+        if (auto* row = obj->getProperty("drawbars9").getArray();
+            row != nullptr && row->size() == 9) {
+            std::array<int, 9> parsed{};
+            bool ok = true;
+            for (int i = 0; i < 9; ++i) {
+                const auto& cell = row->getUnchecked(i);
+                if (!cell.isInt() && !cell.isInt64()) { ok = false; break; }
+                const int cc = (int) cell;
+                if (cc < 0 || cc > 127) { ok = false; break; }
+                parsed[(size_t) i] = cc;
+            }
+            if (ok) {
+                publishDrawbarRow(
+                    parsed, obj->getProperty("drawbarRowName").toString());
+                loadedDrawbarRow = true;
+            }
+        }
+        if (!loadedDrawbarRow)
+            clearDrawbarRow();
+        revision.fetch_add(1, std::memory_order_release);
     }
 
     bool save() {
         juce::String snapshotName;
         std::vector<ControllerControl> snapshotControls;
+        std::array<int, kNumDrawbarCcs> snapshotRow{};
+        bool snapshotRowValid = false;
+        juce::String snapshotRowName;
         {
             const juce::SpinLock::ScopedLockType sl(profileLock);
             snapshotName = name;
             snapshotControls = controls;
+            snapshotRowValid = drawbarRowValid_.load(std::memory_order_acquire);
+            for (int i = 0; i < kNumDrawbarCcs; ++i)
+                snapshotRow[(size_t) i] =
+                    drawbarRowAtomic_[(size_t) i].load(std::memory_order_relaxed);
+            snapshotRowName = drawbarRowName;
         }
 
         juce::DynamicObject::Ptr obj = new juce::DynamicObject();
-        obj->setProperty("version", 1);
+        obj->setProperty("version", 2);
         obj->setProperty("name", snapshotName);
         juce::Array<juce::var> arr;
         for (const auto& c : snapshotControls) {
@@ -128,6 +208,13 @@ public:
             arr.add(juce::var(co.get()));
         }
         obj->setProperty("controls", arr);
+        if (snapshotRowValid) {
+            juce::Array<juce::var> row;
+            for (int cc : snapshotRow)
+                row.add(cc);
+            obj->setProperty("drawbars9", row);
+            obj->setProperty("drawbarRowName", snapshotRowName);
+        }
 
         auto f = file();
         f.getParentDirectory().createDirectory();
@@ -171,9 +258,30 @@ public:
 private:
     ControllerProfile() { load(); }
 
+    // Lock-free drawbar-row snapshot for the B3 audio thread (message-thread
+    // writers publish here; readers copy the atomics without locks).
+    void publishDrawbarRow(const std::array<int, kNumDrawbarCcs>& row,
+                           const juce::String& rowName) {
+        {
+            const juce::SpinLock::ScopedLockType sl(profileLock);
+            drawbarRowName = rowName;
+        }
+        for (int i = 0; i < kNumDrawbarCcs; ++i) {
+            const int cc = row[(size_t) i];
+            drawbarRowAtomic_[(size_t) i].store(
+                (cc >= 0 && cc <= 127) ? cc : -1, std::memory_order_relaxed);
+        }
+        drawbarRowValid_.store(true, std::memory_order_release);
+        revision.fetch_add(1, std::memory_order_release);
+    }
+
     mutable juce::SpinLock profileLock;
     juce::String name;
     std::vector<ControllerControl> controls;
+    std::atomic<uint32_t> revision{1};
+    std::array<std::atomic<int>, kNumDrawbarCcs> drawbarRowAtomic_{};
+    std::atomic<bool> drawbarRowValid_{false};
+    juce::String drawbarRowName;
 };
 
 //==============================================================================
@@ -188,7 +296,7 @@ public:
 
         addAndMakeVisible(nameEditor);
         nameEditor.setText(p.getName(), false);
-        nameEditor.setTextToShowWhenEmpty("Controller name (e.g. Roland CK88)",
+        nameEditor.setTextToShowWhenEmpty("Controller name (e.g. Yamaha CK88)",
                                           ThemeManager::get(Theme::Role::textFaint));
 
         addAndMakeVisible(hintLabel);
@@ -197,6 +305,36 @@ public:
                           juce::dontSendNotification);
         hintLabel.setColour(juce::Label::textColourId, ThemeManager::get(Theme::Role::textDim));
         hintLabel.setFont(BoutiqueLookAndFeel::uiFont(12.5f));
+
+        addAndMakeVisible(templateLabel);
+        templateLabel.setText("Template:", juce::dontSendNotification);
+        templateLabel.setColour(juce::Label::textColourId,
+                                ThemeManager::get(Theme::Role::textDim));
+        templateLabel.setFont(BoutiqueLookAndFeel::uiFont(12.5f));
+
+        addAndMakeVisible(templateBox);
+        templateBox.setTextWhenNothingSelected(
+            "Start from a keyboard template...");
+        {
+            const auto& templates = ControllerTemplateLibrary::all();
+            for (size_t i = 0; i < templates.size(); ++i) {
+                const auto& t = templates[i];
+                templateBox.addItem(
+                    t.displayName() +
+                        (t.verified ? juce::String()
+                                    : juce::String("  (unverified)")),
+                    (int) (100 + i));
+            }
+        }
+        templateBox.onChange = [this] { applySelectedTemplate(); };
+
+        addAndMakeVisible(suggestBtn);
+        suggestBtn.setButtonText("Suggest a controller...");
+        Fanfare::setButtonRole(suggestBtn, Fanfare::ButtonRole::Subtle);
+        suggestBtn.setTooltip(
+            "Keyboard not in the list? Tell the developer (sends maker/model "
+            "over the internet; see the privacy policy).");
+        suggestBtn.onClick = [this] { showSuggestDialog(); };
 
         addAndMakeVisible(list);
         list.setModel(this);
@@ -217,7 +355,14 @@ public:
         saveBtn.setToggleState(true, juce::dontSendNotification);
         saveBtn.onClick = [this] {
             auto& prof = ControllerProfile::get();
-            prof.setProfile(nameEditor.getText().trim(), working);
+            if (pendingRowValid) {
+                prof.setProfile(nameEditor.getText().trim(), working,
+                                pendingRow, pendingRowName);
+            } else {
+                prof.setProfile(nameEditor.getText().trim(), working);
+                if (templateApplied)
+                    prof.clearDrawbarRow();
+            }
             if (prof.save()) {
                 close();
             } else {
@@ -244,19 +389,26 @@ public:
     }
 
     void resized() override {
-        auto b = panelBounds().reduced(16);
-        b.removeFromTop(40);
-        nameEditor.setBounds(b.removeFromTop(28));
-        b.removeFromTop(6);
-        hintLabel.setBounds(b.removeFromTop(20));
-        b.removeFromTop(6);
-        auto bottom = b.removeFromBottom(30);
-        saveBtn.setBounds(bottom.removeFromRight(90));
-        bottom.removeFromRight(8);
-        cancelBtn.setBounds(bottom.removeFromRight(90));
-        addBtn.setBounds(bottom.removeFromLeft(120));
-        b.removeFromBottom(8);
-        list.setBounds(b);
+      auto b = panelBounds().reduced(16);
+      b.removeFromTop(40);
+      nameEditor.setBounds(b.removeFromTop(28));
+      b.removeFromTop(6);
+      auto templateRow = b.removeFromTop(26);
+      templateLabel.setBounds(templateRow.removeFromLeft(88));
+      templateRow.removeFromLeft(6);
+      templateBox.setBounds(templateRow);
+      b.removeFromTop(6);
+      hintLabel.setBounds(b.removeFromTop(20));
+      b.removeFromTop(6);
+      auto bottom = b.removeFromBottom(30);
+      saveBtn.setBounds(bottom.removeFromRight(90));
+      bottom.removeFromRight(8);
+      cancelBtn.setBounds(bottom.removeFromRight(90));
+      suggestBtn.setBounds(bottom.removeFromLeft(190));
+      bottom.removeFromLeft(8);
+      addBtn.setBounds(bottom.removeFromLeft(120));
+      b.removeFromBottom(8);
+      list.setBounds(b);
     }
 
     void mouseDown(const juce::MouseEvent& e) override {
@@ -265,12 +417,12 @@ public:
     }
 
 private:
-    juce::Rectangle<int> panelBounds() const {
-        if (findParentComponentOfClass<juce::DialogWindow>() != nullptr)
-            return getLocalBounds();
-        return getLocalBounds().withSizeKeepingCentre(juce::jmin(560, getWidth() - 40),
-                                                      juce::jmin(560, getHeight() - 40));
-    }
+  juce::Rectangle<int> panelBounds() const {
+      if (findParentComponentOfClass<juce::DialogWindow>() != nullptr)
+          return getLocalBounds();
+      return getLocalBounds().withSizeKeepingCentre(juce::jmin(560, getWidth() - 40),
+                                                    juce::jmin(660, getHeight() - 40));
+  }
 
     void close() {
         MidiLearnBus::getInstance().disarmIfOwner(this);
@@ -370,10 +522,57 @@ private:
         list.repaint();
     }
 
+    // Fill the working list from the template the user picked in the box.
+    void applySelectedTemplate() {
+        const int id = templateBox.getSelectedId();
+        if (id < 100)
+            return;
+        const auto& templates = ControllerTemplateLibrary::all();
+        const size_t idx = (size_t) (id - 100);
+        if (idx >= templates.size())
+            return;
+        const auto& t = templates[idx];
+        working.clear();
+        for (const auto& c : t.controls)
+            working.push_back({c.name, c.cc});
+        nameEditor.setText(t.fullName(), juce::dontSendNotification);
+        templateApplied = true;
+        pendingRowValid = t.hasDrawbarRow;
+        pendingRow = t.drawbars9;
+        pendingRowName = t.drawbarRowName.isNotEmpty()
+                             ? t.drawbarRowName
+                             : t.fullName();
+        list.updateContent();
+        hintLabel.setText(juce::String((int) working.size()) +
+                              " controls loaded from " + t.displayName() +
+                              ". Review, Learn anything you have remapped, "
+                              "then Save.",
+                          juce::dontSendNotification);
+    }
+
+    void showSuggestDialog() {
+        if (!FeedbackClient::enabled()) {
+            juce::AlertWindow::showMessageBoxAsync(
+                juce::MessageBoxIconType::InfoIcon, "Feedback unavailable",
+                "This build was compiled without the feedback feature. "
+                "Suggestions are always welcome on the project's GitHub "
+                "Discussions page.");
+            return;
+        }
+        showControllerSuggestDialog();
+    }
+
     std::vector<ControllerControl> working;
     int learningIndex = -1;
+    std::array<int, 9> pendingRow{};
+    juce::String pendingRowName;
+    bool pendingRowValid = false;
+    bool templateApplied = false;
     juce::TextEditor nameEditor;
     juce::Label hintLabel;
+    juce::ComboBox templateBox;
+    juce::Label templateLabel;
+    juce::TextButton suggestBtn;
     juce::ListBox list;
     juce::TextButton addBtn, saveBtn, cancelBtn;
 
@@ -384,7 +583,7 @@ private:
 inline void showControllerProfileEditor() {
     juce::DialogWindow::LaunchOptions o;
     auto* ed = new ControllerProfileEditor();
-    ed->setSize(560, 540);
+    ed->setSize(560, 640);
     o.content.setOwned(ed);
     o.dialogTitle = "Controller profile";
     o.dialogBackgroundColour = ThemeManager::get(Theme::Role::panel);

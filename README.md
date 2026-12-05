@@ -73,11 +73,26 @@ It's not a DAW. It's an instrument.
    - **macOS (New in v1.8!):** Grab the **Universal (`arm64` Apple Silicon + `x86_64` Intel)** `Fanfare.app` bundle from **[GitHub Releases](https://github.com/openrig-host/fanfare/releases/latest)** and drop it into Applications or your Desktop.
      - **First-launch Gatekeeper note:** Because the GitHub release isn't Apple-notarized, macOS may say *"Fanfare cannot be opened because Apple cannot check it for malicious software."* To allow it: **Right-click (or Control-click) `Fanfare.app` → Open → Open**, or open **System Settings → Privacy & Security → Open Anyway**.
      - **macOS Microphone Authorization:** macOS requires explicit Microphone permission before any audio app can receive audio from your USB audio interface (for `Monitor In` or full-duplex CoreAudio). Click **Allow** when macOS prompts *"Fanfare would like to access the microphone."* If you clicked Don't Allow or never saw the prompt, go to **System Settings → Privacy & Security → Microphone** and toggle **Fanfare** ON, then relaunch.
-2. **Set up audio and MIDI.** From the Startup Welcome screen or **`Rig → Audio & MIDI settings...`**, pick your **ASIO** driver (Windows) or **CoreAudio** interface (macOS) and enable your MIDI controller.
+2. **Set up audio, MIDI & your keyboard CC map.** From the Startup Welcome screen or **`Rig → Audio & MIDI settings...`**, pick your **ASIO** driver (Windows) or **CoreAudio** interface (macOS) and enable your MIDI controller. Then click **`Keyboard CC maps...`** (or **`Rig → Controller profile...`**) to pick from **65+ built-in keyboard & controller templates** (Yamaha CK/YC, Arturia KeyLab, Nektar, Nord, Novation, Korg, Behringer, and more) — every knob and fader is named automatically, and keyboards with a 9-drawbar row immediately control the **Doo-B Organ**.
 3. **Load a song or fill a slot.** Pick a recent song on the Welcome screen, double-click a song in the left **Songs** sidebar, or click **`+`** on any channel strip slot to load a VST3 / AU plugin or any of Fanfare's 4 built-in instruments (**Doo-B Organ**, **HotelBar Electric Piano**, **Hairspray**, **Poloshirt FM**).
 4. **Set key ranges and MIDI mappings.** Open the strip **`...`** menu for **Note range & transpose**, or click **`CC`** to open the CC Assignment Manager and apply your global **Controller Profile**.
 
 > The full walkthrough is in **[GETTING_STARTED.md](GETTING_STARTED.md)** and the **[Stage Survival Manual](https://openrig-host.github.io/fanfare/manual.html)**.
+
+---
+
+## What's New in v1.85: Per-Strip Solo, Controller Templates, B3 Drawbars & macOS Fixes
+
+*Huge thanks to [@scottanious](https://github.com/scottanious/fanfare) for tracking down and fixing the macOS VST3 loading deadlock and Audio Unit window/bus issues in [PR #4](https://github.com/openrig-host/fanfare/pull/4)!*
+
+- **Per-Strip Solo & Deck Transport Icons:** Press **`S`** on any channel strip (or the `S` hotkey on the focused strip) to solo it instantaneously without altering mute groups or saving solo state; solo-cut strips show an amber rim, and the MP3 decks now use universal play (`►`), pause (`❚❚`), and stop (`■`) icons matching the tablet HUD.
+- **Controller Template Library & B3 Drawbar Awareness:** Start from 65+ built-in keyboard CC templates (Yamaha CK/YC, Arturia KeyLab, Nektar, Nord, Novation Launchkey, Korg nanoKONTROL, BCF2000, and more, plus user drop-in `.json` templates) in `Rig → Controller profile...`. Templates with a 9-drawbar row also teach the **Doo-B Organ** `Auto` CC mode to follow your board's physical sliders directly.
+- **Optional Feedback Pipe:** `Suggest a controller...` (in the Controller Profile editor) and `Send a feature request...` (on the About screen) let you send one-way feedback without leaving Fanfare, with offline spooling and a remote kill switch (see `docs/privacy.html`).
+- **Stage & Utility Polish:**
+  - **MP3 Home-Strip Play/Pause:** Click the home-strip MP3 badge to Play/Resume or Pause with a smooth fade-out over your current `Xfade` duration (`Cut` pauses immediately); right-click still opens the MP3 player.
+  - **IEM Click MIDI Learn:** Bind a MIDI CC in the Click popover (`Shift+Click` on `CLICK` or `Tools → IEM click / count-in...`) to toggle the click track on and off.
+  - **Setlist `+ Song` Path Fix:** `+ Song` now works for songs saved outside the default Songs folder or moved into subfolders via **Move to Folder**.
+- **macOS VST3 & Audio Unit Fixes (thanks to [@scottanious](https://github.com/scottanious/fanfare)):** Interactive macOS VST3 loads no longer deadlock on the message thread, Audio Unit editors open and resize within Fanfare's display bounds, and Audio Unit auxiliary bus layouts are preserved when setting sample rate and block size.
 
 ---
 
@@ -203,7 +218,7 @@ It's not a DAW. It's an instrument.
 - **Vertical Ribbon Sidebar & Top Menu Bar.** A 40px icon rail switches the left drawer cleanly between **Songs**, **Strips**, **Setlist**, **Queue** (10 instant stage tiles), and a live **MIDI Monitor**, paired with a slim `File · View · Rig · Tools · Help` menu bar, centered `< Song Name >` switcher pill, live stage clock, and bottom monospace telemetry footer.
 - **Startup Splash & Welcome Screen.** Bespoke stage-spotlight splash screen with live startup progress bar, followed by a toggleable **Welcome Screen** (`Show on startup`) featuring Recent Songs, `New song`, `Open song...`, `Build from strips...`, and one-click `Scan VST3 plug-ins...`.
 - **Decluttered Stage Strips (`CC · DYN · ...`).** Preset saving/loading, note-range splits, MIDI FX, 8-pad sampler, MP3 deck, strip rename, and strip colors live cleanly inside the **`...`** menu (or right-click) so stray stage clicks never pop file dialogs beside live faders.
-- **Global Controller Profiles (`Rig → Controller profile...`).** Define your physical keyboard's CCs *once* (saved in `%APPDATA%/Fanfare/controller_profile.json`, pre-seeded with Yamaha CK88 defaults) and apply them inside any strip's CC Manager with one click on **`Profile`**.
+- **Global Controller Profiles (`Rig → Controller profile...`).** Define your physical keyboard's CCs *once* (saved in `%APPDATA%/Fanfare/controller_profile.json`, pre-seeded with Yamaha CK88 defaults) and apply them inside any strip's CC Manager with one click on **`Profile`**. **New:** start from a built-in keyboard template (Yamaha CK/YC, Arturia KeyLab, Nektar, Nord, Novation Launchkey, Korg nanoKONTROL, BCF2000 and 60+ more, each annotated with its source) via the **Template:** dropdown; templates that carry a 9-drawbar row (the CK's organ section, Nektar's Learn-Friendly faders, Nord's drawbar bank and others) also teach the B3 organ's `Auto` CC mode, so your hardware sliders play the drawbars directly. Keyboard missing? **`Suggest a controller...`** sends it to the developer (optional, one small message; see `docs/privacy.html`), as does **`Send a feature request...`** on the About screen.
 - **Timestamped Save Version History.** Every Song, Setlist, and Strip save records rotating snapshots in `%APPDATA%/Fanfare/history/`; right-click any item in the Library Sidebar and choose **`Version history...`** to inspect and restore prior versions in one click.
 
 ---

@@ -1,0 +1,156 @@
+{
+ "schema": 1,
+ "id": "arturia-minilab3",
+ "make": "Arturia",
+ "model": "Arturia MiniLab 3",
+ "kind": "controller",
+ "mode": "Pad pressure type is not documented: poly aftertouch is followed automatically i",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "minilab\\s*3"
+  ]
+ },
+ "controls": [
+  {
+   "name": "Strip Pitch",
+   "type": "strip",
+   "pitchbend": true
+  },
+  {
+   "name": "Strip Mod",
+   "type": "strip",
+   "cc": 1
+  },
+  {
+   "name": "Encoder Main",
+   "type": "encoder",
+   "cc": 28
+  },
+  {
+   "name": "Knob 1",
+   "type": "knob",
+   "cc": 74
+  },
+  {
+   "name": "Knob 2",
+   "type": "knob",
+   "cc": 71
+  },
+  {
+   "name": "Knob 3",
+   "type": "knob",
+   "cc": 76
+  },
+  {
+   "name": "Knob 4",
+   "type": "knob",
+   "cc": 77
+  },
+  {
+   "name": "Knob 5",
+   "type": "knob",
+   "cc": 93
+  },
+  {
+   "name": "Knob 6",
+   "type": "knob",
+   "cc": 18
+  },
+  {
+   "name": "Knob 7",
+   "type": "knob",
+   "cc": 19
+  },
+  {
+   "name": "Knob 8",
+   "type": "knob",
+   "cc": 16
+  },
+  {
+   "name": "Fader S1",
+   "type": "fader",
+   "cc": 82
+  },
+  {
+   "name": "Fader S2",
+   "type": "fader",
+   "cc": 83
+  },
+  {
+   "name": "Fader S3",
+   "type": "fader",
+   "cc": 85
+  },
+  {
+   "name": "Fader S4",
+   "type": "fader",
+   "cc": 17
+  },
+  {
+   "name": "Pad 1",
+   "type": "pad",
+   "note": 36
+  },
+  {
+   "name": "Pad 2",
+   "type": "pad",
+   "note": 37
+  },
+  {
+   "name": "Pad 3",
+   "type": "pad",
+   "note": 38
+  },
+  {
+   "name": "Pad 4",
+   "type": "pad",
+   "note": 39
+  },
+  {
+   "name": "Pad 5",
+   "type": "pad",
+   "note": 40
+  },
+  {
+   "name": "Pad 6",
+   "type": "pad",
+   "note": 41
+  },
+  {
+   "name": "Pad 7",
+   "type": "pad",
+   "note": 42
+  },
+  {
+   "name": "Pad 8",
+   "type": "pad",
+   "note": 43
+  }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Arturia MiniLab 3 User Manual v1.0.5",
+   "url": "https://www.arturia.com/api/download/products/minilab-3/manual/minilab-3_Manual_1_0_5_EN.pdf",
+   "note": "pads bank A notes 36–43 on channel 10 (bank B 44–51), mod strip CC 1, pitch strip = pitch bend (springs to centre), USB ports MIDI / DIN Thru / MCU / ALV"
+  },
+  {
+   "title": "260830 minilab3 midi.toe (the artist's TouchDesigner tool)",
+   "url": "",
+   "note": "knob, fader, pad, key and wheel numbers as recorded from the hardware"
+  },
+  {
+   "title": "Spectrasonics — Setting up the MiniLab mk3 (non-official)",
+   "url": "https://support.spectrasonics.net/manual/Omnisphere3HW/3/en/topic/setting-up-the-minilab-mk3",
+   "note": "knob and fader CC defaults; agree with the TD recording"
+  },
+  {
+   "title": "Ableton Live 12 MIDI Remote Script MiniLab_3 (decompiled; non-official)",
+   "url": "https://github.com/gluon/AbletonLive12_MIDIRemoteScripts/blob/main/MiniLab_3/midi.py",
+   "note": "SysEx header F0 00 20 6B 7F 42; LED header 02 02 16; connection message 02 00 40 6A 21 and 20 to disconnect; pad LED addresses 52–59 (bank A), 68–75 (bank B). Arturia publishes none of this."
+  }
+ ]
+}
