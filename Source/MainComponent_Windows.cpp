@@ -181,7 +181,7 @@ void MainComponent::openExternalPluginEditor(juce::AudioPluginInstance *plugin,
     for (auto *w : activePluginWindows) {
       if (auto *pw = dynamic_cast<PluginWindow *>(w)) {
         if (pw->pluginInstance == plugin) {
-          pw->toFront(true);
+          pw->showEditor();
           return;
         }
       }
@@ -192,7 +192,7 @@ void MainComponent::openExternalPluginEditor(juce::AudioPluginInstance *plugin,
         [&]() { editor = plugin->createEditor(); },
         "createEditor (" + plugin->getName() + ")");
     if (ok && editor != nullptr) {
-      auto *w = new PluginWindow(name, editor, plugin);
+      auto *w = new PluginWindow(name, editor, plugin, this);
       juce::Component::SafePointer<MainComponent> safeThis(this);
       juce::Component::SafePointer<PluginWindow> safeW(w);
       w->onWindowClosed = [safeThis, safeW] {

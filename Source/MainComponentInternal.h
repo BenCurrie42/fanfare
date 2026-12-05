@@ -52,19 +52,49 @@ public:
   juce::AudioPluginInstance* pluginInstance = nullptr;
   bool editorDestroyed = false;
 
-  PluginWindow(const juce::String &name, juce::Component *content, juce::AudioPluginInstance* pi)
+  PluginWindow(const juce::String &name, juce::Component *content,
+               juce::AudioPluginInstance *pi, juce::Component *owner = nullptr)
       : DocumentWindow(name, ThemeManager::get(Theme::Role::panel),
                        DocumentWindow::closeButton |
                            DocumentWindow::minimiseButton),
         pluginInstance(pi) {
     setUsingNativeTitleBar(true);
     setResizable(true, false);
+#if JUCE_MAC
+    isAudioUnit = pi != nullptr && pi->getPluginDescription().pluginFormatName == "AudioUnit";
+#else
+    juce::ignoreUnused(owner);
+#endif
     setContentOwned(content, true);
+#if JUCE_MAC
+    if (isAudioUnit) {
+      const auto &displays = juce::Desktop::getInstance().getDisplays();
+      const auto *display = owner ? displays.getDisplayForRect(owner->getScreenBounds())
+                                  : displays.getPrimaryDisplay();
+      if (display != nullptr)
+        fitAudioUnitWindowTo(display->userArea, true);
+    } else
+#endif
     if (content != nullptr)
       centreWithSize(content->getWidth(), content->getHeight());
     setVisible(true);
+    showEditor();
+  }
+
+  void showEditor() {
+#if JUCE_MAC
+    if (isAudioUnit) {
+      if (isMinimised())
+        setMinimised(false);
+      const auto &displays = juce::Desktop::getInstance().getDisplays();
+      if (const auto *display = displays.getDisplayForRect(getScreenBounds()))
+        fitAudioUnitWindowTo(display->userArea, false);
+    }
+#endif
     toFront(true);
   }
+
+  bool usesAudioUnitWindowPlacement() const { return isAudioUnit; }
 
   // Tear down the hosted VST3 IPlugView / AudioProcessorEditor synchronously
   // while both the parent DocumentWindow HWND and the owning AudioPluginInstance
@@ -95,6 +125,40 @@ public:
     if (onWindowClosed)
       onWindowClosed();
   }
+
+private:
+#if JUCE_MAC
+  void childBoundsChanged(juce::Component *child) override {
+    juce::Rectangle<int> workArea;
+    if (isAudioUnit && isShowing() && child == getContentComponent()) {
+      const auto &displays = juce::Desktop::getInstance().getDisplays();
+      if (const auto *display = displays.getDisplayForRect(getScreenBounds()))
+        workArea = display->userArea;
+    }
+    DocumentWindow::childBoundsChanged(child);
+    // Cocoa Audio Unit views can report their preferred size after opening.
+    if (!workArea.isEmpty())
+      fitAudioUnitWindowTo(workArea, false);
+  }
+
+  void fitAudioUnitWindowTo(juce::Rectangle<int> workArea, bool centre) {
+    if (adjustingAudioUnitBounds)
+      return;
+    juce::ScopedValueSetter<bool> adjusting(adjustingAudioUnitBounds, true);
+    juce::BorderSize<int> frame;
+    if (const auto *peer = getPeer()) {
+      if (const auto frameSize = peer->getFrameSizeIfPresent())
+        frame = *frameSize;
+    }
+    auto outerBounds = frame.addedTo(getBounds());
+    if (centre)
+      outerBounds = outerBounds.withCentre(workArea.getCentre());
+    setBounds(frame.subtractedFrom(outerBounds.constrainedWithin(workArea)));
+  }
+
+  bool adjustingAudioUnitBounds = false;
+#endif
+  bool isAudioUnit = false;
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PluginWindow)
 };

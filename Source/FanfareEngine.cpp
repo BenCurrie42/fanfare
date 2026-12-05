@@ -2986,6 +2986,16 @@ void FanfareEngine::configureStereoLayout(juce::AudioProcessor *processor)
         " - Ins: " + juce::String(processor->getTotalNumInputChannels()) +
         ", Outs: " + juce::String(processor->getTotalNumOutputChannels()));
 
+#if JUCE_MAC
+    if (const auto *plugin = dynamic_cast<const juce::AudioPluginInstance *>(processor);
+        plugin != nullptr && plugin->getPluginDescription().pluginFormatName == "AudioUnit") {
+      // The negotiated layout may require side buses. setPlayConfigDetails
+      // would try to disable them again.
+      processor->setRateAndBufferSizeDetails(currentSampleRate, currentBlockSize);
+      return;
+    }
+#endif
+
     // Explicitly set processing details to match valid layout
     processor->setPlayConfigDetails(processor->getTotalNumInputChannels(),
                                     processor->getTotalNumOutputChannels(),
@@ -3498,7 +3508,7 @@ bool FanfareEngine::findPrimaryPluginDescription(const juce::String &rawPath,
       return nullptr;
     }
 
-    if (Fanfare::pluginRequiresMessageThread(pluginPath)) {
+    if (Fanfare::interactivePluginRequiresMessageThread(pluginPath, outDesc.pluginFormatName)) {
       struct GateReleaser {
         juce::String p;
         ~GateReleaser() { Fanfare::releasePathBuildGate(p); }

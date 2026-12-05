@@ -511,7 +511,7 @@ void MainComponent::setupSlotComponents() {
       for (auto *w : activePluginWindows) {
         if (auto *pw = dynamic_cast<PluginWindow *>(w)) {
           if (pw->pluginInstance == plugin) {
-            pw->toFront(true);
+            pw->showEditor();
             return;
           }
         }
@@ -531,7 +531,7 @@ void MainComponent::setupSlotComponents() {
           if (auto *pw = dynamic_cast<PluginWindow *>(existing)) {
             if (pw->pluginInstance == plugin) {
               safeThis->hideLoadingOverlay();
-              pw->toFront(true);
+              pw->showEditor();
               return;
             }
           }
@@ -545,7 +545,8 @@ void MainComponent::setupSlotComponents() {
         safeThis->hideLoadingOverlay();
         if (ok && editor != nullptr) {
           auto *w =
-              new PluginWindow(slot->getPluginName(chainIndex), editor, plugin);
+              new PluginWindow(slot->getPluginName(chainIndex), editor, plugin,
+                               safeThis.getComponent());
           juce::Component::SafePointer<PluginWindow> safeW(w);
           w->onWindowClosed = [safeThis, safeW] {
             if (safeThis != nullptr && safeW != nullptr &&
@@ -1284,7 +1285,7 @@ void MainComponent::setupSlotComponents() {
       for (auto *w : activePluginWindows) {
         if (auto *pw = dynamic_cast<PluginWindow *>(w)) {
           if (pw->pluginInstance == plugin) {
-            pw->toFront(true);
+            pw->showEditor();
             return;
           }
         }
@@ -1304,7 +1305,7 @@ void MainComponent::setupSlotComponents() {
           if (auto *pw = dynamic_cast<PluginWindow *>(existing)) {
             if (pw->pluginInstance == plugin) {
               safeThis->hideLoadingOverlay();
-              pw->toFront(true);
+              pw->showEditor();
               return;
             }
           }
@@ -1318,7 +1319,8 @@ void MainComponent::setupSlotComponents() {
         safeThis->hideLoadingOverlay();
         if (ok && editor != nullptr) {
           auto *w =
-              new PluginWindow(slot->getPluginName(chainIndex), editor, plugin);
+              new PluginWindow(slot->getPluginName(chainIndex), editor, plugin,
+                               safeThis.getComponent());
           juce::Component::SafePointer<PluginWindow> safeW(w);
           w->onWindowClosed = [safeThis, safeW] {
             if (safeThis != nullptr && safeW != nullptr &&
@@ -2243,15 +2245,18 @@ void MainComponent::openPedalboardOverlay(int slotIndex, int chainIndex) {
     for (auto *w : safeThis->activePluginWindows) {
       if (auto *pw = dynamic_cast<PluginWindow *>(w)) {
         if (pw->pluginInstance == plugin) {
-          pw->toFront(true);
+          pw->showEditor();
           return;
         }
       }
     }
     if (auto *ed = plugin->createEditorIfNeeded()) {
-      auto *win = new PluginWindow(plugin->getName(), ed, plugin);
-      win->centreWithSize(ed->getWidth(), ed->getHeight());
-      win->setVisible(true);
+      auto *win = new PluginWindow(plugin->getName(), ed, plugin,
+                                   safeThis.getComponent());
+      if (!win->usesAudioUnitWindowPlacement()) {
+        win->centreWithSize(ed->getWidth(), ed->getHeight());
+        win->setVisible(true);
+      }
       safeThis->activePluginWindows.add(win);
     }
   };

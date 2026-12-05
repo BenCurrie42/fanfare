@@ -127,4 +127,17 @@ inline bool pluginRequiresMessageThread(const juce::String &path) {
     return false;
 }
 
+inline bool interactivePluginRequiresMessageThread(const juce::String &path,
+                                                    const juce::String &formatName) {
+#if JUCE_MAC
+    // JUCE posts VST3 creation back to the message thread when called from a
+    // worker. Interactive loads wait for that worker on the message thread.
+    if (formatName == "VST3")
+        return true;
+#else
+    juce::ignoreUnused(formatName);
+#endif
+    return pluginRequiresMessageThread(path);
+}
+
 } // namespace Fanfare

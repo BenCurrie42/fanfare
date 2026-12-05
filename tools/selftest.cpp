@@ -863,6 +863,16 @@ int runSelftestBody(int argc, char** argv, std::atomic<bool>& run) {
           "L5: Kontakt 8 matches message-thread requirement");
     check(!Fanfare::pluginRequiresMessageThread("C:\\Users\\driver\\VST3\\CleanSynth.vst3"),
           "L5: parent directory named 'driver' does not false-positive");
+    const juce::String cleanVst3("CleanSynth.VST3");
+    check(!Fanfare::pluginRequiresMessageThread(cleanVst3),
+          "L5: ordinary VST3 keeps the existing rig-build routing");
+#if JUCE_MAC
+    check(Fanfare::interactivePluginRequiresMessageThread(cleanVst3, "VST3"),
+          "L5: macOS routes interactive VST3 loads to the message thread");
+#else
+    check(!Fanfare::interactivePluginRequiresMessageThread(cleanVst3, "VST3"),
+          "L5: interactive VST3 keeps the existing non-macOS routing");
+#endif
     check(FanfareEngine::stagingKeyFor(-1, 0, true).isNotEmpty(),
           "H2: master FX staging key is non-empty");
 
