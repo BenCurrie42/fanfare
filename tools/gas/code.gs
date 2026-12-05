@@ -130,7 +130,7 @@ function clip_(v, n) {
 // Email notification per ACCEPTED submission. Auth failures, honeypot drops,
 // rate-limited and deduped submissions never reach here, so attackers who
 // extract the secret cannot flood the inbox beyond MAX_NOTIFY_PER_DAY/day.
-// Email failure must never fail the submission itself -> swallow everything.
+// Email failure must never fail the submission itself -> log and continue.
 function notify_(type, appVersion, maker, model, note, guid) {
   try {
     const cache = CacheService.getScriptCache();
@@ -142,21 +142,27 @@ function notify_(type, appVersion, maker, model, note, guid) {
                                                : 'controller suggestion';
     const subject = 'Fanfare ' + label +
         (maker ? ': ' + maker + (model ? ' ' + model : '') : '');
+    const textBody =
+        'Type:  ' + type + '\n' +
+        'App:   ' + (appVersion || '?') + '\n' +
+        'Maker: ' + (maker || '-') + '\n' +
+        'Model: ' + (model || '-') + '\n' +
+        'Note:  ' + (note || '(none)') + '\n' +
+        'GUID:  ' + (guid || '-') +
+        (sent + 1 >= MAX_NOTIFY_PER_DAY
+            ? '\n\n(daily notification cap reached; further submissions today '
+              + 'are in the spreadsheet but will not email)'
+            : '');
+    Logger.log('notify_: subject="' + subject + '", body length ' +
+               textBody.length);
     MailApp.sendEmail({
       to: NOTIFY_EMAIL,
       subject: subject,
-      textBody: 'Type:  ' + type +
-          '\nApp:   ' + (appVersion || '?') +
-          '\nMaker: ' + (maker || '-') +
-          '\nModel: ' + (model || '-') +
-          '\nNote:  ' + (note || '(none)') +
-          '\nGUID:  ' + (guid || '-') +
-          (sent + 1 >= MAX_NOTIFY_PER_DAY
-              ? '\n\n(daily notification cap reached; further submissions '
-                + 'today are in the spreadsheet but will not email)'
-              : '')
+      body: textBody
     });
-  } catch (_) {}
+  } catch (e) {
+    Logger.log('notify_ failed: ' + e);
+  }
 }
 
 function json_(obj, code) {
