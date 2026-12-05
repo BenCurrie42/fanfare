@@ -49,7 +49,8 @@ public:
 class CCMappingComponent : public juce::Component,
                            public juce::ComboBox::Listener,
                            public juce::Button::Listener,
-                           public juce::ListBoxModel {
+                           public juce::ListBoxModel,
+                           private juce::ChangeListener {
 public:
   using LearnBus = Fanfare::MidiLearnBus;
 
@@ -337,12 +338,48 @@ public:
     ck88PresetBtn.addMouseListener(this, false);
 
     addAndMakeVisible(editProfileBtn);
-    editProfileBtn.setButtonText("Pick keyboard...");
-    Fanfare::setButtonRole(editProfileBtn, Fanfare::ButtonRole::Standard);
+    editProfileBtn.setButtonText("Edit...");
+    Fanfare::setButtonRole(editProfileBtn, Fanfare::ButtonRole::Subtle);
     editProfileBtn.setTooltip(
-        "Choose from 65+ built-in keyboard & controller CC templates or edit "
-        "your controller's knobs, faders and pedals");
+        "Open the two-pane Manufacturer/Keyboard picker and verify or Learn "
+        "individual CCs");
     editProfileBtn.onClick = [] { Fanfare::showControllerProfileEditor(); };
+
+    // --- Manufacturer & Keyboard pulldowns + Make a request ---
+    addAndMakeVisible(keyboardRowLabel);
+    keyboardRowLabel.setText("Keyboard:", juce::dontSendNotification);
+
+    addAndMakeVisible(makerSelector);
+    makerSelector.setTextWhenNothingSelected("Manufacturer...");
+    {
+      const auto makers = Fanfare::ControllerTemplateLibrary::makers();
+      for (size_t i = 0; i < makers.size(); ++i)
+        makerSelector.addItem(makers[i], (int)(100 + i));
+    }
+    makerSelector.onChange = [this] { refreshKeyboardSelectorForMaker(); };
+
+    addAndMakeVisible(keyboardSelector);
+    keyboardSelector.setTextWhenNothingSelected("Select keyboard...");
+    keyboardSelector.onChange = [this] { applySelectedKeyboardTemplate(); };
+
+    addAndMakeVisible(requestTemplateBtn);
+    requestTemplateBtn.setButtonText("Make a request...");
+    Fanfare::setButtonRole(requestTemplateBtn, Fanfare::ButtonRole::Subtle);
+    requestTemplateBtn.setTooltip(
+        "Keyboard missing or needs verification? Send a controller request to "
+        "the developer.");
+    requestTemplateBtn.onClick = [] {
+      if (!Fanfare::FeedbackClient::enabled()) {
+        juce::AlertWindow::showMessageBoxAsync(
+            juce::MessageBoxIconType::InfoIcon, "Feedback unavailable",
+            "This build was compiled without the feedback feature.");
+        return;
+      }
+      Fanfare::showControllerSuggestDialog();
+    };
+
+    syncKeyboardSelectorsFromProfile();
+    Fanfare::ControllerProfile::get().addChangeListener(this);
 
     // --- Quick Learn ---
     addAndMakeVisible(quickLearnBtn);
@@ -403,7 +440,8 @@ public:
                                            juce::Font::bold));
     for (auto *lbl : {&fohLabel, &iemLabel, &muteLabel, &swapLabel, &chLabel,
                       &minLabel, &maxLabel, &ccLabel, &passFromLabel,
-                      &passToLabel, &selMinLabel, &selMaxLabel}) {
+                      &passToLabel, &selMinLabel, &selMaxLabel,
+                      &keyboardRowLabel}) {
       lbl->setFont(lblFont);
       lbl->setColour(juce::Label::textColourId,
                      ThemeManager::get(Theme::Role::engrave));
@@ -420,7 +458,7 @@ public:
 
     updateMappingList();
     mappingList.updateContent();
-    setSize(700, 520);
+    setSize(700, 560);
 
     // Opened via long-press on the strip's MUTE / FOH / IEM button - arm the
     // matching learn right away so the next CC captured binds it.
@@ -433,6 +471,7 @@ public:
   }
 
   ~CCMappingComponent() override {
+    Fanfare::ControllerProfile::get().removeChangeListener(this);
     // Disarm any target this dialog left armed.
     disarmQuickLearn();
     LearnBus::getInstance().disarm();
@@ -1221,7 +1260,7 @@ public:
 
     // ---- Mapping list ----
     auto listArea =
-        r.removeFromTop(r.getHeight() - 8 - 5 * rowH - 5 * gap - 22);
+        r.removeFromTop(r.getHeight() - 8 - 6 * rowH - 6 * gap - 22);
     mappingList.setBounds(listArea);
 
     r.removeFromTop(gap);
@@ -1292,9 +1331,9 @@ public:
       auto row = r.removeFromTop(rowH);
       quickLearnBtn.setBounds(row.removeFromRight(60).reduced(0, 1));
       row.removeFromRight(6);
-      editProfileBtn.setBounds(row.removeFromRight(108).reduced(0, 1));
+      editProfileBtn.setBounds(row.removeFromRight(62).reduced(0, 1));
       row.removeFromRight(4);
-      ck88PresetBtn.setBounds(row.removeFromRight(116).reduced(0, 1));
+      ck88PresetBtn.setBounds(row.removeFromRight(128).reduced(0, 1));
       row.removeFromRight(10);
       passBtn.setBounds(row.removeFromRight(sBtnW).reduced(0, 1));
 
@@ -1315,6 +1354,21 @@ public:
         learnChLabel.setBounds({});
         learnChSelector.setBounds({});
       }
+    }
+
+    r.removeFromTop(gap);
+
+    // ---- Row D2: Manufacturer + Keyboard pulldowns + Make a request ----
+    {
+      auto row = r.removeFromTop(rowH);
+      keyboardRowLabel.setBounds(row.removeFromLeft(66));
+      row.removeFromLeft(4);
+      requestTemplateBtn.setBounds(row.removeFromRight(128).reduced(0, 1));
+      row.removeFromRight(6);
+      const int makerW = juce::jmax(140, row.getWidth() * 38 / 100);
+      makerSelector.setBounds(row.removeFromLeft(makerW));
+      row.removeFromLeft(6);
+      keyboardSelector.setBounds(row);
     }
 
     r.removeFromTop(gap);
@@ -1343,16 +1397,16 @@ private:
 
   juce::Label fohLabel, iemLabel, muteLabel, swapLabel, minLabel, maxLabel,
       selMinLabel, selMaxLabel, chLabel, ccLabel, statusLabel, passFromLabel,
-      passToLabel, learnChLabel;
+      passToLabel, learnChLabel, keyboardRowLabel;
   juce::TextEditor fohCCEditor, iemCCEditor, muteCCEditor, swapCCEditor,
       minEditor, maxEditor, selMinEditor, selMaxEditor, ccEditor,
       passFromEditor, passToEditor;
   juce::ComboBox pluginSelector, paramSelector, chSelector, swapACombo,
-      swapBCombo, learnChSelector;
+      swapBCombo, learnChSelector, makerSelector, keyboardSelector;
   juce::TextButton fohLearnBtn, iemLearnBtn, muteLearnBtn, swapLearnBtn,
       learnBtn, mapBtn, selLearnBtn, delBtn, passBtn, ck88PresetBtn,
-      editProfileBtn, invBtn, togBtn, selInvBtn, selTogBtn, quickLearnBtn,
-      lastCCBtn, helpBtn, closeBtn;
+      editProfileBtn, requestTemplateBtn, invBtn, togBtn, selInvBtn, selTogBtn,
+      quickLearnBtn, lastCCBtn, helpBtn, closeBtn;
   juce::ListBox mappingList;
 
   struct MappingItem {
@@ -1382,6 +1436,97 @@ private:
     int bestParam = -1;
     bool commitPending = false;
   } quickLearn;
+
+  void changeListenerCallback(juce::ChangeBroadcaster *source) override {
+    if (source == &Fanfare::ControllerProfile::get()) {
+      syncKeyboardSelectorsFromProfile();
+      updateMappingList();
+      mappingList.updateContent();
+    }
+  }
+
+  void syncKeyboardSelectorsFromProfile() {
+    const auto profName = Fanfare::ControllerProfile::get().getName().trim();
+    ck88PresetBtn.setButtonText(profName.isNotEmpty() ? ("Apply " + profName)
+                                                      : "Apply keyboard");
+    const auto makers = Fanfare::ControllerTemplateLibrary::makers();
+    const auto &all = Fanfare::ControllerTemplateLibrary::all();
+    for (size_t mi = 0; mi < makers.size(); ++mi) {
+      auto indices = Fanfare::ControllerTemplateLibrary::indicesForMaker(makers[mi]);
+      for (size_t ki = 0; ki < indices.size(); ++ki) {
+        if (all[indices[ki]].fullName().equalsIgnoreCase(profName)) {
+          makerSelector.setSelectedId((int)(100 + mi), juce::dontSendNotification);
+          populateKeyboardSelector(makers[mi], (int)ki);
+          return;
+        }
+      }
+    }
+  }
+
+  void populateKeyboardSelector(const juce::String &maker, int selectRow = -1) {
+    keyboardSelector.clear(juce::dontSendNotification);
+    filteredTemplateIndices =
+        Fanfare::ControllerTemplateLibrary::indicesForMaker(maker);
+    const auto &all = Fanfare::ControllerTemplateLibrary::all();
+    for (size_t i = 0; i < filteredTemplateIndices.size(); ++i) {
+      const auto &t = all[filteredTemplateIndices[i]];
+      keyboardSelector.addItem(t.modelAndModeDisplay(), (int)(200 + i));
+    }
+    if (selectRow >= 0 && selectRow < (int)filteredTemplateIndices.size())
+      keyboardSelector.setSelectedId(200 + selectRow, juce::dontSendNotification);
+    else
+      keyboardSelector.setTextWhenNothingSelected("Select keyboard...");
+  }
+
+  void refreshKeyboardSelectorForMaker() {
+    const int id = makerSelector.getSelectedId();
+    if (id < 100)
+      return;
+    const auto makers = Fanfare::ControllerTemplateLibrary::makers();
+    const size_t mi = (size_t)(id - 100);
+    if (mi >= makers.size())
+      return;
+    populateKeyboardSelector(makers[mi], -1);
+  }
+
+  void applySelectedKeyboardTemplate() {
+    const int id = keyboardSelector.getSelectedId();
+    if (id < 200)
+      return;
+    const size_t ki = (size_t)(id - 200);
+    if (ki >= filteredTemplateIndices.size())
+      return;
+    const auto &t =
+        Fanfare::ControllerTemplateLibrary::all()[filteredTemplateIndices[ki]];
+    std::vector<Fanfare::ControllerControl> ctrls;
+    ctrls.reserve(t.controls.size());
+    for (const auto &c : t.controls)
+      ctrls.push_back({c.name, c.cc});
+
+    auto &prof = Fanfare::ControllerProfile::get();
+    if (t.hasDrawbarRow) {
+      const juce::String rowName =
+          t.drawbarRowName.isNotEmpty() ? t.drawbarRowName : t.fullName();
+      prof.setProfile(t.fullName(), ctrls, t.drawbars9, rowName);
+    } else {
+      prof.setProfile(t.fullName(), ctrls);
+      prof.clearDrawbarRow();
+    }
+    prof.save();
+    for (const auto &c : ctrls) {
+      if (c.cc >= 0 && c.cc <= 127)
+        slot.allowCC(c.cc);
+    }
+    updateMappingList();
+    mappingList.updateContent();
+    statusLabel.setText(
+        "Loaded " + t.fullName() + " (" + juce::String((int)ctrls.size()) +
+            " controls allowed on this strip)" +
+            (t.verified ? "." : " [unverified - press Edit... to verify]."),
+        juce::dontSendNotification);
+  }
+
+  std::vector<size_t> filteredTemplateIndices;
 
   // Detect duplicate/conflict for a candidate binding label. Returns a
   // human-readable warning suffix (possibly empty).
@@ -1428,7 +1573,7 @@ inline void showCCMappingWindow(juce::Component * /*parent*/, RackSlot &slot,
                                 int autoArmLearn = 0,
                                 const juce::String &stripName = {}) {
   auto *cc = new CCMappingComponent(slot, autoArmLearn);
-  cc->setSize(700, 560);
+  cc->setSize(700, 590);
   auto *d = new CCMappingDialogWindow(
       cc, stripName.isNotEmpty() ? ("CC Assignment - " + stripName)
                                  : juce::String("CC Assignment"));

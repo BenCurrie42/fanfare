@@ -18,11 +18,13 @@ A rack-based Windows & macOS VST3 / AudioUnit host and MIDI router for playing l
 
 </div>
 
-> ### Made for the gig
+> ### No complicated signal routing diagrams. Just a console built to play.
 >
-> Fanfare runs your rig like a rack of hardware. Fixed channels, real-time audio threads that never wait on a lock, memory allocated up front, and song changes that either finish completely or don't happen at all.
+> Most live hosts start with a blank canvas and a tangle of virtual patch cables. Fanfare gives you the mixer you already know: **strips, buses, and mains**.
 >
-> DAWs are for writing. This is for playing.
+> Every channel strip holds your instruments and plugins alongside built-in **audio DSP** (10-band EQ, compression, delay, chorus, reverb, IR loader, pedalboard) and **MIDI processors** (splits, transpose, arpeggiator, harmonizer, per-strip CC maps), feeding independent **FOH** and **IEM** mixes on a lock-free real-time engine with atomic, glitch-free song changes.
+>
+> DAWs are for writing. Node graphs are for wiring. **Fanfare is built to perform with you.**
 
 ---
 
@@ -73,7 +75,7 @@ It's not a DAW. It's an instrument.
    - **macOS (New in v1.8!):** Grab the **Universal (`arm64` Apple Silicon + `x86_64` Intel)** `Fanfare.app` bundle from **[GitHub Releases](https://github.com/openrig-host/fanfare/releases/latest)** and drop it into Applications or your Desktop.
      - **First-launch Gatekeeper note:** Because the GitHub release isn't Apple-notarized, macOS may say *"Fanfare cannot be opened because Apple cannot check it for malicious software."* To allow it: **Right-click (or Control-click) `Fanfare.app` → Open → Open**, or open **System Settings → Privacy & Security → Open Anyway**.
      - **macOS Microphone Authorization:** macOS requires explicit Microphone permission before any audio app can receive audio from your USB audio interface (for `Monitor In` or full-duplex CoreAudio). Click **Allow** when macOS prompts *"Fanfare would like to access the microphone."* If you clicked Don't Allow or never saw the prompt, go to **System Settings → Privacy & Security → Microphone** and toggle **Fanfare** ON, then relaunch.
-2. **Set up audio, MIDI & your keyboard CC map.** From the Startup Welcome screen or **`Rig → Audio & MIDI settings...`**, pick your **ASIO** driver (Windows) or **CoreAudio** interface (macOS) and enable your MIDI controller. Then click **`Keyboard CC maps...`** (or **`Rig → Controller profile...`**) to pick from **65+ built-in keyboard & controller templates** (Yamaha CK/YC, Arturia KeyLab, Nektar, Nord, Novation, Korg, Behringer, and more) — every knob and fader is named automatically, and keyboards with a 9-drawbar row immediately control the **Doo-B Organ**.
+2. **Set up audio, MIDI & your keyboard CC map.** From the Startup Welcome screen or **`Rig → Audio & MIDI settings...`**, pick your **ASIO** driver (Windows) or **CoreAudio** interface (macOS) and enable your MIDI controller. Then click **`Keyboard CC maps...`** (or **`Rig → Controller profile...`**) to pick from **65+ built-in keyboard & controller templates** (Yamaha CK/YC, Arturia KeyLab, Nektar, Nord, Novation, Korg, Behringer, and more): every knob and fader is named automatically, and keyboards with a 9-drawbar row immediately control the **Doo-B Organ**.
 3. **Load a song or fill a slot.** Pick a recent song on the Welcome screen, double-click a song in the left **Songs** sidebar, or click **`+`** on any channel strip slot to load a VST3 / AU plugin or any of Fanfare's 4 built-in instruments (**Doo-B Organ**, **HotelBar Electric Piano**, **Hairspray**, **Poloshirt FM**).
 4. **Set key ranges and MIDI mappings.** Open the strip **`...`** menu for **Note range & transpose**, or click **`CC`** to open the CC Assignment Manager and apply your global **Controller Profile**.
 
