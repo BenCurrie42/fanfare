@@ -66,6 +66,8 @@ juce_add_gui_app(Fanfare
     ICON_SMALL                        "${CMAKE_CURRENT_SOURCE_DIR}/Source/Resources/Fanfare_Icon.png"
     MICROPHONE_PERMISSION_ENABLED     TRUE
     MICROPHONE_PERMISSION_TEXT        "Fanfare uses audio inputs for live instruments and monitor routing."
+    BLUETOOTH_PERMISSION_ENABLED      TRUE
+    BLUETOOTH_PERMISSION_TEXT         "Fanfare uses Bluetooth to connect to wireless MIDI devices."
     LOCAL_NETWORK_PERMISSION_ENABLED  TRUE
     LOCAL_NETWORK_PERMISSION_TEXT     "Fanfare hosts a local Stage HUD web server for tablet remote control."
     PLIST_TO_MERGE                    "<plist><dict><key>NSHighResolutionCapable</key><true/></dict></plist>"
