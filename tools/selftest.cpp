@@ -40,6 +40,37 @@ namespace {
 
 template <typename CheckFn>
 void runDefectRegressionTests(CheckFn&& check) {
+    {
+        FanfareEngine eng;
+        eng.setSongClickBpm(93.0);
+        eng.getClickTrack().setBeatsPerBar(6);
+        eng.setMasterBpm(145.0); // Simulate the live BPM received from MIDI clock.
+        const auto saved = eng.exportRigToJson();
+        const auto typed = eng.getSongRepresentation();
+        const auto savedClick = Fanfare::RigSerializer::readSongClickSettings(juce::JSON::parse(saved));
+        check(savedClick.bpm == 93.0 && savedClick.beatsPerBar == 6 &&
+                  typed.click.bpm == 93.0 && typed.click.beatsPerBar == 6,
+              "Song click: saves the chosen BPM and signature instead of the live MIDI clock BPM");
+
+        Fanfare::Song roundTripped;
+        check(Fanfare::RigSerializer::varToSong(Fanfare::RigSerializer::songToVar(typed), roundTripped) &&
+                  roundTripped.click.bpm == 93.0 && roundTripped.click.beatsPerBar == 6,
+              "Song click: typed serialization round-trips tempo and signature");
+
+        eng.setSongClickBpm(112.0);
+        eng.getClickTrack().setBeatsPerBar(3);
+        eng.getClickTrack().setEnabled(true);
+        eng.importRigFromJson(saved);
+        check(eng.getSongClickBpm() == 93.0 && eng.getMasterBpm() == 93.0 &&
+                  eng.getClickTrack().getBpm() == 93.0f && eng.getClickTrack().getBeatsPerBar() == 6 &&
+                  eng.getClickTrack().isEnabled(),
+              "Song click: restores saved tempo and signature while preserving the running state");
+        eng.importRigFromJson(R"({"version":2,"channels":[]})");
+        eng.importRigFromJson(R"({"version":2,"clickBpm":"bad","clickBeatsPerBar":0,"channels":[]})");
+        check(eng.getSongClickBpm() == 93.0 && eng.getClickTrack().getBeatsPerBar() == 6,
+              "Song click: missing or invalid fields preserve the current settings");
+    }
+
     // Defect 1: compMakeupDb & compPreset persist through rig, scene, strip, and RigSerializer
     {
         FanfareEngine eng;

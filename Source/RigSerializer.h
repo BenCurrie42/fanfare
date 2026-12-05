@@ -224,6 +224,9 @@ public:
     /** Convert a Song into a rig `var` (mirrors exportRigToJson). */
     static juce::var songToVar(const Song& song);
 
+    static SongClickSettings readSongClickSettings(const juce::var& rig);
+    static void writeSongClickSettings(juce::DynamicObject& rig, const SongClickSettings& click);
+
     /** Serialize a single or multi-strip preset (.orstrip) to JSON. */
     static juce::var serializeStripVar(const SongSlot& slot);
     static juce::String serializeStrip(const SongSlot& slot);

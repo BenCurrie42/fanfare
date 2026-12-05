@@ -1064,6 +1064,8 @@ void FanfareEngine::loadPluginList()
     rig->setProperty("fohOutputOffset", (int)fohOutputOffset);
     rig->setProperty("iemOutputOffset", (int)iemOutputOffset);
     rig->setProperty("defaultMidiChannel", defaultMidiChannel.load());
+    Fanfare::RigSerializer::writeSongClickSettings(
+        *rig, {getSongClickBpm(), iemClick.getBeatsPerBar()});
     rig->setProperty("freshBuild", currentRigFreshBuild.load());
 
     // Master FX
@@ -1447,6 +1449,11 @@ void FanfareEngine::applyRig(const juce::var &rig)
     iemOutputOffset = rig.getProperty("iemOutputOffset", 2);
     defaultMidiChannel.store(
         (int)rig.getProperty("defaultMidiChannel", FanfareConstants::kDefaultMidiChannel));
+    const auto click = Fanfare::RigSerializer::readSongClickSettings(rig);
+    if (click.bpm)
+        setSongClickBpm(*click.bpm);
+    if (click.beatsPerBar)
+        iemClick.setBeatsPerBar(*click.beatsPerBar);
     bool fresh = (bool)rig.getProperty("freshBuild", false);
     currentRigFreshBuild.store(fresh);
     if (fresh && !hasStagedPlugins()) {
@@ -2078,6 +2085,7 @@ Fanfare::Song FanfareEngine::getSongRepresentation(const juce::String& songName 
     song.fohOutputOffset = fohOutputOffset;
     song.iemOutputOffset = iemOutputOffset;
     song.defaultMidiChannel = defaultMidiChannel.load();
+    song.click = {getSongClickBpm(), iemClick.getBeatsPerBar()};
     song.freshBuild = currentRigFreshBuild.load();
 
     // FOH FX

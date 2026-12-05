@@ -1289,6 +1289,13 @@ int getDefaultMidiChannel() const { return defaultMidiChannel.load(); }
 
   // --- MIDI Clock Sync & Host PlayHead ---
   juce::AudioPlayHead *getPlayHead() { return &playHead; }
+  double getSongClickBpm() const { return songClickBpm.load(std::memory_order_relaxed); }
+  void setSongClickBpm(double newBpm) {
+    const double clamped = juce::jlimit(30.0, 260.0, newBpm);
+    songClickBpm.store(clamped, std::memory_order_relaxed);
+    setMasterBpm(clamped);
+  }
+
   void setMasterBpm(double newBpm) {
     double clamped = juce::jlimit(30.0, 260.0, newBpm);
     playHead.bpm.store(clamped, std::memory_order_relaxed);
@@ -1514,6 +1521,7 @@ int selectedSlotIndex = 1;
 juce::AudioBuffer<float> fohBus;
 juce::AudioBuffer<float> iemBus;
   Fanfare::IemClickTrack iemClick;
+  std::atomic<double> songClickBpm{120.0};
   MasterWavRecorder masterWavRecorder;
 juce::AudioBuffer<float> aux1Bus;
 juce::AudioBuffer<float> aux2Bus;
