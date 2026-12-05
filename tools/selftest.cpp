@@ -19,6 +19,8 @@
 #include "RigBuilder.h"
 #include "FanfareConstants.h"
 #include "PluginBuildGate.h"
+#include "MidiLearnBus.h"
+#include "SetupMidiTriggers.h"
 #include "StripState.h"
 #include "LushReverb.h"
 #include "PedalboardProcessor.h"
@@ -205,6 +207,22 @@ void runDefectRegressionTests(CheckFn&& check) {
 
     // Defect 4: MP3 ListenerList supports auto-unbypass and external listeners simultaneously
     {
+        using Action = SetupMidiTriggers::BackingAction;
+        const auto playKey = SetupMidiTriggers::backingTriggerKey(3, Action::playPause);
+        const auto stopKey = SetupMidiTriggers::backingTriggerKey(3, Action::fadeStop);
+        const auto play = SetupMidiTriggers::parseBackingTrigger(playKey);
+        const auto stop = SetupMidiTriggers::parseBackingTrigger(stopKey);
+        check(play && stop && play->slotIndex == 3 && stop->slotIndex == 3 &&
+                  play->action == Action::playPause && stop->action == Action::fadeStop &&
+                  !SetupMidiTriggers::parseBackingTrigger(playKey + ".json"),
+              "Backing Track MIDI: Play/Pause and Fade Stop target the same strip independently");
+        auto& learn = Fanfare::MidiLearnBus::getInstance();
+        check(!learn.trackTransportPress(106, 0, 4) && learn.trackTransportPress(106, 65, 4) &&
+                  !learn.trackTransportPress(106, 127, 4) && !learn.trackTransportPress(106, 63, 4) &&
+                  !learn.trackTransportPress(106, 90, 4) && !learn.trackTransportPress(106, 0, 4) &&
+                  learn.trackTransportPress(106, 127, 4),
+              "Backing Track MIDI: held values and fader jitter trigger only one press");
+
         struct CountingMp3Listener : Mp3PlayerProcessor::Listener {
             int playStartedCount = 0;
             void mp3PlayStarted() override { ++playStartedCount; }

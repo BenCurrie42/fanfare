@@ -7,9 +7,10 @@
 #include "ButtonRoles.h"
 #include "ChannelStripComponent.h"
 #include "YoutubeDownloadManager.h"
+#include "MidiLearnBus.h"
+#include "SetupMidiTriggers.h"
 
-// Preset Bank Button with explicit Right-Click Popup Menu Support
-class BankButton : public juce::TextButton {
+class Mp3ContextButton : public juce::TextButton {
 public:
     std::function<void()> onRightClick;
 
@@ -27,8 +28,8 @@ class Mp3PlayerComponent : public juce::Component,
                            public juce::ListBoxModel,
                            public juce::FileDragAndDropTarget {
 public:
-    Mp3PlayerComponent(Mp3PlayerProcessor& proc, std::function<void()> onClose)
-        : processor(proc), closeCallback(onClose),
+    Mp3PlayerComponent(Mp3PlayerProcessor& proc, int strip, std::function<void()> onClose)
+        : processor(proc), stripIndex(strip), closeCallback(onClose),
           levelerMeter(processor.getLevelerReference())
     {
         setOpaque(true);
@@ -67,7 +68,7 @@ public:
 
         // 1. Preset Playlist Banks (1..6)
         for (int i = 0; i < 6; ++i) {
-            auto btn = std::make_unique<BankButton>();
+            auto btn = std::make_unique<Mp3ContextButton>();
             int bankIdx = i;
             btn->setButtonText(getBankButtonLabel(bankIdx));
             btn->setTooltip("Left-Click: Load & Play Bank " + juce::String(bankIdx + 1) + "\nRight-Click: Assign Music Folder / Rename");
@@ -464,6 +465,7 @@ public:
 
     ~Mp3PlayerComponent() override {
         stopTimer();
+        Fanfare::MidiLearnBus::getInstance().disarmIfOwner(this);
     }
 
     void updateSyncModeBtnState() {
@@ -1220,6 +1222,10 @@ public:
     }
 
     void timerCallback() override {
+        if (learningBackingAction && !Fanfare::MidiLearnBus::getInstance().isArmedForOwner(this)) {
+            learningBackingAction.reset();
+            updateBackingMidiButtons();
+        }
         const bool isBacking = (processor.getPlayerMode() == Mp3PlayerProcessor::PlayerMode::BackingTrack);
         if (isBacking) {
             titleLabel.setText("FANFARE BACKING TRACK ENGINE  //  STAGE MODE (AUTO-STOP)", juce::dontSendNotification);
@@ -1554,6 +1560,7 @@ public:
     }
 
     Mp3PlayerProcessor& processor;
+    const int stripIndex;
     std::function<void()> closeCallback;
 
     juce::Label titleLabel;
@@ -1569,9 +1576,9 @@ public:
     juce::Label btRemainingLabel;
     juce::Label btBpmLabel;
     juce::TextButton btLoadBtn;
-    juce::TextButton btPlayBtn;
-    juce::TextButton btPauseBtn;
-    juce::TextButton btFadeStopBtn;
+    Mp3ContextButton btPlayBtn;
+    Mp3ContextButton btPauseBtn;
+    Mp3ContextButton btFadeStopBtn;
     juce::TextButton btStopBtn;
     juce::TextButton btPitchDownBtn;
     juce::Label btPitchLabel;
@@ -1583,6 +1590,63 @@ public:
     juce::TextButton btClearMarkersBtn;
     juce::TextButton btLoopSectionBtn;
     std::vector<std::unique_ptr<juce::TextButton>> btMarkerButtons;
+
+    using BackingAction = SetupMidiTriggers::BackingAction;
+    std::optional<BackingAction> learningBackingAction;
+    unsigned backingLearnAttempt = 0;
+
+    void updateBackingMidiButtons() {
+        btPlayBtn.setButtonText(learningBackingAction == BackingAction::playPause ? "MOVE CC" : "PLAY");
+        btFadeStopBtn.setButtonText(learningBackingAction == BackingAction::fadeStop ? "MOVE CC" : "FADE STOP");
+    }
+
+    void showBackingMidiMenu(BackingAction action, juce::Component& anchor) {
+        const auto key = SetupMidiTriggers::backingTriggerKey(stripIndex, action);
+        const auto binding = SetupMidiTriggers::getInstance().getTrigger(key);
+        const juce::String actionName = action == BackingAction::playPause ? "Play/Pause" : "Fade Stop";
+        const auto armed = Fanfare::MidiLearnBus::getInstance().isArmedForOwner(this)
+                        && learningBackingAction == action;
+        juce::PopupMenu menu;
+        if (binding.number >= 0)
+            menu.addSectionHeader(binding.toString() + " / Ch " + juce::String(binding.channel));
+        menu.addItem(1, armed ? "Cancel MIDI Learn" : "Learn " + actionName + " MIDI CC");
+        menu.addItem(2, "Clear MIDI binding", binding.number >= 0);
+
+        juce::Component::SafePointer<Mp3PlayerComponent> safeThis(this);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&anchor),
+                           [safeThis, action, actionName, key, armed](int result) {
+            if (safeThis == nullptr || result == 0 ||
+                safeThis->processor.getPlayerMode() != Mp3PlayerProcessor::PlayerMode::BackingTrack)
+                return;
+
+            auto& bus = Fanfare::MidiLearnBus::getInstance();
+            const auto attempt = ++safeThis->backingLearnAttempt;
+            bus.disarmIfOwner(safeThis.getComponent());
+            safeThis->learningBackingAction.reset();
+            if (result == 2) {
+                SetupMidiTriggers::getInstance().clearTrigger(key);
+            } else if (!armed) {
+                safeThis->learningBackingAction = action;
+                Fanfare::MidiLearnBus::Target target;
+                target.label = "Backing Track " + actionName;
+                target.targetId = key;
+                target.minimumValue = Fanfare::MidiLearnBus::kTransportPressValue;
+                bus.arm(std::move(target), safeThis.getComponent(), [safeThis, key, attempt](int cc, int channel) {
+                    if (safeThis == nullptr || safeThis->backingLearnAttempt != attempt)
+                        return;
+                    safeThis->learningBackingAction.reset();
+                    safeThis->updateBackingMidiButtons();
+                    if (!SetupMidiTriggers::getInstance().setTrigger(key, {false, cc, channel}, false)) {
+                        juce::AlertWindow::showMessageBoxAsync(
+                            juce::MessageBoxIconType::WarningIcon, "MIDI CC already assigned",
+                            "CC " + juce::String(cc) + " on channel " + juce::String(channel)
+                                + " already triggers another action. Choose a different control.");
+                    }
+                });
+            }
+            safeThis->updateBackingMidiButtons();
+        });
+    }
 
     void initBackingTrackControls() {
         btTrackLabel.setText("No backing track bound to this song", juce::dontSendNotification);
@@ -1625,16 +1689,22 @@ public:
         addChildComponent(btLoadBtn);
 
         btPlayBtn.setButtonText("PLAY");
+        btPlayBtn.setTooltip("Play the backing track. Right-click to learn the Play/Pause MIDI CC.");
+        btPlayBtn.onRightClick = [this] { showBackingMidiMenu(BackingAction::playPause, btPlayBtn); };
         Fanfare::setButtonRole(btPlayBtn, Fanfare::ButtonRole::Primary);
         btPlayBtn.onClick = [this] { processor.play(); updateBackingTrackTimerUI(); };
         addChildComponent(btPlayBtn);
 
         btPauseBtn.setButtonText("PAUSE");
+        btPauseBtn.setTooltip("Pause the backing track. Right-click to learn the Play/Pause MIDI CC.");
+        btPauseBtn.onRightClick = [this] { showBackingMidiMenu(BackingAction::playPause, btPauseBtn); };
         Fanfare::setButtonRole(btPauseBtn, Fanfare::ButtonRole::Standard);
         btPauseBtn.onClick = [this] { processor.pause(); updateBackingTrackTimerUI(); };
         addChildComponent(btPauseBtn);
 
         btFadeStopBtn.setButtonText("FADE STOP");
+        btFadeStopBtn.setTooltip("Fade out and rewind. Right-click to learn the Fade Stop MIDI CC.");
+        btFadeStopBtn.onRightClick = [this] { showBackingMidiMenu(BackingAction::fadeStop, btFadeStopBtn); };
         Fanfare::setButtonRole(btFadeStopBtn, Fanfare::ButtonRole::Standard);
         btFadeStopBtn.onClick = [this] { processor.stopWithFadeOut(); updateBackingTrackTimerUI(); };
         addChildComponent(btFadeStopBtn);
@@ -1745,6 +1815,12 @@ public:
 
     void updateModeVisibility() {
         const bool isBacking = (processor.getPlayerMode() == Mp3PlayerProcessor::PlayerMode::BackingTrack);
+        if (!isBacking && learningBackingAction) {
+            ++backingLearnAttempt;
+            Fanfare::MidiLearnBus::getInstance().disarmIfOwner(this);
+            learningBackingAction.reset();
+            updateBackingMidiButtons();
+        }
         Fanfare::setButtonRole(modeDjBtn, isBacking ? Fanfare::ButtonRole::Standard : Fanfare::ButtonRole::Primary);
         Fanfare::setButtonRole(modeBackingBtn, isBacking ? Fanfare::ButtonRole::Primary : Fanfare::ButtonRole::Standard);
 
@@ -1907,7 +1983,7 @@ public:
         processor.setDeckPosition(0, frac * len);
         repaint();
     }
-    std::vector<std::unique_ptr<BankButton>> bankButtons;
+    std::vector<std::unique_ptr<Mp3ContextButton>> bankButtons;
 
     // Deck A Components
     juce::Rectangle<int> deckABounds;
