@@ -4,13 +4,13 @@
 		<title>Fanfare: Privacy Policy</title>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<meta name="description" content="Fanfare privacy policy: the app collects no personal information, keeps everything on your machine, and names the only times it connects to the internet." />
+		<meta name="description" content="Fanfare privacy policy: the app collects nothing in normal use, keeps everything on your machine, and names the only times it connects to the internet — including the optional feedback feature." />
 		<link rel="canonical" href="https://openrig-host.github.io/fanfare/privacy.html" />
 		<link rel="icon" type="image/png" href="Fanfare_Icon.png" />
 		<meta property="og:site_name" content="Fanfare" />
 		<meta property="og:type" content="website" />
 		<meta property="og:title" content="Fanfare: Privacy Policy" />
-		<meta property="og:description" content="Fanfare collects nothing: no accounts, no telemetry, no tracking. This page lists the only times the app connects to the internet." />
+		<meta property="og:description" content="Fanfare collects nothing in normal use: no accounts, no telemetry, no tracking. This page lists the only times the app connects to the internet, including the optional feedback feature." />
 		<style>
 			/* Same dark Studio palette as manual.html (single file, no build). */
 			:root {
@@ -88,12 +88,12 @@
 
 		<article>
 			<h1>Fanfare Privacy Policy</h1>
-			<p class="updated">Last updated: December 3, 2026</p>
+			<p class="updated">Last updated: December 5, 2026</p>
 
 			<p>Fanfare is a free desktop application for live music performance. It has no accounts, no sign-up, and no advertising. This policy explains exactly what data the app handles, which is very little.</p>
 
 			<h2>What Fanfare collects</h2>
-			<p>Nothing. Fanfare does not collect, transmit, sell, or share any personal information. There is no telemetry, no analytics, no tracking, and no crash reporting to us. The app runs entirely on your computer.</p>
+			<p>In normal use, nothing. Fanfare does not collect, sell, or share any personal information. There is no telemetry, no analytics, no tracking, and no crash reporting to us — the app runs entirely on your computer, and everything it sends anywhere is listed under <em>the only times Fanfare connects to the internet</em> below. The one deliberate exception is the optional feedback feature: if <em>you</em> choose to send a controller suggestion or a feature request, the app transmits that one message (described in detail below). Nothing is ever sent unless you press Send.</p>
 
 			<h2>What stays on your computer</h2>
 			<p>Everything you create or load stays on your machine: songs, setlists, rig settings, audio files, break-music decks, logs, and crash dumps (stored locally in your application data folder). None of this is uploaded anywhere.</p>
@@ -103,6 +103,7 @@
 				<li><strong>Update check.</strong> The app contacts GitHub (api.github.com) to compare version numbers so it can tell you when a newer release exists. The request contains nothing about you beyond what any normal web request carries. Opening the update page opens GitHub in your browser.</li>
 				<li><strong>Downloading break music (optional, only when you use it).</strong> If you use the built-in YouTube download feature, the app fetches the video's title from YouTube and downloads the open-source yt-dlp tool from GitHub. These requests happen only when you ask for them, and only involve the video you chose.</li>
 				<li><strong>TONE3000 amp &amp; IR browser (optional, only when you use it).</strong> If you open the built-in TONE3000 browser in the Pedalboard and supply your own TONE3000 API key, the app queries <code>tone3000.com/api/v1/</code> using your API key to search and download `.nam` captures and `.wav` impulse responses you select.</li>
+				<li><strong>Feedback &amp; controller suggestions (optional, only when you send one).</strong> If you use the suggestion box in the CC Manager's template picker or the feature-request box in the About screen, the app transmits that single message when you press Send. Exactly what it contains is described in the next section.</li>
 				<li><strong>Help and links.</strong> Buttons that open the manual, release notes, or support pages open your web browser.</li>
 			</ul>
 			<p>That is the complete list. Fanfare never sends your music files, settings, MIDI input, or any other personal data to the internet.</p>
@@ -110,8 +111,12 @@
 			<h2>Local network remote (optional, only when enabled)</h2>
 			<p>Fanfare can run a small server on your computer so a tablet or phone on your own Wi-Fi network can act as a performance remote (the Stage HUD). This server listens only on your local network, only while you enable it, and only serves the control screen. Nothing is sent to the internet, and remote access stops when you close the app or turn the feature off.</p>
 
+			<h2>Feedback &amp; controller suggestions (optional, only when you use it)</h2>
+			<p>When you send a controller suggestion ("my keyboard isn't in the template list") or a feature request, the app transmits one small message containing: the submission type, the text you typed (suggestions: manufacturer and model; feature requests: your note), your Fanfare version, and a random ID generated by the app that is not linked to you, your accounts, or your hardware. That is everything in the message — no other data about you or your machine is included.</p>
+			<p>Submissions are delivered to a private Google Sheets spreadsheet via a Google Apps Script web app and are visible only to the developer. They are used for one purpose: deciding which controllers and features to add next. Raw submissions are not published, and are deleted after roughly 12 months. Submissions are rate-limited and de-duplicated automatically. Please don't include personal information (name, email, phone) in the note unless you're happy for it to sit in the developer's inbox — the fastest way to get a reply is the <a href="https://github.com/openrig-host/fanfare/discussions" target="_blank" rel="noopener">GitHub Discussions page</a>.</p>
+
 			<h2>Children</h2>
-			<p>Fanfare is a general-purpose music tool, not directed at children. It does not knowingly collect information from anyone, including children, because it does not collect information at all.</p>
+			<p>Fanfare is a general-purpose music tool, not directed at children. It does not knowingly collect information from anyone, including children: the app keeps everything on your machine, and the only transmission it can ever make on your behalf is the optional feedback message described above, which you have to type and send yourself.</p>
 
 			<h2>Changes to this policy</h2>
 			<p>If the app ever changes how it handles data, this page will be updated and the release notes will say so. The policy above reflects the current release.</p>

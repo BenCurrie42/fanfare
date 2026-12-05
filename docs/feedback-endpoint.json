@@ -1,0 +1,7 @@
+{
+ "version": 1,
+ "enabled": false,
+ "endpoint": "",
+ "updated": "2026-12-05",
+ "note": "The Fanfare app resolves its optional feedback webhook here (served via GitHub Pages at https://openrig-host.github.io/fanfare/feedback-endpoint.json) so the endpoint can be rotated or disabled without shipping a new binary. An empty endpoint or enabled=false disables the feedback feature."
+}
