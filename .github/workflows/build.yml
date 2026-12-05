@@ -9,7 +9,7 @@ on:
 
 jobs:
   build-windows:
-    name: Windows (x64 Release, verification only: no ASIO, no artifact)
+    name: "Windows (x64 Release, verification only - no ASIO, no artifact)"
     runs-on: windows-latest
     steps:
       - name: Checkout Fanfare
