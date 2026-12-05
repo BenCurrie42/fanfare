@@ -49,6 +49,24 @@ public:
         Fanfare::styleHelpButton(helpBtn, "#break-music", "Open the Break Music & Dual-Deck DJ section of the User's Manual");
         addAndMakeVisible(helpBtn);
 
+        modeDjBtn.setButtonText("DJ BREAK");
+        modeDjBtn.setTooltip("Dual-Deck DJ & Break Music mode (crossfader, Auto-DJ, playlist banks)");
+        modeDjBtn.onClick = [this] {
+            processor.setPlayerMode(Mp3PlayerProcessor::PlayerMode::DjBreak);
+            updateModeVisibility();
+        };
+        addAndMakeVisible(modeDjBtn);
+
+        modeBackingBtn.setButtonText("BACKING TRACK");
+        modeBackingBtn.setTooltip("Stage-safe Backing Track Engine (Auto-Stop, Split FOH/IEM, Transpose, Section Markers, Count-In)");
+        modeBackingBtn.onClick = [this] {
+            processor.setPlayerMode(Mp3PlayerProcessor::PlayerMode::BackingTrack);
+            updateModeVisibility();
+        };
+        addAndMakeVisible(modeBackingBtn);
+
+        initBackingTrackControls();
+
         // 1. Preset Playlist Banks (1..6)
         for (int i = 0; i < 6; ++i) {
             auto btn = std::make_unique<BankButton>();
@@ -989,18 +1007,64 @@ public:
         Fanfare::ModalFrame::paintOverlayScrimAndPanel(
             g, getLocalBounds(), getLocalBounds(), "", 42);
 
-        if (!deckABounds.isEmpty()) {
+        if (!deckABounds.isEmpty() && processor.getPlayerMode() == Mp3PlayerProcessor::PlayerMode::DjBreak) {
             auto aRect = deckABounds.toFloat();
             Fanfare::ModalFrame::paintRecessedWell(g, aRect, 3.0f);
             g.setColour(ThemeManager::get(Theme::Role::iem));
             g.fillRect(aRect.getX() + 1.0f, aRect.getY() + 1.0f, aRect.getWidth() - 2.0f, 2.5f);
         }
 
-        if (!deckBBounds.isEmpty()) {
+        if (!deckBBounds.isEmpty() && processor.getPlayerMode() == Mp3PlayerProcessor::PlayerMode::DjBreak) {
             auto bRect = deckBBounds.toFloat();
             Fanfare::ModalFrame::paintRecessedWell(g, bRect, 3.0f);
             g.setColour(ThemeManager::get(Theme::Role::foh));
             g.fillRect(bRect.getX() + 1.0f, bRect.getY() + 1.0f, bRect.getWidth() - 2.0f, 2.5f);
+        }
+
+        if (processor.getPlayerMode() == Mp3PlayerProcessor::PlayerMode::BackingTrack && !btHeroBounds.isEmpty()) {
+            auto hRect = btHeroBounds.toFloat();
+            Fanfare::ModalFrame::paintRecessedWell(g, hRect, 4.0f);
+            g.setColour(ThemeManager::get(Theme::Role::accent));
+            g.fillRect(hRect.getX() + 1.0f, hRect.getY() + 1.0f, hRect.getWidth() - 2.0f, 2.5f);
+
+            if (!btTimelineBounds.isEmpty()) {
+                auto tl = btTimelineBounds.toFloat();
+                g.setColour(juce::Colours::black.withAlpha(0.45f));
+                g.fillRoundedRectangle(tl, 4.0f);
+                g.setColour(juce::Colours::white.withAlpha(0.12f));
+                g.drawRoundedRectangle(tl, 4.0f, 1.0f);
+
+                double len = processor.getDeckLength(0);
+                double pos = processor.getDeckPosition(0);
+                if (len > 0.0) {
+                    auto markers = processor.getSectionMarkers();
+                    int loopIdx = processor.getLoopSectionIndex();
+                    if (loopIdx >= 0 && loopIdx < (int)markers.size()) {
+                        double s = markers[(size_t)loopIdx].timeSeconds;
+                        double e = (loopIdx + 1 < (int)markers.size()) ? markers[(size_t)(loopIdx + 1)].timeSeconds : len;
+                        float x1 = tl.getX() + (float)(juce::jlimit(0.0, 1.0, s / len) * tl.getWidth());
+                        float x2 = tl.getX() + (float)(juce::jlimit(0.0, 1.0, e / len) * tl.getWidth());
+                        g.setColour(ThemeManager::get(Theme::Role::iem).withAlpha(0.22f));
+                        g.fillRect(x1, tl.getY() + 2.0f, juce::jmax(2.0f, x2 - x1), tl.getHeight() - 4.0f);
+                    }
+
+                    float progW = (float)(juce::jlimit(0.0, 1.0, pos / len) * tl.getWidth());
+                    g.setColour(ThemeManager::get(Theme::Role::accent).withAlpha(0.32f));
+                    g.fillRoundedRectangle(tl.getX(), tl.getY(), progW, tl.getHeight(), 3.0f);
+
+                    for (size_t i = 0; i < markers.size(); ++i) {
+                        float mx = tl.getX() + (float)(juce::jlimit(0.0, 1.0, markers[i].timeSeconds / len) * tl.getWidth());
+                        g.setColour(((int)i == loopIdx) ? ThemeManager::get(Theme::Role::iem) : juce::Colour(0xffffbf00));
+                        g.drawVerticalLine((int)mx, tl.getY() + 2.0f, tl.getBottom() - 2.0f);
+                        g.setFont(10.0f);
+                        g.drawText(markers[i].name, (int)mx + 3, (int)tl.getY() + 2, 72, 14, juce::Justification::left, true);
+                    }
+
+                    float px = tl.getX() + progW;
+                    g.setColour(juce::Colours::white);
+                    g.drawVerticalLine((int)px, tl.getY() + 1.0f, tl.getBottom() - 1.0f);
+                }
+            }
         }
     }
 
@@ -1011,8 +1075,18 @@ public:
         auto header = area.removeFromTop(26);
         closeBtn.setBounds(header.removeFromRight(56));
         header.removeFromRight(4);
-        helpBtn.setBounds(header.removeFromRight(74).reduced(0, 1));
+        helpBtn.setBounds(header.removeFromRight(62).reduced(0, 1));
+        header.removeFromRight(6);
+        modeBackingBtn.setBounds(header.removeFromRight(114).reduced(0, 1));
+        header.removeFromRight(2);
+        modeDjBtn.setBounds(header.removeFromRight(84).reduced(0, 1));
+        header.removeFromRight(8);
         titleLabel.setBounds(header);
+
+        if (processor.getPlayerMode() == Mp3PlayerProcessor::PlayerMode::BackingTrack) {
+            layoutBackingTrackMode(area);
+            return;
+        }
 
         area.removeFromTop(6);
 
@@ -1147,6 +1221,12 @@ public:
     }
 
     void timerCallback() override {
+        const bool isBacking = (processor.getPlayerMode() == Mp3PlayerProcessor::PlayerMode::BackingTrack);
+        if (isBacking) {
+            titleLabel.setText("FANFARE BACKING TRACK ENGINE  //  STAGE MODE (AUTO-STOP)", juce::dontSendNotification);
+            updateBackingTrackTimerUI();
+            return;
+        }
         // Update Title with total effective time
         titleLabel.setText("FANFARE DUAL-DECK DJ & BREAK MUSIC  //  " + juce::String((int)processor.getPlaylist().size()) + " Tracks (" + formatTime(processor.getTotalPlaylistEffectiveDuration()) + ")", juce::dontSendNotification);
 
@@ -1480,6 +1560,354 @@ public:
     juce::Label titleLabel;
     juce::TextButton closeBtn;
     juce::TextButton helpBtn{"Help"};
+    juce::TextButton modeDjBtn;
+    juce::TextButton modeBackingBtn;
+
+    // Backing Track Engine UI
+    juce::Rectangle<int> btHeroBounds;
+    juce::Rectangle<int> btTimelineBounds;
+    juce::Label btTrackLabel;
+    juce::Label btRemainingLabel;
+    juce::Label btBpmLabel;
+    juce::TextButton btLoadBtn;
+    juce::TextButton btPlayBtn;
+    juce::TextButton btPauseBtn;
+    juce::TextButton btFadeStopBtn;
+    juce::TextButton btStopBtn;
+    juce::TextButton btPitchDownBtn;
+    juce::Label btPitchLabel;
+    juce::TextButton btPitchUpBtn;
+    juce::TextButton btCountInBtn;
+    juce::TextButton btSplitBtn;
+    juce::TextButton btQuantizeBtn;
+    juce::TextButton btAddMarkerBtn;
+    juce::TextButton btClearMarkersBtn;
+    juce::TextButton btLoopSectionBtn;
+    std::vector<std::unique_ptr<juce::TextButton>> btMarkerButtons;
+
+    void initBackingTrackControls() {
+        btTrackLabel.setText("No backing track bound to this song", juce::dontSendNotification);
+        btTrackLabel.setFont(juce::FontOptions("Barlow Condensed", 18.0f, juce::Font::bold));
+        btTrackLabel.setColour(juce::Label::textColourId, ThemeManager::get(Theme::Role::text));
+        addChildComponent(btTrackLabel);
+
+        btRemainingLabel.setText("-00:00", juce::dontSendNotification);
+        btRemainingLabel.setFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 26.0f, juce::Font::bold));
+        btRemainingLabel.setColour(juce::Label::textColourId, ThemeManager::get(Theme::Role::accent));
+        btRemainingLabel.setJustificationType(juce::Justification::centredRight);
+        addChildComponent(btRemainingLabel);
+
+        btBpmLabel.setText("-- BPM", juce::dontSendNotification);
+        btBpmLabel.setFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::bold));
+        btBpmLabel.setColour(juce::Label::textColourId, ThemeManager::get(Theme::Role::iem));
+        addChildComponent(btBpmLabel);
+
+        btLoadBtn.setButtonText("BIND TRACK...");
+        Fanfare::setButtonRole(btLoadBtn, Fanfare::ButtonRole::Primary);
+        btLoadBtn.onClick = [this] {
+            fileChooser = std::make_unique<juce::FileChooser>(
+                "Select Backing Track for This Song",
+                juce::File::getSpecialLocation(juce::File::userMusicDirectory),
+                "*.mp3;*.wav;*.flac;*.ogg;*.aiff;*.m4a");
+            juce::Component::SafePointer<Mp3PlayerComponent> safeThis(this);
+            fileChooser->launchAsync(
+                juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                [safeThis](const juce::FileChooser& fc) {
+                    if (!safeThis) return;
+                    auto file = fc.getResult();
+                    if (file.existsAsFile()) {
+                        safeThis->processor.setBoundTrackPath(file.getFullPathName());
+                        safeThis->processor.loadFileToDeck(0, file, false);
+                        safeThis->updateBackingTrackTimerUI();
+                        safeThis->repaint();
+                    }
+                });
+        };
+        addChildComponent(btLoadBtn);
+
+        btPlayBtn.setButtonText("PLAY");
+        Fanfare::setButtonRole(btPlayBtn, Fanfare::ButtonRole::Primary);
+        btPlayBtn.onClick = [this] { processor.play(); updateBackingTrackTimerUI(); };
+        addChildComponent(btPlayBtn);
+
+        btPauseBtn.setButtonText("PAUSE");
+        Fanfare::setButtonRole(btPauseBtn, Fanfare::ButtonRole::Standard);
+        btPauseBtn.onClick = [this] { processor.pause(); updateBackingTrackTimerUI(); };
+        addChildComponent(btPauseBtn);
+
+        btFadeStopBtn.setButtonText("FADE STOP");
+        Fanfare::setButtonRole(btFadeStopBtn, Fanfare::ButtonRole::Standard);
+        btFadeStopBtn.onClick = [this] { processor.stopWithFadeOut(); updateBackingTrackTimerUI(); };
+        addChildComponent(btFadeStopBtn);
+
+        btStopBtn.setButtonText("STOP");
+        Fanfare::setButtonRole(btStopBtn, Fanfare::ButtonRole::Danger);
+        btStopBtn.onClick = [this] { processor.stopAndRewind(); updateBackingTrackTimerUI(); };
+        addChildComponent(btStopBtn);
+
+        btPitchDownBtn.setButtonText("-1 st");
+        Fanfare::setButtonRole(btPitchDownBtn, Fanfare::ButtonRole::Standard);
+        btPitchDownBtn.onClick = [this] {
+            processor.setPitchSemitones(processor.getPitchSemitones() - 1);
+            updateBackingTrackTimerUI();
+        };
+        addChildComponent(btPitchDownBtn);
+
+        btPitchLabel.setText("KEY: 0 st", juce::dontSendNotification);
+        btPitchLabel.setJustificationType(juce::Justification::centred);
+        btPitchLabel.setFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::bold));
+        addChildComponent(btPitchLabel);
+
+        btPitchUpBtn.setButtonText("+1 st");
+        Fanfare::setButtonRole(btPitchUpBtn, Fanfare::ButtonRole::Standard);
+        btPitchUpBtn.onClick = [this] {
+            processor.setPitchSemitones(processor.getPitchSemitones() + 1);
+            updateBackingTrackTimerUI();
+        };
+        addChildComponent(btPitchUpBtn);
+
+        btCountInBtn.setButtonText("COUNT-IN: OFF");
+        btCountInBtn.onClick = [this] {
+            int next = (processor.getCountInBars() + 1) % 3;
+            processor.setCountInBars(next);
+            updateBackingTrackTimerUI();
+        };
+        addChildComponent(btCountInBtn);
+
+        btSplitBtn.setButtonText("ROUTING: STEREO");
+        btSplitBtn.onClick = [this] {
+            int next = ((int)processor.getSplitRouting() + 1) % 3;
+            processor.setSplitRouting((Mp3PlayerProcessor::SplitRouting)next);
+            updateBackingTrackTimerUI();
+        };
+        addChildComponent(btSplitBtn);
+
+        btQuantizeBtn.setButtonText("QUANTIZE: BAR");
+        btQuantizeBtn.onClick = [this] {
+            processor.setQuantizeMarkers(!processor.isQuantizeMarkers());
+            updateBackingTrackTimerUI();
+        };
+        addChildComponent(btQuantizeBtn);
+
+        btAddMarkerBtn.setButtonText("+ MARKER");
+        Fanfare::setButtonRole(btAddMarkerBtn, Fanfare::ButtonRole::Primary);
+        btAddMarkerBtn.onClick = [this] {
+            static const char* defaultNames[] = { "Intro", "Verse 1", "Chorus 1", "Verse 2", "Bridge", "Solo", "Vamp", "Outro" };
+            auto existing = processor.getSectionMarkers();
+            int idx = juce::jmin(7, (int)existing.size());
+            processor.addSectionMarkerAtPlayhead(defaultNames[idx]);
+            updateBackingTrackTimerUI();
+            repaint();
+        };
+        addChildComponent(btAddMarkerBtn);
+
+        btClearMarkersBtn.setButtonText("CLR MARKERS");
+        btClearMarkersBtn.onClick = [this] {
+            processor.setSectionMarkers({});
+            updateBackingTrackTimerUI();
+            repaint();
+        };
+        addChildComponent(btClearMarkersBtn);
+
+        btLoopSectionBtn.setButtonText("LOOP SEC: OFF");
+        btLoopSectionBtn.onClick = [this] {
+            if (processor.getLoopSectionIndex() >= 0) {
+                processor.setLoopSection(-1);
+            } else {
+                auto mks = processor.getSectionMarkers();
+                double pos = processor.getDeckPosition(0);
+                int cur = -1;
+                for (int i = 0; i < (int)mks.size(); ++i) {
+                    if (mks[(size_t)i].timeSeconds <= pos + 0.25) cur = i;
+                }
+                if (cur >= 0) processor.setLoopSection(cur);
+            }
+            updateBackingTrackTimerUI();
+            repaint();
+        };
+        addChildComponent(btLoopSectionBtn);
+
+        for (int i = 0; i < 8; ++i) {
+            auto mb = std::make_unique<juce::TextButton>();
+            mb->onClick = [this, i] {
+                if (juce::ModifierKeys::currentModifiers.isShiftDown())
+                    processor.setLoopSection(i);
+                else
+                    processor.jumpToMarker(i);
+                updateBackingTrackTimerUI();
+                repaint();
+            };
+            addChildComponent(*mb);
+            btMarkerButtons.push_back(std::move(mb));
+        }
+
+        updateModeVisibility();
+    }
+
+    void updateModeVisibility() {
+        const bool isBacking = (processor.getPlayerMode() == Mp3PlayerProcessor::PlayerMode::BackingTrack);
+        Fanfare::setButtonRole(modeDjBtn, isBacking ? Fanfare::ButtonRole::Standard : Fanfare::ButtonRole::Primary);
+        Fanfare::setButtonRole(modeBackingBtn, isBacking ? Fanfare::ButtonRole::Primary : Fanfare::ButtonRole::Standard);
+
+        for (auto& b : bankButtons) b->setVisible(!isBacking);
+        for (auto* c : std::initializer_list<juce::Component*>{
+                &deckALabel, &deckABpmLabel, &deckALoadBtn, &deckATrackLabel, &deckATimeLabel, &deckAPosSlider,
+                &deckASetInBtn, &deckASetOutBtn, &deckAClrCueBtn, &deckAPlayBtn, &deckAPauseBtn, &deckAStopBtn, &deckASyncBtn,
+                &deckBLabel, &deckBBpmLabel, &deckBLoadBtn, &deckBTrackLabel, &deckBTimeLabel, &deckBPosSlider,
+                &deckBSetInBtn, &deckBSetOutBtn, &deckBClrCueBtn, &deckBPlayBtn, &deckBPauseBtn, &deckBStopBtn, &deckBSyncBtn,
+                &fadeToABtn, &crossfaderSlider, &fadeToBBtn, &syncModeBtn, &beatSyncBtn, &autoDjBtn, &crossfadeBtn,
+                &listBox, &addFilesBtn, &addFolderBtn, &moveUpBtn, &moveDownBtn, &smartArrangeBtn, &grabYoutubeBtn,
+                &loadToDeckABtn, &loadToDeckBBtn, &removeBtn, &clearBtn, &savePlaylistBtn, &loadPlaylistBtn, &exportBtn }) {
+            c->setVisible(!isBacking);
+        }
+
+        for (auto* c : std::initializer_list<juce::Component*>{
+                &btTrackLabel, &btRemainingLabel, &btBpmLabel, &btLoadBtn,
+                &btPlayBtn, &btPauseBtn, &btFadeStopBtn, &btStopBtn,
+                &btPitchDownBtn, &btPitchLabel, &btPitchUpBtn,
+                &btCountInBtn, &btSplitBtn, &btQuantizeBtn,
+                &btAddMarkerBtn, &btClearMarkersBtn, &btLoopSectionBtn }) {
+            c->setVisible(isBacking);
+        }
+        for (auto& mb : btMarkerButtons) mb->setVisible(isBacking);
+
+        resized();
+        repaint();
+    }
+
+    void layoutBackingTrackMode(juce::Rectangle<int> area) {
+        area.removeFromTop(8);
+        auto faderCol = area.removeFromRight(56);
+        volLabel.setBounds(faderCol.removeFromTop(18));
+        levelerBtn.setBounds(faderCol.removeFromTop(22));
+        faderCol.removeFromTop(4);
+        levelerMeter.setBounds(faderCol.removeFromTop(50));
+        faderCol.removeFromTop(6);
+        volSlider.setBounds(faderCol);
+
+        area.removeFromRight(10);
+
+        btHeroBounds = area.removeFromTop(210);
+        auto inner = btHeroBounds.reduced(12);
+
+        auto topInfo = inner.removeFromTop(36);
+        btRemainingLabel.setBounds(topInfo.removeFromRight(140));
+        btLoadBtn.setBounds(topInfo.removeFromRight(115).reduced(4, 3));
+        btTrackLabel.setBounds(topInfo);
+
+        auto subInfo = inner.removeFromTop(20);
+        btBpmLabel.setBounds(subInfo);
+        inner.removeFromTop(6);
+
+        btTimelineBounds = inner.removeFromTop(54);
+        inner.removeFromTop(10);
+
+        auto transport = inner.removeFromTop(34);
+        int tw = transport.getWidth() / 4;
+        btPlayBtn.setBounds(transport.removeFromLeft(tw).reduced(3, 0));
+        btPauseBtn.setBounds(transport.removeFromLeft(tw).reduced(3, 0));
+        btFadeStopBtn.setBounds(transport.removeFromLeft(tw).reduced(3, 0));
+        btStopBtn.setBounds(transport.reduced(3, 0));
+
+        inner.removeFromTop(8);
+        auto opts = inner.removeFromTop(26);
+        btPitchDownBtn.setBounds(opts.removeFromLeft(52).reduced(2, 0));
+        btPitchLabel.setBounds(opts.removeFromLeft(78));
+        btPitchUpBtn.setBounds(opts.removeFromLeft(52).reduced(2, 0));
+        opts.removeFromLeft(10);
+        int remW = opts.getWidth() / 3;
+        btCountInBtn.setBounds(opts.removeFromLeft(remW).reduced(2, 0));
+        btSplitBtn.setBounds(opts.removeFromLeft(remW).reduced(2, 0));
+        btQuantizeBtn.setBounds(opts.reduced(2, 0));
+
+        area.removeFromTop(10);
+        auto mkCtrlRow = area.removeFromTop(28);
+        int cw = mkCtrlRow.getWidth() / 3;
+        btAddMarkerBtn.setBounds(mkCtrlRow.removeFromLeft(cw).reduced(2, 0));
+        btLoopSectionBtn.setBounds(mkCtrlRow.removeFromLeft(cw).reduced(2, 0));
+        btClearMarkersBtn.setBounds(mkCtrlRow.reduced(2, 0));
+
+        area.removeFromTop(8);
+        auto row1 = area.removeFromTop(38);
+        int mw = row1.getWidth() / 4;
+        for (int i = 0; i < 4; ++i)
+            btMarkerButtons[i]->setBounds(row1.removeFromLeft(mw).reduced(3, 2));
+        area.removeFromTop(4);
+        auto row2 = area.removeFromTop(38);
+        int mw2 = row2.getWidth() / 4;
+        for (int i = 4; i < 8; ++i)
+            btMarkerButtons[i]->setBounds(row2.removeFromLeft(mw2).reduced(3, 2));
+    }
+
+    void updateBackingTrackTimerUI() {
+        bool loaded = processor.isDeckLoaded(0);
+        bool playing = processor.isDeckPlaying(0);
+        bool counting = processor.isCountingIn();
+        double pos = processor.getDeckPosition(0);
+        double len = processor.getDeckLength(0);
+        double rem = juce::jmax(0.0, len - pos);
+
+        btTrackLabel.setText(loaded ? processor.getDeckATrack().title : "No backing track bound to this song", juce::dontSendNotification);
+        btRemainingLabel.setText(counting ? "COUNT..." : ("-" + formatTime(rem)), juce::dontSendNotification);
+
+        float bpm = processor.getDeckBpm(0);
+        btBpmLabel.setText(bpm > 0.0f ? (juce::String(bpm, 1) + " BPM   //   Total " + formatTime(len)) : ("Total " + formatTime(len)),
+                           juce::dontSendNotification);
+
+        int st = processor.getPitchSemitones();
+        btPitchLabel.setText("KEY: " + (st > 0 ? ("+" + juce::String(st)) : juce::String(st)) + " st", juce::dontSendNotification);
+
+        int ci = processor.getCountInBars();
+        btCountInBtn.setButtonText(ci == 0 ? "COUNT-IN: OFF" : ("COUNT-IN: " + juce::String(ci) + " BAR" + (ci > 1 ? "S" : "")));
+
+        auto sp = processor.getSplitRouting();
+        btSplitBtn.setButtonText(sp == Mp3PlayerProcessor::SplitRouting::Stereo ? "ROUTING: STEREO"
+            : (sp == Mp3PlayerProcessor::SplitRouting::LeftFohRightIem ? "SPLIT: L=FOH R=IEM" : "SPLIT: R=FOH L=IEM"));
+
+        btQuantizeBtn.setButtonText(processor.isQuantizeMarkers() ? "QUANTIZE: BAR" : "QUANTIZE: OFF");
+
+        int loopIdx = processor.getLoopSectionIndex();
+        int qIdx = processor.getQueuedMarkerIndex();
+        auto markers = processor.getSectionMarkers();
+        btLoopSectionBtn.setButtonText(loopIdx >= 0 && loopIdx < (int)markers.size()
+            ? ("LOOP: " + markers[(size_t)loopIdx].name)
+            : "LOOP SEC: OFF");
+        Fanfare::setButtonRole(btLoopSectionBtn, loopIdx >= 0 ? Fanfare::ButtonRole::Primary : Fanfare::ButtonRole::Standard);
+
+        for (int i = 0; i < 8; ++i) {
+            if (i < (int)markers.size()) {
+                btMarkerButtons[i]->setEnabled(true);
+                btMarkerButtons[i]->setButtonText(markers[(size_t)i].name + " (" + formatTime(markers[(size_t)i].timeSeconds) + ")");
+                bool active = (i == loopIdx || i == qIdx);
+                Fanfare::setButtonRole(*btMarkerButtons[i], active ? Fanfare::ButtonRole::Primary : Fanfare::ButtonRole::Standard);
+            } else {
+                btMarkerButtons[i]->setEnabled(false);
+                btMarkerButtons[i]->setButtonText("--");
+                Fanfare::setButtonRole(*btMarkerButtons[i], Fanfare::ButtonRole::Standard);
+            }
+        }
+
+        Fanfare::setButtonRole(btPlayBtn, (playing || counting) ? Fanfare::ButtonRole::Primary : Fanfare::ButtonRole::Standard);
+        if (playing) repaint();
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override {
+        scrubBackingTimeline(e);
+    }
+    void mouseDrag(const juce::MouseEvent& e) override {
+        scrubBackingTimeline(e);
+    }
+    void scrubBackingTimeline(const juce::MouseEvent& e) {
+        if (processor.getPlayerMode() != Mp3PlayerProcessor::PlayerMode::BackingTrack)
+            return;
+        if (!btTimelineBounds.contains(e.getPosition()))
+            return;
+        double len = processor.getDeckLength(0);
+        if (len <= 0.0) return;
+        double frac = juce::jlimit(0.0, 1.0, (double)(e.x - btTimelineBounds.getX()) / (double)btTimelineBounds.getWidth());
+        processor.setDeckPosition(0, frac * len);
+        repaint();
+    }
     std::vector<std::unique_ptr<BankButton>> bankButtons;
 
     // Deck A Components

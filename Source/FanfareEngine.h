@@ -40,6 +40,22 @@ inline void pinDllInMemory(const juce::String &path) {
 }
 #endif
 
+class FanfarePlayHead : public juce::AudioPlayHead {
+public:
+  juce::Optional<PositionInfo> getPosition() const override {
+    PositionInfo info;
+    info.setBpm(bpm.load(std::memory_order_relaxed));
+    info.setIsPlaying(playing.load(std::memory_order_relaxed));
+    info.setPpqPosition(ppqPosition.load(std::memory_order_relaxed));
+    info.setTimeSignature(TimeSignature{4, 4});
+    return info;
+  }
+
+  std::atomic<double> bpm{120.0};
+  std::atomic<bool> playing{true};
+  std::atomic<double> ppqPosition{0.0};
+};
+
 class FanfareEngine {
 public:
   // ========== KNOWN PLUGINS REGISTRY ==========
@@ -698,6 +714,32 @@ void processAudio(const float *const *inputData, int numInputs,
               midiOutputs[devIdx]->sendBlockOfMessagesNow(buf);
           }
         }
+
+        // Advance host AudioPlayHead PPQ and emit MIDI Clock Out (24 PPQN)
+        const double curBpm = juce::jlimit(30.0, 260.0, playHead.bpm.load(std::memory_order_relaxed));
+        const double sr = currentSampleRate > 8000.0 ? currentSampleRate : 44100.0;
+        const double ppqDelta = ((double)numSamples / sr) * (curBpm / 60.0);
+        const double prevPpq = playHead.ppqPosition.load(std::memory_order_relaxed);
+        playHead.ppqPosition.store(prevPpq + ppqDelta, std::memory_order_relaxed);
+
+        if (midiClockOutEnabled.load(std::memory_order_relaxed)) {
+          const int clkDev = midiClockOutDeviceIdx.load(std::memory_order_relaxed);
+          if (clkDev >= 0 && clkDev < (int)midiOutputs.size() && midiOutputs[clkDev]) {
+            clockOutScratch.clear();
+            const double ticksPerSample = (curBpm / 60.0) * 24.0 / sr;
+            double acc = midiClockOutPhase;
+            for (int sIdx = 0; sIdx < numSamples; ++sIdx) {
+              acc += ticksPerSample;
+              if (acc >= 1.0) {
+                acc -= 1.0;
+                clockOutScratch.addEvent(juce::MidiMessage::midiClock(), sIdx);
+              }
+            }
+            midiClockOutPhase = acc;
+            if (!clockOutScratch.isEmpty())
+              midiOutputs[clkDev]->sendBlockOfMessagesNow(clockOutScratch);
+          }
+        }
       }
     }
 
@@ -711,6 +753,13 @@ void processAudio(const float *const *inputData, int numInputs,
           outputData[iemOffCheck] != nullptr;
       iemClick.processIntoIem(iemBus, numSamples,
                               hasDedicatedIemOut ? nullptr : &fohBus);
+    }
+
+    // Backing Track Engine: route any split-stereo Click/Cue or Count-In
+    // strictly into iemBus (never FOH).
+    for (int i = 0; i < numActiveSlots; ++i) {
+      if (slots[i] != nullptr)
+        slots[i]->getMp3Player().copySplitIemTo(iemBus, numSamples);
     }
 
     // --- Master FX Processing ---
@@ -1190,7 +1239,88 @@ int getDefaultMidiChannel() const { return defaultMidiChannel.load(); }
 // Open (or reuse) a MIDI output device by identifier. Returns a stable index
   // into midiOutputs, or -1 on failure. Message-thread only.
   int getOrCreateMidiOutput(const juce::String &identifier);
-juce::String midiOutputNameForIdentifier(const juce::String &id) const;
+  juce::String midiOutputNameForIdentifier(const juce::String &id) const;
+
+  // --- MIDI Clock Sync & Host PlayHead ---
+  juce::AudioPlayHead *getPlayHead() { return &playHead; }
+  void setMasterBpm(double newBpm) {
+    double clamped = juce::jlimit(30.0, 260.0, newBpm);
+    playHead.bpm.store(clamped, std::memory_order_relaxed);
+    iemClick.setBpm((float)clamped);
+    for (auto &s : slots) {
+      if (s) s->getArpeggiator().bpm.store((float)clamped, std::memory_order_relaxed);
+    }
+  }
+  double getMasterBpm() const { return playHead.bpm.load(std::memory_order_relaxed); }
+  void setPlayHeadPlaying(bool on) { playHead.playing.store(on, std::memory_order_relaxed); }
+  void setMidiClockInEnabled(bool on) { midiClockInEnabled.store(on, std::memory_order_relaxed); }
+  bool isMidiClockInEnabled() const { return midiClockInEnabled.load(std::memory_order_relaxed); }
+  void setMidiClockOutEnabled(bool on) {
+    midiClockOutEnabled.store(on, std::memory_order_relaxed);
+    if (on) midiClockOutPhase = 0.0;
+  }
+  bool isMidiClockOutEnabled() const { return midiClockOutEnabled.load(std::memory_order_relaxed); }
+  void setMidiClockOutDevice(const juce::String &id) {
+    midiClockOutDeviceId = id;
+    int idx = id.isNotEmpty() ? getOrCreateMidiOutput(id) : -1;
+    midiClockOutDeviceIdx.store(idx, std::memory_order_relaxed);
+  }
+  juce::String getMidiClockOutDeviceId() const { return midiClockOutDeviceId; }
+
+  // --- Bidirectional MIDI Controller Feedback (LED / Motorized Fader Sync) ---
+  void setMidiFeedbackEnabled(bool on) {
+    midiFeedbackEnabled.store(on, std::memory_order_relaxed);
+    if (on) {
+      std::fill(lastFeedbackCC.begin(), lastFeedbackCC.end(), -1);
+      syncMidiFeedback(true);
+    }
+  }
+  bool isMidiFeedbackEnabled() const { return midiFeedbackEnabled.load(std::memory_order_relaxed); }
+  void setMidiFeedbackDevice(const juce::String &id) {
+    midiFeedbackDeviceId = id;
+    int idx = id.isNotEmpty() ? getOrCreateMidiOutput(id) : -1;
+    midiFeedbackDeviceIdx.store(idx, std::memory_order_relaxed);
+    if (idx >= 0) {
+      std::fill(lastFeedbackCC.begin(), lastFeedbackCC.end(), -1);
+      syncMidiFeedback(true);
+    }
+  }
+  juce::String getMidiFeedbackDeviceId() const { return midiFeedbackDeviceId; }
+  void setMidiFeedbackChannel(int ch) { midiFeedbackChannel.store(juce::jlimit(1, 16, ch), std::memory_order_relaxed); }
+  int getMidiFeedbackChannel() const { return midiFeedbackChannel.load(std::memory_order_relaxed); }
+
+  void syncMidiFeedback(bool forceAll = false) {
+    if (!midiFeedbackEnabled.load(std::memory_order_relaxed))
+      return;
+    const int devIdx = midiFeedbackDeviceIdx.load(std::memory_order_relaxed);
+    if (devIdx < 0)
+      return;
+
+    const int ch = juce::jlimit(1, 16, midiFeedbackChannel.load(std::memory_order_relaxed));
+    auto emitCC = [&](int cc, int val) {
+      if (cc < 0 || cc > 127) return;
+      int clamped = juce::jlimit(0, 127, val);
+      if (!forceAll && lastFeedbackCC[(size_t)cc] == clamped)
+        return;
+      lastFeedbackCC[(size_t)cc] = clamped;
+      juce::SpinLock::ScopedTryLockType mol(midiOutputLock);
+      if (mol.isLocked() && devIdx >= 0 && devIdx < (int)midiOutputs.size() && midiOutputs[devIdx]) {
+        midiOutputs[devIdx]->sendMessageNow(juce::MidiMessage::controllerEvent(ch, cc, clamped));
+      }
+    };
+
+    for (auto &s : slots) {
+      if (!s) continue;
+      if (s->getFohCC() >= 0)
+        emitCC(s->getFohCC(), juce::roundToInt(s->getFohLevel() * 127.0f));
+      if (s->getIemCC() >= 0)
+        emitCC(s->getIemCC(), juce::roundToInt(s->getIemLevel() * 127.0f));
+      if (s->getMuteCC() >= 0)
+        emitCC(s->getMuteCC(), s->isBypassed() ? 127 : 0);
+      if (s->getSwapCC() >= 0)
+        emitCC(s->getSwapCC(), s->isSoloed() ? 127 : 0);
+    }
+  }
 // Configure a chain slot to send MIDI OUT to a device (by identifier).
   // Message-thread only. Mutually exclusive with hosting a plugin.
   void setSlotChainMidiOut(int slotIdx, int chainIdx,
@@ -1423,8 +1553,22 @@ mutable juce::CriticalSection lock;
   // the audio thread reads midiOutputs[idx] under a try-lock so an opening
   // device can never corrupt/block playback.
   juce::SpinLock midiOutputLock;
-std::vector<std::unique_ptr<juce::MidiOutput>> midiOutputs;
-std::map<juce::String, int> midiOutputIndexById;
+  std::vector<std::unique_ptr<juce::MidiOutput>> midiOutputs;
+  std::map<juce::String, int> midiOutputIndexById;
+
+  FanfarePlayHead playHead;
+  std::atomic<bool> midiClockInEnabled{false};
+  std::atomic<bool> midiClockOutEnabled{false};
+  std::atomic<int> midiClockOutDeviceIdx{-1};
+  juce::String midiClockOutDeviceId;
+  double midiClockOutPhase = 0.0;
+  juce::MidiBuffer clockOutScratch;
+
+  std::atomic<bool> midiFeedbackEnabled{false};
+  std::atomic<int> midiFeedbackDeviceIdx{-1};
+  juce::String midiFeedbackDeviceId;
+  std::atomic<int> midiFeedbackChannel{1};
+  std::array<int, 128> lastFeedbackCC{};
 #ifdef _WIN32
 HMODULE avrtModule = nullptr;
 typedef HANDLE(WINAPI * PAvSetMmThreadCharacteristicsW)(LPCWSTR, LPDWORD);

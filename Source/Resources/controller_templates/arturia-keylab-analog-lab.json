@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "id": "arturia-keylab-analog-lab",
+ "make": "Arturia",
+ "model": "KeyLab (MkI / MkII / Mk3)",
+ "kind": "controller",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "keylab"
+  ]
+ },
+ "mode": "Analog Lab / V Collection Bank 1",
+ "notes": "Consistent across KeyLab MkI/MkII/Mk3 Analog Lab mode: Master Vol = CC 7, Macros 1-4 = CC 74/71/76/77, FX Knobs 5-8 = CC 93/18/19/16, Faders 1-9 = CC 73/75/79/72/80/81/82/83/85.",
+ "controls": [
+  { "name": "Mod wheel", "type": "wheel", "cc": 1 },
+  { "name": "Master volume", "type": "encoder", "cc": 7 },
+  { "name": "Sustain pedal", "type": "pedal", "cc": 64 },
+  { "name": "Knob 1 (Cutoff)", "type": "knob", "cc": 74 },
+  { "name": "Knob 2 (Resonance)", "type": "knob", "cc": 71 },
+  { "name": "Knob 3 (Vib Rate)", "type": "knob", "cc": 76 },
+  { "name": "Knob 4 (Vib Depth)", "type": "knob", "cc": 77 },
+  { "name": "Knob 5 (FX A)", "type": "knob", "cc": 93 },
+  { "name": "Knob 6 (FX B)", "type": "knob", "cc": 18 },
+  { "name": "Knob 7 (Delay)", "type": "knob", "cc": 19 },
+  { "name": "Knob 8 (Reverb)", "type": "knob", "cc": 16 },
+  { "name": "Fader 1", "type": "fader", "cc": 73 },
+  { "name": "Fader 2", "type": "fader", "cc": 75 },
+  { "name": "Fader 3", "type": "fader", "cc": 79 },
+  { "name": "Fader 4", "type": "fader", "cc": 72 },
+  { "name": "Fader 5", "type": "fader", "cc": 80 },
+  { "name": "Fader 6", "type": "fader", "cc": 81 },
+  { "name": "Fader 7", "type": "fader", "cc": 82 },
+  { "name": "Fader 8", "type": "fader", "cc": 83 },
+  { "name": "Fader 9", "type": "fader", "cc": 85 }
+ ],
+ "drawbars9": [73, 75, 79, 72, 80, 81, 82, 83, 85],
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Arturia KeyLab Analog Lab & V Collection MIDI CC Reference",
+   "url": "https://forum.arturia.com/t/midi-ccs-used-by-keylab-with-v-collection-and-analog-lab/5901"
+  }
+ ]
+}

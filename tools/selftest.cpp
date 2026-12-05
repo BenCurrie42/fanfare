@@ -982,7 +982,7 @@ void runEvaluationRegressionTests(CheckFn&& check) {
     // ControllerTemplateLibrary: embedded count, non-CC filtering, fullName, CK88 drawbar row
     {
         const auto& templates = Fanfare::ControllerTemplateLibrary::all();
-        check(templates.size() >= 65, "Templates: all 65 CC-carrying embedded controller templates load");
+        check(templates.size() >= 75, "Templates: all 75 CC-carrying embedded controller templates load");
         bool foundCk = false;
         bool nordNoDup = false;
         bool padGridNoZeroCc = true;

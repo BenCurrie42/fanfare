@@ -2955,3 +2955,29 @@ void RackSlotComponent::showChannelSetupDrawer(juce::Component *anchor) {
   juce::CallOutBox::launchAsynchronously(std::move(comp), anchorRect,
                                          anchor ? anchor->getTopLevelComponent() : nullptr);
 }
+
+juce::Rectangle<int> RackSlotComponent::getLayersStackBounds() const {
+  return studioStackBounds;
+}
+
+juce::Rectangle<int> RackSlotComponent::getDynButtonBounds() const {
+  return customizeButton.getBounds();
+}
+
+juce::Rectangle<int> RackSlotComponent::getMp3ButtonBounds() const {
+  return mp3Button.getBounds();
+}
+
+juce::Rectangle<int> RackSlotComponent::getSamplerButtonBounds() const {
+  return samplerButton.getBounds();
+}
+
+juce::Rectangle<int> RackSlotComponent::getMidiModifierBounds() const {
+  return arpButton.getBounds();
+}
+
+juce::Rectangle<int> RackSlotComponent::getAudioIoBounds() const {
+  if (!studioInChipBounds.isEmpty() || !studioOutChipBounds.isEmpty())
+    return studioInChipBounds.getUnion(studioOutChipBounds);
+  return inputSelector.getBounds().getUnion(outputSelector.getBounds());
+}

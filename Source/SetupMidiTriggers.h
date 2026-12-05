@@ -16,6 +16,8 @@ struct SetupMidiTrigger {
 class SetupMidiTriggers {
 public:
     static constexpr const char* kClickToggleKey = "__fanfare_click_toggle__";
+    static constexpr const char* kPdfNextPageKey = "__fanfare_pdf_next_page__";
+    static constexpr const char* kPdfPrevPageKey = "__fanfare_pdf_prev_page__";
 
     static SetupMidiTriggers& getInstance() {
         static SetupMidiTriggers instance;

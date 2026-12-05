@@ -11,7 +11,7 @@
   ]
  },
  "mode": "MIDI control mode (panel CCs only sent when enabled)",
- "notes": "CC table is family-wide across CK61/CK73/CK88. Three organ drawbar rows, one per section: A = CC 18-26, B = CC 77-83 + 85-86 (CC 84 NOT used - Portamento Control), C = CC 111-119 (== YC lower row - shared Yamaha clonewheel DNA). Part volumes CC 12/27/87, sustain CC 64. Fanfare's seed row (77-83,85-86) == section B. Note: the manual PDF filename spells 'CK76'; product family is CK61/CK73/CK88.",
+ "notes": "CC table is family-wide across CK61/CK73/CK88. Three organ drawbar rows, one per section: A = CC 18-26, B = CC 77-83 + 85-86 (CC 84 NOT used - Portamento Control), C = CC 111-119 (== YC lower row - shared Yamaha clonewheel DNA). Part volumes CC 12/27/87, sustain CC 64. Panel knobs when Part B (organ) has focus: Delay depth 93, Delay time 92, Reverb 91, Effect depth 69, Effect rate 70, Drive depth 68, Envelope attack 28, Envelope release 29, Filter resonance 31, Filter cutoff 30. Fanfare's seed row (77-83,85-86) == section B.",
  "controls": [
   {
    "name": "SecA drawbar 1",
@@ -167,6 +167,56 @@
    "name": "Sustain pedal",
    "type": "pedal",
    "cc": 64
+  },
+  {
+   "name": "Delay depth (part B (organ))",
+   "type": "knob",
+   "cc": 93
+  },
+  {
+   "name": "Delay time (part B (organ))",
+   "type": "knob",
+   "cc": 92
+  },
+  {
+   "name": "Reverb (part B (organ))",
+   "type": "knob",
+   "cc": 91
+  },
+  {
+   "name": "Effect depth (part B (organ))",
+   "type": "knob",
+   "cc": 69
+  },
+  {
+   "name": "Effect rate (part B (organ))",
+   "type": "knob",
+   "cc": 70
+  },
+  {
+   "name": "Drive depth (part B (organ))",
+   "type": "knob",
+   "cc": 68
+  },
+  {
+   "name": "Envelope attack (part B (organ))",
+   "type": "knob",
+   "cc": 28
+  },
+  {
+   "name": "Envelope release (part B (organ))",
+   "type": "knob",
+   "cc": 29
+  },
+  {
+   "name": "Filter resonance (part B (organ))",
+   "type": "knob",
+   "cc": 31
+  },
+  {
+   "name": "Filter cutoff (part B (organ))",
+   "type": "knob",
+   "cc": 30
   }
  ],
  "drawbars9": [

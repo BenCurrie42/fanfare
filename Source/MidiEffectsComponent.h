@@ -8,6 +8,134 @@
 #include "ThemeManager.h"
 #include "RackSlot.h"
 
+class VelocityCurveGraph : public juce::Component,
+                           public juce::SettableTooltipClient {
+public:
+    explicit VelocityCurveGraph(RackSlot& s) : slot(s) {
+        setRepaintsOnMouseActivity(true);
+        setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
+        setTooltip("Drag up/down to bow velocity curve. Drag left/right edges for Min/Max velocity. Double-click to reset.");
+    }
+
+    void paint(juce::Graphics& g) override {
+        auto r = getLocalBounds().toFloat().reduced(2.0f);
+        g.setColour(ThemeManager::get(Theme::Role::sunken));
+        g.fillRoundedRectangle(r, 4.0f);
+        g.setColour(ThemeManager::get(Theme::Role::border));
+        g.drawRoundedRectangle(r, 4.0f, 1.0f);
+
+        auto plot = r.reduced(6.0f, 6.0f);
+        // Subtle 4x4 grid
+        g.setColour(juce::Colours::white.withAlpha(0.06f));
+        for (int i = 1; i < 4; ++i) {
+            float gx = plot.getX() + plot.getWidth() * (i / 4.0f);
+            float gy = plot.getY() + plot.getHeight() * (i / 4.0f);
+            g.drawVerticalLine((int)gx, plot.getY(), plot.getBottom());
+            g.drawHorizontalLine((int)gy, plot.getX(), plot.getRight());
+        }
+
+        // Linear reference diagonal
+        g.setColour(juce::Colours::white.withAlpha(0.14f));
+        g.drawLine(plot.getX(), plot.getBottom(), plot.getRight(), plot.getY(), 1.0f);
+
+        const float curve = slot.getVelocityCurve();
+        const int vMin = slot.getVelocityMin();
+        const int vMax = juce::jmax(vMin, slot.getVelocityMax());
+        const float expVal = std::pow(2.5f, -juce::jlimit(-1.0f, 1.0f, curve));
+
+        juce::Path p;
+        juce::Path fillP;
+        const int steps = 40;
+        for (int i = 0; i <= steps; ++i) {
+            float x = (float)i / (float)steps;
+            float yNorm = std::pow(x, expVal);
+            float outNorm = ((float)vMin + yNorm * (float)(vMax - vMin)) / 127.0f;
+            float px = plot.getX() + x * plot.getWidth();
+            float py = plot.getBottom() - outNorm * plot.getHeight();
+            if (i == 0) {
+                p.startNewSubPath(px, py);
+                fillP.startNewSubPath(px, plot.getBottom());
+                fillP.lineTo(px, py);
+            } else {
+                p.lineTo(px, py);
+                fillP.lineTo(px, py);
+            }
+        }
+        fillP.lineTo(plot.getRight(), plot.getBottom());
+        fillP.closeSubPath();
+
+        auto accent = ThemeManager::get(Theme::Role::accent);
+        g.setColour(accent.withAlpha(0.15f));
+        g.fillPath(fillP);
+        g.setColour(accent);
+        g.strokePath(p, juce::PathStrokeType(2.2f));
+
+        // Center bow handle dot + Min/Max dots
+        float midOut = ((float)vMin + std::pow(0.5f, expVal) * (float)(vMax - vMin)) / 127.0f;
+        float mx = plot.getCentreX();
+        float my = plot.getBottom() - midOut * plot.getHeight();
+        g.setColour(juce::Colours::white);
+        g.fillEllipse(mx - 4.0f, my - 4.0f, 8.0f, 8.0f);
+        g.setColour(accent);
+        g.drawEllipse(mx - 4.0f, my - 4.0f, 8.0f, 8.0f, 1.5f);
+
+        float minY = plot.getBottom() - ((float)vMin / 127.0f) * plot.getHeight();
+        float maxY = plot.getBottom() - ((float)vMax / 127.0f) * plot.getHeight();
+        g.setColour(ThemeManager::get(Theme::Role::iem));
+        g.fillEllipse(plot.getX() - 3.0f, minY - 3.0f, 6.0f, 6.0f);
+        g.fillEllipse(plot.getRight() - 3.0f, maxY - 3.0f, 6.0f, 6.0f);
+
+        g.setColour(ThemeManager::get(Theme::Role::textDim));
+        g.setFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 10.0f, juce::Font::plain));
+        juce::String label = (std::abs(curve) < 0.02f ? "LIN" : (curve > 0.0f ? ("+" + juce::String(curve, 2)) : juce::String(curve, 2)))
+                           + "  [" + juce::String(vMin) + ".." + juce::String(vMax) + "]";
+        g.drawText(label, plot.reduced(2.0f), juce::Justification::topLeft, false);
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override {
+        float w = (float)getWidth();
+        if (e.x < w * 0.14f) dragMode = 1;
+        else if (e.x > w * 0.86f) dragMode = 2;
+        else dragMode = 0;
+        dragStartY = (float)e.y;
+        dragStartCurve = slot.getVelocityCurve();
+        dragStartMin = slot.getVelocityMin();
+        dragStartMax = slot.getVelocityMax();
+    }
+
+    void mouseDrag(const juce::MouseEvent& e) override {
+        float h = juce::jmax(20.0f, (float)getHeight() - 16.0f);
+        if (dragMode == 1) {
+            int delta = juce::roundToInt(((dragStartY - (float)e.y) / h) * 126.0f);
+            int nv = juce::jlimit(1, slot.getVelocityMax(), dragStartMin + delta);
+            slot.setVelocityMin(nv);
+        } else if (dragMode == 2) {
+            int delta = juce::roundToInt(((dragStartY - (float)e.y) / h) * 126.0f);
+            int nv = juce::jlimit(slot.getVelocityMin(), 127, dragStartMax + delta);
+            slot.setVelocityMax(nv);
+        } else {
+            float nc = juce::jlimit(-1.0f, 1.0f, dragStartCurve + ((dragStartY - (float)e.y) / (h * 0.45f)));
+            slot.setVelocityCurve(nc);
+        }
+        repaint();
+    }
+
+    void mouseDoubleClick(const juce::MouseEvent&) override {
+        slot.setVelocityCurve(0.0f);
+        slot.setVelocityMin(1);
+        slot.setVelocityMax(127);
+        repaint();
+    }
+
+private:
+    RackSlot& slot;
+    int dragMode = 0;
+    float dragStartY = 0.0f;
+    float dragStartCurve = 0.0f;
+    int dragStartMin = 1;
+    int dragStartMax = 127;
+};
+
 class MidiEffectsComponent : public juce::Component,
                               public juce::Label::Listener {
 public:
@@ -20,7 +148,8 @@ public:
           transposeDownBtn(juce::translate("Transpose Down"), 0.25f, ThemeManager::get(Theme::Role::accent)),
           transposeUpBtn(juce::translate("Transpose Up"), 0.75f, ThemeManager::get(Theme::Role::accent)),
           arpBpmDownBtn(juce::translate("BPM Down"), 0.25f, ThemeManager::get(Theme::Role::foh)),
-          arpBpmUpBtn(juce::translate("BPM Up"), 0.75f, ThemeManager::get(Theme::Role::foh))
+          arpBpmUpBtn(juce::translate("BPM Up"), 0.75f, ThemeManager::get(Theme::Role::foh)),
+          velCurveGraph(slot)
     {
         auto styleEngraved = [](juce::Label& lbl, const juce::String& text, float pt = 12.5f) {
             lbl.setText(text, juce::dontSendNotification);
@@ -265,6 +394,37 @@ private:
         octInfo.setColour(juce::Label::textColourId, ThemeManager::get(Theme::Role::textDim));
         octInfo.setFont(juce::FontOptions(11.5f));
         addAndMakeVisible(octInfo);
+
+        velHeader.setText("VELOCITY CURVE & MIDI FILTERS", juce::dontSendNotification);
+        velHeader.setFont(juce::FontOptions("Barlow Condensed", 12.5f, juce::Font::bold));
+        velHeader.setColour(juce::Label::textColourId, ThemeManager::get(Theme::Role::engrave));
+        addAndMakeVisible(velHeader);
+        addAndMakeVisible(velCurveGraph);
+
+        auto setupFilterBtn = [this](juce::TextButton& b, const juce::String& txt,
+                                     bool initial, std::function<void(bool)> setter) {
+            b.setButtonText(txt);
+            b.setClickingTogglesState(true);
+            b.setToggleState(initial, juce::dontSendNotification);
+            Fanfare::setButtonRole(b, initial ? Fanfare::ButtonRole::Primary : Fanfare::ButtonRole::Standard);
+            b.onClick = [&b, setter] {
+                bool on = b.getToggleState();
+                setter(on);
+                Fanfare::setButtonRole(b, on ? Fanfare::ButtonRole::Primary : Fanfare::ButtonRole::Standard);
+                b.repaint();
+            };
+            addAndMakeVisible(b);
+        };
+        setupFilterBtn(fltSustainBtn, "SUSTAIN", slotRef.getAllowSustain(),
+                       [this](bool v) { slotRef.setAllowSustain(v); });
+        setupFilterBtn(fltModBtn, "MOD WHEEL", slotRef.getAllowModWheel(),
+                       [this](bool v) { slotRef.setAllowModWheel(v); });
+        setupFilterBtn(fltBendBtn, "PITCH BEND", slotRef.getAllowPitchBend(),
+                       [this](bool v) { slotRef.setAllowPitchBend(v); });
+        setupFilterBtn(fltAtBtn, "AFTERTOUCH", slotRef.getAllowAftertouch(),
+                       [this](bool v) { slotRef.setAllowAftertouch(v); });
+        setupFilterBtn(fltPcBtn, "PGM CHG", slotRef.getAllowProgramChange(),
+                       [this](bool v) { slotRef.setAllowProgramChange(v); });
     }
 
 public:
@@ -276,7 +436,8 @@ public:
         // Divider between Transpose row and Arp/Octaver columns
         g.setColour(ThemeManager::get(Theme::Role::hairline));
         g.drawHorizontalLine(92, 12.0f, (float)getWidth() - 12.0f);
-        g.drawVerticalLine(getWidth() / 2, 98.0f, (float)getHeight() - 12.0f);
+        g.drawVerticalLine(getWidth() / 2, 98.0f, (float)getHeight() - 134.0f);
+        g.drawHorizontalLine((int)((float)getHeight() - 130.0f), 12.0f, (float)getWidth() - 12.0f);
     }
 
     void resized() override {
@@ -297,6 +458,9 @@ public:
         transposeValue.setBounds(transRow.removeFromRight(60));
         transposeSlider.setBounds(transRow.reduced(6, 8));
         area.removeFromTop(8);
+
+        auto velSection = area.removeFromBottom(118);
+        area.removeFromBottom(8);
 
         auto left = area.removeFromLeft(area.getWidth() / 2).reduced(6);
         auto right = area.reduced(6);
@@ -350,6 +514,20 @@ public:
         right.removeFromTop(4);
 
         octInfo.setBounds(right);
+
+        velHeader.setBounds(velSection.removeFromTop(20));
+        velSection.removeFromTop(4);
+        auto filterCol = velSection.removeFromRight(220).reduced(4, 0);
+        velCurveGraph.setBounds(velSection);
+
+        int fh = filterCol.getHeight() / 3;
+        auto fr1 = filterCol.removeFromTop(fh);
+        fltSustainBtn.setBounds(fr1.removeFromLeft(fr1.getWidth() / 2).reduced(2));
+        fltModBtn.setBounds(fr1.reduced(2));
+        auto fr2 = filterCol.removeFromTop(fh);
+        fltBendBtn.setBounds(fr2.removeFromLeft(fr2.getWidth() / 2).reduced(2));
+        fltAtBtn.setBounds(fr2.reduced(2));
+        fltPcBtn.setBounds(filterCol.reduced(2));
     }
 
 private:
@@ -380,6 +558,10 @@ private:
     juce::TextButton africaModeBtn{"AFRICA HARM"};
     juce::Label harmonyTargetLabel;
     juce::ComboBox harmonyTargetCombo;
+
+    juce::Label velHeader;
+    VelocityCurveGraph velCurveGraph;
+    juce::TextButton fltSustainBtn, fltModBtn, fltBendBtn, fltAtBtn, fltPcBtn;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MidiEffectsComponent)
 };

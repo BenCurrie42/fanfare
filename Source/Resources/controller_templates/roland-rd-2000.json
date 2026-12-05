@@ -1,0 +1,39 @@
+{
+ "schema": 1,
+ "id": "roland-rd-2000",
+ "make": "Roland",
+ "model": "RD-2000 / RD-2000 EX",
+ "kind": "controller",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "rd-?2000"
+  ]
+ },
+ "mode": "ASSIGN mode (press [ASSIGN] for knobs; [LEVEL] sends CC 7)",
+ "notes": "Mod Wheel 1 = CC 1. Knobs 1-8 send CC 14-21 when [ASSIGN] is active. Sliders send CC 7 when [LEVEL] is active.",
+ "controls": [
+  { "name": "Mod wheel 1", "type": "wheel", "cc": 1 },
+  { "name": "Knob 1", "type": "knob", "cc": 14 },
+  { "name": "Knob 2", "type": "knob", "cc": 15 },
+  { "name": "Knob 3", "type": "knob", "cc": 16 },
+  { "name": "Knob 4", "type": "knob", "cc": 17 },
+  { "name": "Knob 5", "type": "knob", "cc": 18 },
+  { "name": "Knob 6", "type": "knob", "cc": 19 },
+  { "name": "Knob 7", "type": "knob", "cc": 20 },
+  { "name": "Knob 8", "type": "knob", "cc": 21 },
+  { "name": "Zone Level", "type": "fader", "cc": 7 },
+  { "name": "Sustain pedal", "type": "pedal", "cc": 64 },
+  { "name": "Reverb send", "type": "knob", "cc": 91 },
+  { "name": "Chorus send", "type": "knob", "cc": 93 }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Roland RD-2000 Parameter Guide",
+   "url": "https://static.roland.com/assets/media/pdf/RD-2000_Parameter_Guide_eng01_W.pdf"
+  }
+ ]
+}

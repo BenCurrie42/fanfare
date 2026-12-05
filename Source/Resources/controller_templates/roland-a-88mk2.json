@@ -1,0 +1,30 @@
+{
+ "schema": 1,
+ "id": "roland-a-88mk2",
+ "make": "Roland",
+ "model": "A-88MKII",
+ "kind": "controller",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "a-?88\\s*mk\\s*(ii|2)"
+  ]
+ },
+ "mode": "Default",
+ "notes": "Pitch/Mod lever = CC 1, Damper = CC 64, Assignable buttons [S1] = CC 80, [S2] = CC 81.",
+ "controls": [
+  { "name": "Modulation", "type": "wheel", "cc": 1 },
+  { "name": "Sustain pedal", "type": "pedal", "cc": 64 },
+  { "name": "Button S1", "type": "button", "cc": 80 },
+  { "name": "Button S2", "type": "button", "cc": 81 }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Roland A-88MKII Owner's Manual",
+   "url": "https://www.roland.com/global/products/a-88mk2/"
+  }
+ ]
+}

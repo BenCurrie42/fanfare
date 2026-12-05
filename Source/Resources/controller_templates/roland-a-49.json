@@ -1,0 +1,29 @@
+{
+ "schema": 1,
+ "id": "roland-a-49",
+ "make": "Roland",
+ "model": "A-49",
+ "kind": "controller",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "a-?49\\b"
+  ]
+ },
+ "mode": "Default",
+ "notes": "Modulation = CC 1, Knob [C1] = CC 16 (GP 1), Hold/Damper = CC 64.",
+ "controls": [
+  { "name": "Modulation", "type": "wheel", "cc": 1 },
+  { "name": "Knob C1", "type": "knob", "cc": 16 },
+  { "name": "Sustain pedal", "type": "pedal", "cc": 64 }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Roland A-49 Owner's Manual",
+   "url": "https://static.roland.com/assets/media/pdf/A-49_eng10_W.pdf"
+  }
+ ]
+}

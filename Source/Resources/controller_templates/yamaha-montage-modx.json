@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "id": "yamaha-montage-modx",
+ "make": "Yamaha",
+ "model": "Montage / MODX / MODX+",
+ "kind": "controller",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "(montage|modx)"
+  ]
+ },
+ "mode": "Zone Master = ON (Utility > Settings > Advanced)",
+ "notes": "Assignable Knobs 1-8 = CC 17-24, Super Knob / FC2 = CC 95, Ribbon = CC 16, Assignable Func 1 = CC 86, FC1 Expression = CC 11, Sustain = CC 64.",
+ "controls": [
+  { "name": "Mod wheel", "type": "wheel", "cc": 1 },
+  { "name": "Expression (FC1)", "type": "pedal", "cc": 11 },
+  { "name": "Ribbon", "type": "slider", "cc": 16 },
+  { "name": "Assignable Knob 1", "type": "knob", "cc": 17 },
+  { "name": "Assignable Knob 2", "type": "knob", "cc": 18 },
+  { "name": "Assignable Knob 3", "type": "knob", "cc": 19 },
+  { "name": "Assignable Knob 4", "type": "knob", "cc": 20 },
+  { "name": "Assignable Knob 5", "type": "knob", "cc": 21 },
+  { "name": "Assignable Knob 6", "type": "knob", "cc": 22 },
+  { "name": "Assignable Knob 7", "type": "knob", "cc": 23 },
+  { "name": "Assignable Knob 8", "type": "knob", "cc": 24 },
+  { "name": "Sustain pedal", "type": "pedal", "cc": 64 },
+  { "name": "Assign Func 1 (AF1)", "type": "button", "cc": 86 },
+  { "name": "Super Knob / FC2", "type": "knob", "cc": 95 }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Yamaha Montage M Operation Manual & YamahaSynth Reference",
+   "url": "https://yamahasynth.com/community/montage-series-synthesizers/how-to-assign-various-ccs-to-the-faders-and-knobs-on-the-montage-and-save-it-as-a-preset/"
+  }
+ ]
+}

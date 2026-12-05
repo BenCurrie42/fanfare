@@ -93,6 +93,12 @@ public:
         buttons[Settings]->setBounds(0, by + rh, w, rh);
     }
 
+    juce::Rectangle<int> getItemBounds(Tool item) const {
+        return (item >= 0 && item < NumTools && buttons[item] != nullptr)
+                   ? buttons[item]->getBounds()
+                   : juce::Rectangle<int>{};
+    }
+
 private:
     static constexpr float rowHeight = 42.0f;
 

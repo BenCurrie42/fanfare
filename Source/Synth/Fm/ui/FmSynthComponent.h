@@ -57,9 +57,19 @@ public:
       return;
     }
     applyingHostBounds = true;
-    setBounds(computeOverlayBoundsForHost(host));
+    if (overlayDragger.userMoved && getWidth() > 0 && getHeight() > 0) {
+      auto target = computeOverlayBoundsForHost(host);
+      setBounds(getX(), getY(), target.getWidth(), target.getHeight());
+      Fanfare::OverlayDragger::clampToParent(*this);
+    } else {
+      setBounds(computeOverlayBoundsForHost(host));
+    }
     applyingHostBounds = false;
   }
+
+  void mouseDown(const juce::MouseEvent &e) override { overlayDragger.beginDrag(*this, e, 48); }
+  void mouseDrag(const juce::MouseEvent &e) override { overlayDragger.continueDrag(*this, e); }
+  void mouseUp(const juce::MouseEvent &) override { overlayDragger.endDrag(); }
 
   FmSynthComponent(RackSlot &slot, std::function<void()> onClose,
                    int chainIdx = 0)
@@ -836,6 +846,8 @@ private:
   juce::String focusedTelemetry;
   juce::String transientStatus;
   juce::String activeSysexBankTitle;
+
+  Fanfare::OverlayDragger overlayDragger;
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FmSynthComponent)
 };

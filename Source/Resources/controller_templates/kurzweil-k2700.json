@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "id": "kurzweil-k2700",
+ "make": "Kurzweil",
+ "model": "K2700",
+ "kind": "controller",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "k2700"
+  ]
+ },
+ "mode": "Multi #2046 K2700 Control (factory defaults)",
+ "notes": "Knobs 1-9 = CC 71, 73, 72, 79, 14, 17, 18, 3, 9. SW1a = Sustain (CC 64), SW1b/SW2a = Sostenuto (CC 66), SW2b = Soft (CC 67), CC1 = Expression (CC 11).",
+ "controls": [
+  { "name": "Mod wheel", "type": "wheel", "cc": 1 },
+  { "name": "Knob 1", "type": "knob", "cc": 71 },
+  { "name": "Knob 2", "type": "knob", "cc": 73 },
+  { "name": "Knob 3", "type": "knob", "cc": 72 },
+  { "name": "Knob 4", "type": "knob", "cc": 79 },
+  { "name": "Knob 5", "type": "knob", "cc": 14 },
+  { "name": "Knob 6", "type": "knob", "cc": 17 },
+  { "name": "Knob 7", "type": "knob", "cc": 18 },
+  { "name": "Knob 8", "type": "knob", "cc": 3 },
+  { "name": "Knob 9", "type": "knob", "cc": 9 },
+  { "name": "Expression (CC1)", "type": "pedal", "cc": 11 },
+  { "name": "Sustain (SW1a)", "type": "pedal", "cc": 64 },
+  { "name": "Sostenuto (SW1b/2a)", "type": "pedal", "cc": 66 },
+  { "name": "Soft (SW2b)", "type": "pedal", "cc": 67 }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Kurzweil K2700 Getting Started Guide & Omnisphere 3 Hardware Profile",
+   "url": "https://support.spectrasonics.net/manual/Omnisphere3HW/3/en/topic/setting-up-the-k2700"
+  }
+ ]
+}

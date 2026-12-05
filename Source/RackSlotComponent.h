@@ -99,6 +99,13 @@ public:
   void itemDropped(
       const juce::DragAndDropTarget::SourceDetails &details) override;
 
+  juce::Rectangle<int> getLayersStackBounds() const;
+  juce::Rectangle<int> getDynButtonBounds() const;
+  juce::Rectangle<int> getMp3ButtonBounds() const;
+  juce::Rectangle<int> getSamplerButtonBounds() const;
+  juce::Rectangle<int> getMidiModifierBounds() const;
+  juce::Rectangle<int> getAudioIoBounds() const;
+
 private:
   // Captures right-clicks on the three slot buttons to open the layer config.
   struct SlotBtnMouseListener : public juce::MouseListener {
@@ -198,7 +205,7 @@ private:
 
     std::function<void()> onRightClick;
 
-  private:
+private:
     int trackCount = 0;
     bool playing = false;
     bool compact = false;

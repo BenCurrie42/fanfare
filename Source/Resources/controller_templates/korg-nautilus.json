@@ -1,0 +1,31 @@
+{
+ "schema": 1,
+ "id": "korg-nautilus",
+ "make": "KORG",
+ "model": "Nautilus",
+ "kind": "controller",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "nautilus"
+  ]
+ },
+ "mode": "Default (Mod / SW1 / SW2 / Pedals)",
+ "notes": "Joystick Y+ = CC 1, SW1 = CC 80, SW2 = CC 81, Expression = CC 11, Damper = CC 64.",
+ "controls": [
+  { "name": "Joystick Y+ (Mod)", "type": "wheel", "cc": 1 },
+  { "name": "Expression pedal", "type": "pedal", "cc": 11 },
+  { "name": "Damper pedal", "type": "pedal", "cc": 64 },
+  { "name": "SW1 button", "type": "button", "cc": 80 },
+  { "name": "SW2 button", "type": "button", "cc": 81 }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "KORG NAUTILUS Operation Guide",
+   "url": "https://cdn.korg.com/us/support/download/files/3be3abd4881c4796add1ca32e39b6f94.pdf"
+  }
+ ]
+}

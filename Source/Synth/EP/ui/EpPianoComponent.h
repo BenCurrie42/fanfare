@@ -198,8 +198,17 @@ public:
     }
     const int w = juce::jmin(800, juce::jmax(360, host.getWidth() - 16));
     const int h = juce::jmin(520, juce::jmax(320, host.getHeight() - 16));
-    setBounds(host.withSizeKeepingCentre(w, h));
+    if (overlayDragger.userMoved) {
+      setBounds(getX(), getY(), w, h);
+      Fanfare::OverlayDragger::clampToParent(*this);
+    } else {
+      setBounds(host.withSizeKeepingCentre(w, h));
+    }
   }
+
+  void mouseDown(const juce::MouseEvent &e) override { overlayDragger.beginDrag(*this, e, 48); }
+  void mouseDrag(const juce::MouseEvent &e) override { overlayDragger.continueDrag(*this, e); }
+  void mouseUp(const juce::MouseEvent &) override { overlayDragger.endDrag(); }
 
   void paint(juce::Graphics &g) override {
     const bool isWurli = (proc.getMode() == EpPianoProcessor::Wurli);
@@ -738,4 +747,5 @@ private:
   std::array<juce::Slider, 14> knobs;
   std::array<juce::Label, 14> knobLabels;
   EpMiniKeyboard keyboard;
+  Fanfare::OverlayDragger overlayDragger;
 };

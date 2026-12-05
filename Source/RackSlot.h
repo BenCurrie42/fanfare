@@ -547,6 +547,7 @@ public:
     // internal MIDI handler (e.g. Blue3 drawbar CCs fighting [INV]).
     bool consumedParamCCs[128] = {};
     applyCCMappings(midiMessages, consumedParamCCs);
+    applyVelocityAndEventFilters(midiMessages);
 
     for (int i = 0; i < kMaxChainSlots; ++i) {
       if (chainIsPedalboard[i].load(std::memory_order_relaxed) &&
@@ -1575,6 +1576,8 @@ public:
 
     bool isInst = newPlugin ? newPlugin->getPluginDescription().isInstrument : false;
     chainIsInstrument[chainIndex].store(isInst);
+    if (newPlugin && hostPlayHead != nullptr)
+      newPlugin->setPlayHead(hostPlayHead);
 
     std::unique_ptr<juce::AudioPluginInstance> oldPlugin;
     {
@@ -1736,6 +1739,15 @@ public:
         return p->getName();
     }
     return "";
+  }
+
+  void setPlayHead(juce::AudioPlayHead *ph) {
+    hostPlayHead = ph;
+    juce::SpinLock::ScopedLockType sl(pluginLock);
+    for (auto &p : pluginChain) {
+      if (p)
+        p->setPlayHead(ph);
+    }
   }
 
   juce::AudioPluginInstance *getPluginInstance(int chainIndex) {
@@ -2342,6 +2354,63 @@ public:
   }
 
   // --- Midi Mapping ---
+  void applyVelocityAndEventFilters(juce::MidiBuffer &midiMessages) {
+    const float curve = velocityCurve.load(std::memory_order_relaxed);
+    const int vMin = juce::jlimit(1, 127, velocityMin.load(std::memory_order_relaxed));
+    const int vMax = juce::jlimit(vMin, 127, velocityMax.load(std::memory_order_relaxed));
+    const bool aSus = allowSustain.load(std::memory_order_relaxed);
+    const bool aMod = allowModWheel.load(std::memory_order_relaxed);
+    const bool aBend = allowPitchBend.load(std::memory_order_relaxed);
+    const bool aAt = allowAftertouch.load(std::memory_order_relaxed);
+    const bool aPc = allowProgramChange.load(std::memory_order_relaxed);
+
+    if (std::abs(curve) < 0.001f && vMin == 1 && vMax == 127 &&
+        aSus && aMod && aBend && aAt && aPc)
+      return;
+
+    const float expVal = std::pow(2.5f, -juce::jlimit(-1.0f, 1.0f, curve));
+    mixerCCScratch.clear();
+    for (const auto &meta : midiMessages) {
+      auto msg = meta.getMessage();
+      if (msg.isController()) {
+        int cc = msg.getControllerNumber();
+        if ((cc == 64 && !aSus) || (cc == 1 && !aMod))
+          continue;
+      } else if (msg.isPitchWheel() && !aBend) {
+        continue;
+      } else if ((msg.isAftertouch() || msg.isChannelPressure()) && !aAt) {
+        continue;
+      } else if (msg.isProgramChange() && !aPc) {
+        continue;
+      } else if (msg.isNoteOn()) {
+        float x = juce::jlimit(0.0f, 1.0f, (float)msg.getVelocity() / 127.0f);
+        float y = std::pow(x, expVal);
+        int outV = juce::jlimit(1, 127, juce::roundToInt((float)vMin + y * (float)(vMax - vMin)));
+        msg.setVelocity((float)outV / 127.0f);
+      }
+      mixerCCScratch.addEvent(msg, meta.samplePosition);
+    }
+    midiMessages.swapWith(mixerCCScratch);
+  }
+
+  void setVelocityCurve(float c) { velocityCurve.store(juce::jlimit(-1.0f, 1.0f, c), std::memory_order_relaxed); }
+  float getVelocityCurve() const { return velocityCurve.load(std::memory_order_relaxed); }
+  void setVelocityMin(int v) { velocityMin.store(juce::jlimit(1, 127, v), std::memory_order_relaxed); }
+  int getVelocityMin() const { return velocityMin.load(std::memory_order_relaxed); }
+  void setVelocityMax(int v) { velocityMax.store(juce::jlimit(1, 127, v), std::memory_order_relaxed); }
+  int getVelocityMax() const { return velocityMax.load(std::memory_order_relaxed); }
+
+  void setAllowSustain(bool b) { allowSustain.store(b, std::memory_order_relaxed); }
+  bool getAllowSustain() const { return allowSustain.load(std::memory_order_relaxed); }
+  void setAllowModWheel(bool b) { allowModWheel.store(b, std::memory_order_relaxed); }
+  bool getAllowModWheel() const { return allowModWheel.load(std::memory_order_relaxed); }
+  void setAllowPitchBend(bool b) { allowPitchBend.store(b, std::memory_order_relaxed); }
+  bool getAllowPitchBend() const { return allowPitchBend.load(std::memory_order_relaxed); }
+  void setAllowAftertouch(bool b) { allowAftertouch.store(b, std::memory_order_relaxed); }
+  bool getAllowAftertouch() const { return allowAftertouch.load(std::memory_order_relaxed); }
+  void setAllowProgramChange(bool b) { allowProgramChange.store(b, std::memory_order_relaxed); }
+  bool getAllowProgramChange() const { return allowProgramChange.load(std::memory_order_relaxed); }
+
   int getFohCC() const { return fohCC.load(); }
   void setFohCC(int cc) {
     fohCC.store(cc);
@@ -2398,6 +2467,7 @@ private:
   int iconIndex = 0; // ChannelIcon cast to int for persistence
   juce::Colour channelColor{0xff2a2a2a}; // Default zebra color (even slots)
   std::vector<std::unique_ptr<juce::AudioPluginInstance>> pluginChain;
+  juce::AudioPlayHead *hostPlayHead = nullptr;
   ChainSlotSettings chainSettings[kMaxChainSlots];
   std::atomic<int> visibleChainSlots{3};
   ChainMidiOut chainMidiOut[3];
@@ -2430,6 +2500,15 @@ private:
   std::atomic<int> iemCC{-1};   // CC for IEM level
   std::atomic<int> muteCC{-1};  // CC that toggles strip mute (press-edge)
   std::atomic<bool> muteCCArmed{false}; // mute press-edge detector (transient)
+
+  std::atomic<float> velocityCurve{0.0f};
+  std::atomic<int> velocityMin{1};
+  std::atomic<int> velocityMax{127};
+  std::atomic<bool> allowSustain{true};
+  std::atomic<bool> allowModWheel{true};
+  std::atomic<bool> allowPitchBend{true};
+  std::atomic<bool> allowAftertouch{true};
+  std::atomic<bool> allowProgramChange{true};
   std::atomic<int> swapCC{-1};  // CC that alternates swapA/swapB chain slots
   std::atomic<int> swapA{-1};   // first chain slot of the swap pair
   std::atomic<int> swapB{-1};   // second chain slot of the swap pair

@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "yamaha-reface-yc",
+ "make": "Yamaha",
+ "model": "Reface YC",
+ "kind": "controller",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "reface\\s*yc"
+  ]
+ },
+ "mode": "Organ drawbar panel (Data List defaults)",
+ "notes": "9 organ drawbars = CC 102-110, Rotary = CC 19, Perc On/Off = CC 77, Vib/Cho = CC 79, Wave = CC 80, Perc Harm = CC 112, Sustain = CC 64.",
+ "controls": [
+  { "name": "Drawbar 16'", "type": "slider", "cc": 102 },
+  { "name": "Drawbar 5-1/3'", "type": "slider", "cc": 103 },
+  { "name": "Drawbar 8'", "type": "slider", "cc": 104 },
+  { "name": "Drawbar 4'", "type": "slider", "cc": 105 },
+  { "name": "Drawbar 2-2/3'", "type": "slider", "cc": 106 },
+  { "name": "Drawbar 2'", "type": "slider", "cc": 107 },
+  { "name": "Drawbar 1-3/5'", "type": "slider", "cc": 108 },
+  { "name": "Drawbar 1-1/3'", "type": "slider", "cc": 109 },
+  { "name": "Drawbar 1'", "type": "slider", "cc": 110 },
+  { "name": "Rotary Speed", "type": "knob", "cc": 19 },
+  { "name": "Sustain pedal", "type": "pedal", "cc": 64 },
+  { "name": "Percussion On/Off", "type": "button", "cc": 77 },
+  { "name": "Vibrato / Chorus", "type": "knob", "cc": 79 },
+  { "name": "Organ Wave", "type": "knob", "cc": 80 },
+  { "name": "Percussion Harmonic", "type": "button", "cc": 112 }
+ ],
+ "drawbars9": [102, 103, 104, 105, 106, 107, 108, 109, 110],
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Yamaha Reface YC Data List CC Table",
+   "url": "http://sandsoftwaresound.net/tag/arturia-keylab-essential/"
+  }
+ ]
+}

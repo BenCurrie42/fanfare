@@ -280,9 +280,17 @@ MainComponent::MainComponent() {
 
 void MainComponent::onStartupSplashFinished() {
   // Triggered after the startup splash finishes fading out so the Welcome
-  // modal (or first-run scan prompt) never overlaps the splash screen.
+  // modal (or first-run onboarding) never overlaps the splash screen.
   if (reopenLastSongOnStartup())
     return;
+  if (!Fanfare::AppSettings::getInstance().getBool("onboardingCompleted",
+                                                   false) &&
+      Fanfare::RigLibrary::getSongsDirectory()
+          .findChildFiles(juce::File::findFiles, true, "*.json")
+          .isEmpty()) {
+    showOnboardingModal();
+    return;
+  }
   if (Fanfare::WelcomePrefs::getShowOnStartup()) {
     showWelcomeModal();
   } else if (!engine.hasEverScannedPlugins()) {
@@ -2149,7 +2157,7 @@ void MainComponent::resized() {
                                         juce::jmin(getHeight() - 28, 520));
   if (midiEffectsOverlay)
     midiEffectsOverlay->centreWithSize(juce::jmin(getWidth() - 28, 620),
-                                       juce::jmin(getHeight() - 28, 410));
+                                       juce::jmin(getHeight() - 28, 545));
   if (samplerOverlay)
     samplerOverlay->centreWithSize(juce::jmin(getWidth() - 28, 720),
                                    juce::jmin(getHeight() - 28, 600));
@@ -2182,6 +2190,10 @@ void MainComponent::resized() {
     stageRemoteOverlay->setBounds(getLocalBounds());
   if (welcomeOverlay)
     welcomeOverlay->setBounds(getLocalBounds());
+  if (onboardingOverlay)
+    onboardingOverlay->setBounds(getLocalBounds());
+  if (coachMarkOverlay)
+    coachMarkOverlay->setBounds(getLocalBounds());
   if (pluginManagerOverlay)
     pluginManagerOverlay->setBounds(getLocalBounds());
   if (pluginPickerOverlay)
@@ -2488,6 +2500,9 @@ void MainComponent::timerCallback() {
   // Update live performance clock
   auto now = juce::Time::getCurrentTime();
   clockLabel.setText(now.formatted("%I:%M:%S %p"), juce::dontSendNotification);
+
+  // Sync bidirectional MIDI feedback (motorized faders / LED rings / pads)
+  engine.syncMidiFeedback();
 
   // Sync IEM Click button state (auto-clears when a Count-In finishes)
   const bool clkOn = engine.getClickTrack().isEnabled();

@@ -354,12 +354,20 @@ public:
         }
 
         addAndMakeVisible(suggestBtn);
-        suggestBtn.setButtonText("Suggest a controller...");
+        suggestBtn.setButtonText("Request...");
         Fanfare::setButtonRole(suggestBtn, Fanfare::ButtonRole::Subtle);
         suggestBtn.setTooltip(
             "Keyboard not in the list? Tell the developer (sends maker/model "
             "over the internet; see the privacy policy).");
         suggestBtn.onClick = [this] { showSuggestDialog(); };
+
+        addAndMakeVisible(saveTemplateBtn);
+        saveTemplateBtn.setButtonText("Save as template...");
+        Fanfare::setButtonRole(saveTemplateBtn, Fanfare::ButtonRole::Standard);
+        saveTemplateBtn.setTooltip(
+            "Save your learned controls as a reusable template in the "
+            "Manufacturer -> Keyboard picker");
+        saveTemplateBtn.onClick = [this] { promptSaveAsTemplate(); };
 
         addAndMakeVisible(list);
         list.setModel(this);
@@ -429,12 +437,14 @@ public:
       hintLabel.setBounds(b.removeFromTop(20));
       b.removeFromTop(6);
       auto bottom = b.removeFromBottom(30);
-      saveBtn.setBounds(bottom.removeFromRight(90));
-      bottom.removeFromRight(8);
-      cancelBtn.setBounds(bottom.removeFromRight(90));
-      suggestBtn.setBounds(bottom.removeFromLeft(190));
-      bottom.removeFromLeft(8);
-      addBtn.setBounds(bottom.removeFromLeft(120));
+      saveBtn.setBounds(bottom.removeFromRight(80));
+      bottom.removeFromRight(6);
+      cancelBtn.setBounds(bottom.removeFromRight(80));
+      addBtn.setBounds(bottom.removeFromLeft(112));
+      bottom.removeFromLeft(6);
+      saveTemplateBtn.setBounds(bottom.removeFromLeft(146));
+      bottom.removeFromLeft(6);
+      suggestBtn.setBounds(bottom.removeFromLeft(88));
       b.removeFromBottom(8);
       list.setBounds(b);
     }
@@ -636,6 +646,122 @@ private:
                           juce::dontSendNotification);
     }
 
+    void promptSaveAsTemplate() {
+        auto* aw = new juce::AlertWindow(
+            "Save as reusable template",
+            "Save your learned CC map into your local template library so it "
+            "stays available in Manufacturer -> Keyboard forever.",
+            juce::MessageBoxIconType::NoIcon);
+        juce::String defaultMaker = "Custom";
+        if (makerList.getSelectedRow() >= 0 &&
+            makerList.getSelectedRow() < (int) makerNames.size()) {
+            defaultMaker = makerNames[(size_t) makerList.getSelectedRow()];
+        } else {
+            const auto raw = nameEditor.getText().trim();
+            if (raw.containsChar(' '))
+                defaultMaker = raw.upToFirstOccurrenceOf(" ", false, false);
+        }
+        juce::String defaultModel = nameEditor.getText().trim();
+        if (defaultModel.startsWithIgnoreCase(defaultMaker + " "))
+            defaultModel = defaultModel.substring(defaultMaker.length() + 1).trim();
+        if (defaultModel.isEmpty())
+            defaultModel = "My Controller";
+
+        aw->addTextEditor("maker", defaultMaker, "Manufacturer:");
+        aw->addTextEditor("model", defaultModel, "Keyboard / Model:");
+        aw->addButton("Save Template", 1, juce::KeyPress(juce::KeyPress::returnKey));
+        aw->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+
+        juce::Component::SafePointer<ControllerProfileEditor> safeThis(this);
+        aw->enterModalState(
+            true,
+            juce::ModalCallbackFunction::create([safeThis, aw](int res) {
+                if (res != 1 || safeThis == nullptr)
+                    return;
+                const juce::String maker = aw->getTextEditorContents("maker").trim();
+                const juce::String model = aw->getTextEditorContents("model").trim();
+                if (model.isEmpty())
+                    return;
+
+                auto slugify = [](const juce::String& s) {
+                    juce::String out;
+                    for (int i = 0; i < s.length(); ++i) {
+                        const auto ch = juce::CharacterFunctions::toLowerCase(s[i]);
+                        if (juce::CharacterFunctions::isLetterOrDigit(ch))
+                            out += ch;
+                        else if (!out.endsWithChar('-'))
+                            out += '-';
+                    }
+                    return out.trimCharactersAtEnd("-");
+                };
+                const juce::String id =
+                    slugify((maker.isNotEmpty() ? maker + "-" : juce::String()) + model);
+                if (id.isEmpty())
+                    return;
+
+                juce::DynamicObject::Ptr obj = new juce::DynamicObject();
+                obj->setProperty("schema", 1);
+                obj->setProperty("id", id);
+                obj->setProperty("make", maker.isNotEmpty() ? maker : juce::String("Custom"));
+                obj->setProperty("model", model);
+                obj->setProperty("kind", "controller");
+                obj->setProperty("mode", "User learned");
+                obj->setProperty("verified", true);
+                juce::Array<juce::var> arr;
+                for (const auto& c : safeThis->working) {
+                    if (c.name.trim().isEmpty() || c.cc < 0 || c.cc > 127)
+                        continue;
+                    juce::DynamicObject::Ptr co = new juce::DynamicObject();
+                    co->setProperty("name", c.name.trim());
+                    co->setProperty("type", "control");
+                    co->setProperty("cc", c.cc);
+                    arr.add(juce::var(co.get()));
+                }
+                obj->setProperty("controls", arr);
+                if (safeThis->pendingRowValid) {
+                    juce::Array<juce::var> row;
+                    for (int cc : safeThis->pendingRow)
+                        row.add(cc);
+                    obj->setProperty("drawbars9", row);
+                    obj->setProperty("drawbarRowName", safeThis->pendingRowName);
+                }
+
+                auto dir = ControllerTemplateLibrary::userTemplatesDirectory();
+                dir.createDirectory();
+                auto f = dir.getChildFile(id + ".json");
+                if (!f.replaceWithText(juce::JSON::toString(juce::var(obj.get()))))
+                    return;
+
+                ControllerTemplateLibrary::rescan();
+                safeThis->makerNames = ControllerTemplateLibrary::makers();
+                safeThis->makerList.updateContent();
+
+                const juce::String full =
+                    (maker.isNotEmpty() ? maker + " " : juce::String()) + model;
+                safeThis->nameEditor.setText(full, juce::dontSendNotification);
+
+                for (size_t mi = 0; mi < safeThis->makerNames.size(); ++mi) {
+                    if (safeThis->makerNames[mi].equalsIgnoreCase(
+                            maker.isNotEmpty() ? maker : juce::String("Custom"))) {
+                        safeThis->makerList.selectRow((int) mi, true, true);
+                        safeThis->refreshModelsForSelectedMaker();
+                        const auto& allT = ControllerTemplateLibrary::all();
+                        for (size_t ki = 0; ki < safeThis->filteredIndices.size(); ++ki) {
+                            if (allT[safeThis->filteredIndices[ki]].id == id) {
+                                safeThis->modelList.selectRow((int) ki, true, true);
+                                break;
+                            }
+                        }
+                        break;
+                    }
+                }
+                safeThis->hintLabel.setText(
+                    "Saved template \"" + full + "\" to " + f.getFileName() + ".",
+                    juce::dontSendNotification);
+            }),
+            true);
+    }
+
     void showSuggestDialog() {
         if (!FeedbackClient::enabled()) {
             juce::AlertWindow::showMessageBoxAsync(
@@ -662,7 +788,7 @@ private:
     juce::Label hintLabel;
     juce::ListBox makerList, modelList;
     juce::Label templateLabel;
-    juce::TextButton suggestBtn;
+    juce::TextButton suggestBtn, saveTemplateBtn;
     juce::ListBox list;
     juce::TextButton addBtn, saveBtn, cancelBtn;
 

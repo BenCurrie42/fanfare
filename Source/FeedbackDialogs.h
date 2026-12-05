@@ -85,7 +85,7 @@ public:
   void resized() override {
     auto b = panelBounds().reduced(16);
     b.removeFromTop(40);
-    hintLabel.setBounds(b.removeFromTop(34));
+    hintLabel.setBounds(b.removeFromTop(gearFields ? 60 : 34));
     b.removeFromTop(8);
     if (gearFields) {
       auto gearRow = b.removeFromTop(26);
@@ -119,7 +119,7 @@ private:
       return getLocalBounds();
     return getLocalBounds().withSizeKeepingCentre(
         juce::jmin(520, getWidth() - 40),
-        juce::jmin(gearFields ? 460 : 420, getHeight() - 40));
+        juce::jmin(gearFields ? 490 : 420, getHeight() - 40));
   }
 
   void send() {
@@ -190,7 +190,7 @@ inline void showFeedbackDialog(const juce::String &type,
   juce::DialogWindow::LaunchOptions o;
   auto *dlg = new FeedbackSendDialog(type, title, hint, showGearFields);
   dlg->onClose = std::move(onClose);
-  dlg->setSize(520, showGearFields ? 460 : 420);
+  dlg->setSize(520, showGearFields ? 490 : 420);
   o.content.setOwned(dlg);
   o.dialogTitle = title;
   o.dialogBackgroundColour = ThemeManager::get(Theme::Role::panel);
@@ -203,8 +203,10 @@ inline void showFeedbackDialog(const juce::String &type,
 inline void showControllerSuggestDialog(std::function<void()> onClose = nullptr) {
   showFeedbackDialog(
       "template_request", "Suggest a controller",
-      "Which keyboard should Fanfare know about out of the box? Maker and "
-      "model are enough; add a note if the factory layout is unusual.",
+      "Which keyboard should Fanfare know about? (Boards like RD-88, "
+      "Fantom-0, CP88/CP73, SV-2, Krome, Kross, Keystage, PC4, SP6, SL88, "
+      "and Oxygen Pro don't list factory knob/slider CCs in their manuals - "
+      "if you have one, feel free to include the CCs it sends below!)",
       true, std::move(onClose));
 }
 

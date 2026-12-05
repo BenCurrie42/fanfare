@@ -619,7 +619,7 @@ void MainComponent::setupSlotComponents() {
           }));
       addAndMakeVisible(midiEffectsOverlay.get());
       midiEffectsOverlay->centreWithSize(juce::jmin(getWidth() - 28, 620),
-                                         juce::jmin(getHeight() - 28, 410));
+                                         juce::jmin(getHeight() - 28, 545));
     };
 
     // Sampler Dialog

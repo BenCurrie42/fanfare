@@ -661,6 +661,8 @@ enum MenuIds {
   miBus,
   miEngine,
   miControllerProfile,
+  miMidiFeedback,
+  miChecklist,
   miPluginManager,
   miScan,
   miResetAudio,
@@ -676,6 +678,8 @@ enum MenuIds {
   miPcForward,
   miManual = 400,
   miWelcome,
+  miOnboarding,
+  miClearStarterSet,
   miQuickStart,
   miUpdate,
   miAbout
@@ -831,6 +835,8 @@ juce::PopupMenu MainComponent::getMenuForIndex(int topLevelMenuIndex,
     m.addItem(menuItem(miAudio, "Audio & MIDI settings..."));
     m.addItem(menuItem(miBus, "Bus routing..."));
     m.addItem(menuItem(miControllerProfile, "Controller profile..."));
+    m.addItem(menuItem(miMidiFeedback, "MIDI controller feedback...", {},
+                       engine.isMidiFeedbackEnabled()));
     m.addItem(menuItem(miEngine, "Engine & CPU tuning..."));
     m.addSeparator();
     m.addItem(menuItem(miPluginManager, "Plugin manager..."));
@@ -848,6 +854,7 @@ juce::PopupMenu MainComponent::getMenuForIndex(int topLevelMenuIndex,
                        engine.getClickTrack().isEnabled()));
     m.addItem(menuItem(miBackupKeyboard, "Backup keyboard remap...", {},
                        Fanfare::BackupKeyboardMap::getInstance().isEnabled()));
+    m.addItem(menuItem(miChecklist, "Pre-performance checklist..."));
     {
       juce::PopupMenu pcMenu;
       const int pcMode = engine.getProgramChangeMode();
@@ -868,6 +875,9 @@ juce::PopupMenu MainComponent::getMenuForIndex(int topLevelMenuIndex,
   case 4: // Help
     m.addItem(menuItem(miManual, "User manual", "F1"));
     m.addItem(menuItem(miWelcome, "Welcome screen..."));
+    m.addItem(menuItem(miOnboarding, "First-run setup wizard..."));
+    if (Fanfare::StarterSetSeeder::hasStarterSet())
+      m.addItem(menuItem(miClearStarterSet, "Clear starter set..."));
     m.addItem(menuItem(miQuickStart, "Quick start..."));
     if (latestReleaseUrl.isNotEmpty())
       m.addItem(menuItem(miUpdate, "Get the new release..."));
@@ -888,6 +898,8 @@ void MainComponent::setLiveMode(bool on) {
     setSidebarContext(-1);
     autoCollapseToggle.setToggleState(true, juce::dontSendNotification);
     updateStripCollapseStates();
+    if (Fanfare::AppSettings::getInstance().getBool("showChecklistOnLiveMode", true))
+      showPrePerformanceChecklist(true);
   }
   resized();
   repaint();
@@ -994,6 +1006,9 @@ void MainComponent::menuItemSelected(int id, int) {
   case miControllerProfile:
     Fanfare::showControllerProfileEditor();
     break;
+  case miMidiFeedback:
+    showMidiFeedbackDialog();
+    break;
   case miEngine:
     showEngineTuningModal();
     break;
@@ -1027,6 +1042,9 @@ void MainComponent::menuItemSelected(int id, int) {
   case miBackupKeyboard:
     showBackupKeyboardDialog();
     break;
+  case miChecklist:
+    showPrePerformanceChecklist(false);
+    break;
   case miPcIgnore:
     engine.setProgramChangeMode(FanfareEngine::PcIgnoreAll);
     saveProgramChangeModePreference();
@@ -1045,6 +1063,26 @@ void MainComponent::menuItemSelected(int id, int) {
   case miWelcome:
     showWelcomeModal();
     break;
+  case miOnboarding:
+    showOnboardingModal();
+    break;
+  case miClearStarterSet: {
+    juce::Component::SafePointer<MainComponent> safeThis(this);
+    juce::AlertWindow::showOkCancelBox(
+        juce::MessageBoxIconType::QuestionIcon, "Clear Starter Set",
+        "Remove the 3 factory starter songs (Grapevine, Whiter Shade of Pale, "
+        "Jump) and Starter Set.set?\n\nYour own saved songs and setlists will "
+        "not be touched.",
+        "Clear Starter Set", "Cancel", this,
+        juce::ModalCallbackFunction::create([safeThis](int res) {
+          if (res != 1 || safeThis == nullptr)
+            return;
+          Fanfare::StarterSetSeeder::clearStarterSet();
+          if (safeThis->libraryPanel)
+            safeThis->libraryPanel->refreshAll();
+        }));
+    break;
+  }
   case miQuickStart:
     showQuickStartDialog(false);
     break;
@@ -1091,6 +1129,170 @@ void MainComponent::showWelcomeModal() {
   welcomeOverlay->toFront(true);
 }
 
+void MainComponent::showOnboardingModal() {
+  welcomeOverlay.reset();
+  Fanfare::OnboardingModal::Actions a;
+  a.onScanPlugins = [this] {
+    onboardingOverlay.reset();
+    if (libraryPanel)
+      libraryPanel->refreshAll();
+    if (scanButton.onClick)
+      scanButton.onClick();
+    resized();
+    repaint();
+  };
+  a.onFinish = [this](const juce::File &starterSong, bool showTour) {
+    onboardingOverlay.reset();
+    if (libraryPanel)
+      libraryPanel->refreshAll();
+    if (starterSong.existsAsFile())
+      loadRigFromFile(starterSong);
+    if (showTour)
+      showOnboardingTour();
+    resized();
+    repaint();
+  };
+  a.onSkip = [this] {
+    onboardingOverlay.reset();
+    resized();
+    repaint();
+  };
+
+  onboardingOverlay = std::make_unique<Fanfare::OnboardingModal>(
+      deviceManager, std::move(a));
+  addAndMakeVisible(onboardingOverlay.get());
+  onboardingOverlay->setBounds(getLocalBounds());
+  onboardingOverlay->toFront(true);
+}
+
+void MainComponent::showOnboardingTour() {
+  std::vector<Fanfare::CoachMarkOverlay::Tip> tips;
+
+  // Find the first visible strip inside the viewport so the yellow spotlight
+  // always lands on a real on-screen strip (never scrolled off-screen).
+  RackSlotComponent *visibleStrip = nullptr;
+  const auto viewScreen = rackViewport.getScreenBounds();
+  for (auto *r : rackSlotComponents) {
+    if (r != nullptr && r->isVisible() &&
+        r->getScreenBounds().intersects(viewScreen)) {
+      visibleStrip = r;
+      break;
+    }
+  }
+  if (visibleStrip == nullptr && !rackSlotComponents.isEmpty())
+    visibleStrip = rackSlotComponents[0];
+
+  if (visibleStrip != nullptr) {
+    auto ioRect = visibleStrip->getAudioIoBounds();
+    if (!ioRect.isEmpty()) {
+      tips.push_back(
+          {getLocalArea(visibleStrip, ioRect),
+           "Audio in/out routing",
+           "Click IN / OUT at the top of any strip to pick hardware audio "
+           "inputs (vocal mic, guitar) and route outputs to FOH, IEM, or "
+           "direct hardware outs."});
+    }
+
+    auto layersRect = visibleStrip->getLayersStackBounds();
+    if (layersRect.isEmpty())
+      layersRect = visibleStrip->getLocalBounds().withHeight(140);
+    tips.push_back(
+        {getLocalArea(visibleStrip, layersRect),
+         "Choose or stack sounds here",
+         "Click any + Add layer slot on a strip to load Fanfare's built-in "
+         "synths (Doo-B Organ, HotelBar EP, Poloshirt FM, Hairspray) or your "
+         "own VST3/AU plugins."});
+
+    auto dynRect = visibleStrip->getDynButtonBounds();
+    if (dynRect.isEmpty())
+      dynRect = visibleStrip->getLocalBounds().withTrimmedTop(
+          juce::jmax(0, visibleStrip->getHeight() - 140));
+    tips.push_back(
+        {getLocalArea(visibleStrip, dynRect),
+         "Strip DSP & effects live here",
+         "Click DYN (or the strip ... menu) for the 10-band EQ, compressor, "
+         "delay, chorus, reverb, pedalboard, and per-strip CC assignments."});
+
+    auto midiRect = visibleStrip->getMidiModifierBounds();
+    if (!midiRect.isEmpty()) {
+      tips.push_back(
+          {getLocalArea(visibleStrip, midiRect),
+           "MIDI modifiers & transpose",
+           "Click MIDI on any strip for transpose, velocity curves, "
+           "arpeggiator, and octave harmonizer."});
+    }
+
+    auto smpRect = visibleStrip->getSamplerButtonBounds();
+    if (!smpRect.isEmpty()) {
+      tips.push_back(
+          {getLocalArea(visibleStrip, smpRect),
+           "One-shot sample player",
+           "Click SMP on any strip to trigger 8-pad WAV one-shots, backing "
+           "stems, or sound effects with sample-accurate trim."});
+    }
+
+    auto mp3Rect = visibleStrip->getMp3ButtonBounds();
+    if (!mp3Rect.isEmpty()) {
+      tips.push_back(
+          {getLocalArea(visibleStrip, mp3Rect),
+           "Dual-deck MP3 break music player",
+           "Click MP3 on a strip to load playlists, cue trim, BPM-sync "
+           "crossfades, and control break music right from the console."});
+    }
+  }
+
+  if (libraryPanel != nullptr && libraryPanel->isVisible()) {
+    tips.push_back(
+        {getLocalArea(libraryPanel.get(), libraryPanel->getLocalBounds()),
+         "Here's where your song setups live",
+         "Double-click any song in your library to load it, organize folders, "
+         "or drag songs into a setlist."});
+  }
+
+  const auto remoteRect = toolRail.getItemBounds(Fanfare::ToolRail::Remote);
+  if (!remoteRect.isEmpty()) {
+    tips.push_back(
+        {getLocalArea(&toolRail, remoteRect),
+         "Tablet Stage HUD & Remote Control",
+         "Click the Wi-Fi icon to start Fanfare's web remote so any phone or "
+         "tablet can switch songs, ride faders, and control break music."});
+  }
+
+  const auto topChainBounds =
+      !sceneRowBounds.isEmpty()
+          ? sceneRowBounds
+          : prevSetlistBtn.getBounds()
+                .getUnion(setupNameLabel.getBounds())
+                .getUnion(nextSetlistBtn.getBounds())
+                .getUnion(nextUpLabel.getBounds());
+  if (!topChainBounds.isEmpty()) {
+    tips.push_back(
+        {topChainBounds,
+         "Your live setlist & scene chain",
+         "Step through your show in order here. Fanfare automatically "
+         "preloads the next setup in the background while you're playing the "
+         "current one."});
+  }
+
+  if (tips.empty())
+    return;
+  tips.push_back(
+      {{},
+       "Go do awesome stuff with Fanfare!",
+       "Always free, and worth every penny :)\n\nGot a suggestion? Hit "
+       "\"About\" in the Help menu and drop a line.",
+       logoComponent.getImage()});
+  coachMarkOverlay = std::make_unique<Fanfare::CoachMarkOverlay>(
+      std::move(tips), [this] {
+        coachMarkOverlay.reset();
+        resized();
+        repaint();
+      });
+  addAndMakeVisible(coachMarkOverlay.get());
+  coachMarkOverlay->setBounds(getLocalBounds());
+  coachMarkOverlay->toFront(true);
+}
+
 void MainComponent::showPluginManagerOverlay() {
   pluginPickerOverlay.reset();
   pluginManagerOverlay = std::make_unique<Fanfare::PluginManagerOverlay>(
@@ -1127,10 +1329,14 @@ void MainComponent::showClickPopover() {
     juce::TextButton midiLearnBtn{"Learn"};
     juce::TextButton midiClearBtn{"Clear"};
     juce::TextButton startStopBtn{"START CLICK"};
+    juce::ToggleButton clockInToggle{"Lock to Ext MIDI Clock In"};
+    juce::ToggleButton clockOutToggle{"Send MIDI Clock Out"};
+    juce::ComboBox clockOutDevCombo;
+    FanfareEngine &eng;
     bool learningMidi = false;
     double lastTapMs = 0.0;
 
-    explicit ClickPopoverComp(Fanfare::IemClickTrack &c) : clk(c) {
+    ClickPopoverComp(Fanfare::IemClickTrack &c, FanfareEngine &e) : clk(c), eng(e) {
       titleLbl.setFont(BoutiqueLookAndFeel::condensedFont(13.0f, 0.06f));
       titleLbl.setColour(juce::Label::textColourId, ThemeManager::get(Theme::Role::iem));
       addAndMakeVisible(titleLbl);
@@ -1141,7 +1347,9 @@ void MainComponent::showClickPopover() {
       bpmSlider.setValue(clk.getBpm(), juce::dontSendNotification);
       bpmSlider.setSliderStyle(juce::Slider::LinearHorizontal);
       bpmSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 48, 22);
-      bpmSlider.onValueChange = [this] { clk.setBpm((float)bpmSlider.getValue()); };
+      bpmSlider.onValueChange = [this] {
+        eng.setMasterBpm(bpmSlider.getValue());
+      };
       addAndMakeVisible(bpmSlider);
 
       Fanfare::setButtonRole(tapBtn, Fanfare::ButtonRole::Standard);
@@ -1242,8 +1450,39 @@ void MainComponent::showClickPopover() {
         syncButton();
       };
       addAndMakeVisible(startStopBtn);
+
+      clockInToggle.setToggleState(eng.isMidiClockInEnabled(), juce::dontSendNotification);
+      clockInToggle.onClick = [this] {
+        eng.setMidiClockInEnabled(clockInToggle.getToggleState());
+      };
+      addAndMakeVisible(clockInToggle);
+
+      clockOutToggle.setToggleState(eng.isMidiClockOutEnabled(), juce::dontSendNotification);
+      clockOutToggle.onClick = [this] {
+        eng.setMidiClockOutEnabled(clockOutToggle.getToggleState());
+      };
+      addAndMakeVisible(clockOutToggle);
+
+      clockOutDevCombo.addItem("(Select MIDI Out for Clock)", 1);
+      auto outs = eng.getAvailableMidiOutputs();
+      int selId = 1;
+      for (int i = 0; i < outs.size(); ++i) {
+        clockOutDevCombo.addItem(outs[i].second, i + 2);
+        if (outs[i].first == eng.getMidiClockOutDeviceId())
+          selId = i + 2;
+      }
+      clockOutDevCombo.setSelectedId(selId, juce::dontSendNotification);
+      clockOutDevCombo.onChange = [this, outs] {
+        int idx = clockOutDevCombo.getSelectedId() - 2;
+        if (idx >= 0 && idx < outs.size())
+          eng.setMidiClockOutDevice(outs[idx].first);
+        else
+          eng.setMidiClockOutDevice("");
+      };
+      addAndMakeVisible(clockOutDevCombo);
+
       startTimerHz(10);
-      setSize(320, 248);
+      setSize(340, 326);
     }
 
     ~ClickPopoverComp() override {
@@ -1303,13 +1542,235 @@ void MainComponent::showClickPopover() {
       midiBindingLbl.setBounds(r4);
       r.removeFromTop(10);
       startStopBtn.setBounds(r.removeFromTop(30));
+      r.removeFromTop(8);
+      clockInToggle.setBounds(r.removeFromTop(22));
+      r.removeFromTop(4);
+      auto rClkOut = r.removeFromTop(24);
+      clockOutToggle.setBounds(rClkOut.removeFromLeft(154));
+      clockOutDevCombo.setBounds(rClkOut);
     }
   };
 
-  auto *comp = new ClickPopoverComp(engine.getClickTrack());
+  auto *comp = new ClickPopoverComp(engine.getClickTrack(), engine);
   juce::CallOutBox::launchAsynchronously(
       std::unique_ptr<juce::Component>(comp),
       clickBtn.isVisible() ? clickBtn.getScreenBounds() : getScreenBounds().removeFromTop(36),
+      this);
+}
+
+void MainComponent::showPrePerformanceChecklist(bool fromLiveMode) {
+  struct ChecklistComp : public juce::Component {
+    juce::Label titleLbl{"", "PRE-PERFORMANCE CHECKLIST"};
+    juce::Label subLbl{"", "Quick stage sanity check before the downbeat:"};
+    juce::OwnedArray<juce::ToggleButton> checks;
+    juce::TextEditor editBox;
+    juce::TextButton editBtn{"Edit List"};
+    juce::ToggleButton dontShowToggle{"Don't show on Live Mode"};
+    juce::TextButton readyBtn{"Ready to Play"};
+    bool editing = false;
+
+    static juce::File checklistFile() {
+      return FanfareConstants::getAppDirectory().getChildFile("settings").getChildFile("pre_gig_checklist.txt");
+    }
+
+    static juce::StringArray loadItems() {
+      auto f = checklistFile();
+      if (f.existsAsFile()) {
+        juce::StringArray lines;
+        lines.addLines(f.loadFileAsString());
+        lines.removeEmptyStrings(true);
+        if (!lines.isEmpty()) return lines;
+      }
+      return {
+        "Audio interface & ASIO buffer verified (no dropouts)",
+        "Sustain pedal polarity & expression pedal range checked",
+        "IEM click / monitor levels & limiter checked",
+        "Laptop power supply & USB hubs secured"
+      };
+    }
+
+    ChecklistComp() {
+      titleLbl.setFont(BoutiqueLookAndFeel::condensedFont(14.0f, 0.05f));
+      titleLbl.setColour(juce::Label::textColourId, ThemeManager::get(Theme::Role::accent));
+      addAndMakeVisible(titleLbl);
+
+      subLbl.setFont(juce::FontOptions(11.5f));
+      subLbl.setColour(juce::Label::textColourId, ThemeManager::get(Theme::Role::textDim));
+      addAndMakeVisible(subLbl);
+
+      rebuildChecks(loadItems());
+
+      editBox.setMultiLine(true);
+      editBox.setReturnKeyStartsNewLine(true);
+      editBox.setText(loadItems().joinIntoString("\n"), juce::dontSendNotification);
+      addChildComponent(editBox);
+
+      Fanfare::setButtonRole(editBtn, Fanfare::ButtonRole::Standard);
+      editBtn.onClick = [this] {
+        editing = !editing;
+        if (!editing) {
+          juce::StringArray lines;
+          lines.addLines(editBox.getText());
+          lines.removeEmptyStrings(true);
+          if (!lines.isEmpty()) {
+            checklistFile().getParentDirectory().createDirectory();
+            checklistFile().replaceWithText(lines.joinIntoString("\n"));
+            rebuildChecks(lines);
+          }
+          editBtn.setButtonText("Edit List");
+        } else {
+          editBox.setText(loadItems().joinIntoString("\n"), juce::dontSendNotification);
+          editBtn.setButtonText("Save List");
+        }
+        editBox.setVisible(editing);
+        for (auto* c : checks) c->setVisible(!editing);
+        resized();
+      };
+      addAndMakeVisible(editBtn);
+
+      dontShowToggle.setToggleState(
+          !Fanfare::AppSettings::getInstance().getBool("showChecklistOnLiveMode", true),
+          juce::dontSendNotification);
+      dontShowToggle.onClick = [this] {
+        Fanfare::AppSettings::getInstance().setBool("showChecklistOnLiveMode",
+                                                    !dontShowToggle.getToggleState());
+      };
+      addAndMakeVisible(dontShowToggle);
+
+      Fanfare::setButtonRole(readyBtn, Fanfare::ButtonRole::Primary);
+      readyBtn.onClick = [this] {
+        if (auto* cb = findParentComponentOfClass<juce::CallOutBox>())
+          cb->dismiss();
+      };
+      addAndMakeVisible(readyBtn);
+
+      setSize(400, 290);
+    }
+
+    void rebuildChecks(const juce::StringArray& items) {
+      checks.clear();
+      for (const auto& s : items) {
+        auto* tb = new juce::ToggleButton(s);
+        tb->setVisible(!editing);
+        addAndMakeVisible(tb);
+        checks.add(tb);
+      }
+      setSize(400, juce::jlimit(250, 440, 145 + items.size() * 26));
+    }
+
+    void resized() override {
+      auto r = getLocalBounds().reduced(14);
+      titleLbl.setBounds(r.removeFromTop(22));
+      subLbl.setBounds(r.removeFromTop(18));
+      r.removeFromTop(8);
+      auto bot = r.removeFromBottom(30);
+      editBtn.setBounds(bot.removeFromLeft(84).reduced(0, 1));
+      readyBtn.setBounds(bot.removeFromRight(116).reduced(0, 1));
+      r.removeFromBottom(6);
+      dontShowToggle.setBounds(r.removeFromBottom(22));
+      r.removeFromBottom(6);
+      if (editing) {
+        editBox.setBounds(r);
+      } else {
+        for (auto* c : checks)
+          c->setBounds(r.removeFromTop(24));
+      }
+    }
+  };
+
+  auto *comp = new ChecklistComp();
+  auto anchor = fromLiveMode ? getScreenBounds().withHeight(36)
+                             : getScreenBounds().removeFromTop(36);
+  juce::CallOutBox::launchAsynchronously(
+      std::unique_ptr<juce::Component>(comp), anchor, this);
+}
+
+void MainComponent::showMidiFeedbackDialog() {
+  struct MidiFeedbackComp : public juce::Component {
+    FanfareEngine &eng;
+    juce::Label titleLbl{"", "BIDIRECTIONAL MIDI CONTROLLER FEEDBACK"};
+    juce::Label descLbl{"", "Sends FOH/IEM fader, Mute, and Solo CCs back to hardware LEDs & motorized faders on song/scene change and UI moves."};
+    juce::ToggleButton enableToggle{"Enable MIDI Controller Feedback"};
+    juce::Label devLbl{"", "MIDI Out Device"};
+    juce::ComboBox devCombo;
+    juce::Label chLbl{"", "MIDI Channel"};
+    juce::ComboBox chCombo;
+    juce::TextButton syncNowBtn{"Push Snapshot Now"};
+
+    explicit MidiFeedbackComp(FanfareEngine &e) : eng(e) {
+      titleLbl.setFont(BoutiqueLookAndFeel::condensedFont(13.5f, 0.05f));
+      titleLbl.setColour(juce::Label::textColourId, ThemeManager::get(Theme::Role::accent));
+      addAndMakeVisible(titleLbl);
+
+      descLbl.setFont(juce::FontOptions(11.5f));
+      descLbl.setColour(juce::Label::textColourId, ThemeManager::get(Theme::Role::textDim));
+      addAndMakeVisible(descLbl);
+
+      enableToggle.setToggleState(eng.isMidiFeedbackEnabled(), juce::dontSendNotification);
+      enableToggle.onClick = [this] {
+        eng.setMidiFeedbackEnabled(enableToggle.getToggleState());
+      };
+      addAndMakeVisible(enableToggle);
+
+      devLbl.setFont(BoutiqueLookAndFeel::condensedFont(11.0f, 0.04f));
+      addAndMakeVisible(devLbl);
+      devCombo.addItem("(None)", 1);
+      auto outs = eng.getAvailableMidiOutputs();
+      int selId = 1;
+      for (int i = 0; i < outs.size(); ++i) {
+        devCombo.addItem(outs[i].second, i + 2);
+        if (outs[i].first == eng.getMidiFeedbackDeviceId())
+          selId = i + 2;
+      }
+      devCombo.setSelectedId(selId, juce::dontSendNotification);
+      devCombo.onChange = [this, outs] {
+        int idx = devCombo.getSelectedId() - 2;
+        eng.setMidiFeedbackDevice(idx >= 0 && idx < outs.size() ? outs[idx].first : juce::String());
+      };
+      addAndMakeVisible(devCombo);
+
+      chLbl.setFont(BoutiqueLookAndFeel::condensedFont(11.0f, 0.04f));
+      addAndMakeVisible(chLbl);
+      for (int c = 1; c <= 16; ++c)
+        chCombo.addItem("Channel " + juce::String(c), c);
+      chCombo.setSelectedId(eng.getMidiFeedbackChannel(), juce::dontSendNotification);
+      chCombo.onChange = [this] {
+        eng.setMidiFeedbackChannel(chCombo.getSelectedId());
+        eng.syncMidiFeedback(true);
+      };
+      addAndMakeVisible(chCombo);
+
+      Fanfare::setButtonRole(syncNowBtn, Fanfare::ButtonRole::Primary);
+      syncNowBtn.onClick = [this] { eng.syncMidiFeedback(true); };
+      addAndMakeVisible(syncNowBtn);
+
+      setSize(380, 210);
+    }
+
+    void resized() override {
+      auto r = getLocalBounds().reduced(14);
+      titleLbl.setBounds(r.removeFromTop(22));
+      r.removeFromTop(4);
+      descLbl.setBounds(r.removeFromTop(32));
+      r.removeFromTop(6);
+      enableToggle.setBounds(r.removeFromTop(24));
+      r.removeFromTop(8);
+      auto rDev = r.removeFromTop(24);
+      devLbl.setBounds(rDev.removeFromLeft(110));
+      devCombo.setBounds(rDev);
+      r.removeFromTop(6);
+      auto rCh = r.removeFromTop(24);
+      chLbl.setBounds(rCh.removeFromLeft(110));
+      chCombo.setBounds(rCh);
+      r.removeFromTop(12);
+      syncNowBtn.setBounds(r.removeFromTop(28));
+    }
+  };
+
+  auto *comp = new MidiFeedbackComp(engine);
+  juce::CallOutBox::launchAsynchronously(
+      std::unique_ptr<juce::Component>(comp),
+      getScreenBounds().removeFromTop(36),
       this);
 }
 

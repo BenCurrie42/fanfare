@@ -188,3 +188,36 @@ public:
     ThemeManager(const ThemeManager&) = delete;
     ThemeManager& operator=(const ThemeManager&) = delete;
 };
+
+namespace Fanfare {
+struct OverlayDragger {
+    juce::ComponentDragger dragger;
+    bool dragging = false;
+    bool userMoved = false;
+
+    void beginDrag(juce::Component& c, const juce::MouseEvent& e, int headerHeight = 48) {
+        dragging = (e.y <= headerHeight);
+        if (dragging)
+            dragger.startDraggingComponent(&c, e);
+    }
+
+    void continueDrag(juce::Component& c, const juce::MouseEvent& e) {
+        if (!dragging) return;
+        dragger.dragComponent(&c, e, nullptr);
+        clampToParent(c);
+        userMoved = true;
+    }
+
+    void endDrag() { dragging = false; }
+
+    static void clampToParent(juce::Component& c) {
+        if (auto* p = c.getParentComponent()) {
+            auto b = c.getBounds();
+            int maxX = juce::jmax(0, p->getWidth() - b.getWidth());
+            int maxY = juce::jmax(0, p->getHeight() - b.getHeight());
+            c.setTopLeftPosition(juce::jlimit(0, maxX, b.getX()),
+                                 juce::jlimit(0, maxY, b.getY()));
+        }
+    }
+};
+} // namespace Fanfare

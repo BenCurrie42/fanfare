@@ -34,6 +34,15 @@ public:
             onCloseCallback();
     }
 
+    void nextPdfPage() {
+        if (auto* c = dynamic_cast<GigNotepadComponent*>(getContentComponent()))
+            c->nextPdfPage();
+    }
+    void prevPdfPage() {
+        if (auto* c = dynamic_cast<GigNotepadComponent*>(getContentComponent()))
+            c->prevPdfPage();
+    }
+
 private:
     std::function<void()> onCloseCallback;
 

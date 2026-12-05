@@ -37,6 +37,11 @@ public:
         prevGrain.setSize(2, grainSize);
         prevGrain.clear();
 
+        pitchScratch.setSize(2, juce::jmax(safeBlock * 3, 16384), false, false, true);
+        pitchScratch.clear();
+        pitchInterpL.reset();
+        pitchInterpR.reset();
+
         inputReadPos = 0.0;
         fifoWritePos = 0;
         fifoReadPos = 0;
@@ -52,6 +57,9 @@ public:
         inputFifo.clear();
         outputFifo.clear();
         prevGrain.clear();
+        pitchScratch.clear();
+        pitchInterpL.reset();
+        pitchInterpR.reset();
         inputReadPos = 0.0;
         fifoWritePos = 0;
         fifoReadPos = 0;
@@ -64,8 +72,8 @@ public:
     }
 
     void setTempoRatio(float ratio) {
-        // Clamp ratio to safe ±20% DJ range (0.80x to 1.25x)
-        tempoRatio.store(juce::jlimit(0.80f, 1.25f, ratio));
+        // Clamp ratio to safe range (0.60x to 1.60x to accommodate ±6 st pitch compensation)
+        tempoRatio.store(juce::jlimit(0.60f, 1.60f, ratio));
     }
 
     float getTempoRatio() const {
@@ -137,6 +145,63 @@ public:
                 }
             }
         }
+    }
+
+    // Time-stretch + Pitch-shift (pitchFactor = 2^(semitones/12)) while keeping
+    // input consumption at exact 1.0x block rate so transport position never drifts.
+    void processWithPitch(const juce::AudioBuffer<float>& input, juce::AudioBuffer<float>& output,
+                          int numSamples, float pitchFactor) {
+        if (numSamples <= 0)
+            return;
+        if (std::abs(pitchFactor - 1.0f) < 0.002f) {
+            process(input, output, numSamples);
+            return;
+        }
+
+        const float clampedPitch = juce::jlimit(0.65f, 1.50f, pitchFactor);
+        const float ratio = juce::jlimit(0.60f, 1.60f, tempoRatio.load() / clampedPitch);
+        wasBypassed = false;
+
+        pushInput(input, numSamples);
+
+        const float hopIn = (float)hopOut * ratio;
+        const int neededInputForGrain = grainSize + (int)std::ceil(hopIn) + (searchRange / 2) + 4;
+        while (samplesInInputFifo >= neededInputForGrain &&
+               samplesInOutputFifo + grainSize <= outputFifo.getNumSamples()) {
+            synthesizeGrain(hopIn);
+        }
+
+        const int neededFromFifo = juce::jmin(pitchScratch.getNumSamples(),
+                                              (int)std::ceil((double)numSamples * clampedPitch) + 8);
+        const int avail = juce::jmin(samplesInOutputFifo, neededFromFifo);
+        const int outFifoSize = outputFifo.getNumSamples();
+
+        for (int ch = 0; ch < 2; ++ch) {
+            if (avail > 0) {
+                const int part1 = juce::jmin(avail, outFifoSize - outReadPos);
+                const int part2 = avail - part1;
+                pitchScratch.copyFrom(ch, 0, outputFifo, ch, outReadPos, part1);
+                if (part2 > 0)
+                    pitchScratch.copyFrom(ch, part1, outputFifo, ch, 0, part2);
+            }
+            if (avail < neededFromFifo)
+                pitchScratch.clear(ch, avail, neededFromFifo - avail);
+        }
+
+        int usedL = pitchInterpL.process((double)clampedPitch,
+                                         pitchScratch.getReadPointer(0),
+                                         output.getWritePointer(0),
+                                         numSamples);
+        if (output.getNumChannels() > 1) {
+            pitchInterpR.process((double)clampedPitch,
+                                 pitchScratch.getReadPointer(1),
+                                 output.getWritePointer(1),
+                                 numSamples);
+        }
+
+        const int consumed = juce::jmin(avail, juce::jmax(0, usedL));
+        outReadPos = (outReadPos + consumed) % outFifoSize;
+        samplesInOutputFifo -= consumed;
     }
 
 private:
@@ -293,6 +358,9 @@ private:
     bool wasBypassed = true;
 
     std::atomic<float> tempoRatio{1.0f};
+    juce::AudioBuffer<float> pitchScratch;
+    juce::LagrangeInterpolator pitchInterpL;
+    juce::LagrangeInterpolator pitchInterpR;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TimeStretcher)
 };

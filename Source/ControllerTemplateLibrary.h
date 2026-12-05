@@ -88,11 +88,14 @@ struct ControllerTemplate {
 
 class ControllerTemplateLibrary {
 public:
-    // Embedded set + user drop-in folders, sorted by make/model. Cached for
-    // the session.
+    // Embedded set + user drop-in folders, sorted by make/model.
     static const std::vector<ControllerTemplate>& all() {
-        static std::vector<ControllerTemplate> cached = build();
-        return cached;
+        return mutableCache();
+    }
+
+    // Re-scans embedded + user drop-in folders (e.g. after saving a user template).
+    static void rescan() {
+        mutableCache() = build();
     }
 
     // Sorted unique manufacturer names present in all().
@@ -133,6 +136,11 @@ public:
     }
 
 private:
+    static std::vector<ControllerTemplate>& mutableCache() {
+        static std::vector<ControllerTemplate> cached = build();
+        return cached;
+    }
+
     static bool parseOne(const juce::var& v, ControllerTemplate& t) {
         const auto* o = v.getDynamicObject();
         if (o == nullptr)

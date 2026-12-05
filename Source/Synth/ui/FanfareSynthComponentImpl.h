@@ -60,9 +60,19 @@ public:
       return;
     }
     applyingHostBounds = true;
-    setBounds(computeOverlayBoundsForHost(hostBounds));
+    if (overlayDragger.userMoved && getWidth() > 0 && getHeight() > 0) {
+      auto target = computeOverlayBoundsForHost(hostBounds);
+      setBounds(getX(), getY(), target.getWidth(), target.getHeight());
+      Fanfare::OverlayDragger::clampToParent(*this);
+    } else {
+      setBounds(computeOverlayBoundsForHost(hostBounds));
+    }
     applyingHostBounds = false;
   }
+
+  void mouseDown(const juce::MouseEvent &e) override { overlayDragger.beginDrag(*this, e, 48); }
+  void mouseDrag(const juce::MouseEvent &e) override { overlayDragger.continueDrag(*this, e); }
+  void mouseUp(const juce::MouseEvent &) override { overlayDragger.endDrag(); }
 
   FanfareSynthComponent(RackSlot &slot, std::function<void()> onClose,
                         int chainIdx = 0)
@@ -856,6 +866,8 @@ private:
   bool userDraggedCorner = false;
   bool minimized = false;
   int opacityStep = 0;
+
+  Fanfare::OverlayDragger overlayDragger;
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FanfareSynthComponent)
 };

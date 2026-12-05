@@ -20,6 +20,95 @@ bool isKnownSongKey(const juce::Identifier& id) {
             return true;
     return false;
 }
+
+void readMp3PlayerFromObject(const juce::DynamicObject* mp3Obj, Mp3PlayerSettings& out) {
+    if (!mp3Obj) return;
+    out.loopMode = mp3Obj->hasProperty("loopMode") ? (int)mp3Obj->getProperty("loopMode") : 0;
+    out.shuffle = mp3Obj->hasProperty("shuffle") ? (bool)mp3Obj->getProperty("shuffle") : false;
+    out.gain = mp3Obj->hasProperty("gain") ? (float)mp3Obj->getProperty("gain") : 1.0f;
+    out.playerMode = mp3Obj->hasProperty("playerMode") ? (int)mp3Obj->getProperty("playerMode") : 0;
+    out.splitRouting = mp3Obj->hasProperty("splitRouting") ? (int)mp3Obj->getProperty("splitRouting") : 0;
+    out.pitchSemitones = mp3Obj->hasProperty("pitchSemitones") ? (int)mp3Obj->getProperty("pitchSemitones") : 0;
+    out.countInBars = mp3Obj->hasProperty("countInBars") ? (int)mp3Obj->getProperty("countInBars") : 0;
+    out.quantizeMarkers = mp3Obj->hasProperty("quantizeMarkers") ? (bool)mp3Obj->getProperty("quantizeMarkers") : true;
+    out.boundTrackPath = mp3Obj->hasProperty("boundTrackPath") ? mp3Obj->getProperty("boundTrackPath").toString() : "";
+    out.boundMarkers.clear();
+    if (auto* mArr = mp3Obj->getProperty("boundMarkers").getArray()) {
+        for (const auto& mv : *mArr) {
+            if (auto* mo = mv.getDynamicObject()) {
+                Mp3SectionMarkerSettings mk;
+                mk.name = mo->getProperty("name").toString();
+                mk.timeSeconds = (double)mo->getProperty("time");
+                out.boundMarkers.push_back(mk);
+            }
+        }
+    }
+    out.tracks.clear();
+    if (auto* arr = mp3Obj->getProperty("tracks").getArray()) {
+        for (const auto& tv : *arr) {
+            if (auto* to = tv.getDynamicObject()) {
+                Mp3TrackSettings ts;
+                ts.path = to->hasProperty("path") ? to->getProperty("path").toString() : "";
+                ts.title = to->hasProperty("title") ? to->getProperty("title").toString() : "";
+                ts.duration = to->hasProperty("duration") ? (double)to->getProperty("duration") : 0.0;
+                out.tracks.push_back(ts);
+            }
+        }
+    }
+}
+
+juce::DynamicObject* writeMp3PlayerToObject(const Mp3PlayerSettings& mp3) {
+    auto* mp3Obj = new juce::DynamicObject();
+    mp3Obj->setProperty("loopMode", mp3.loopMode);
+    mp3Obj->setProperty("shuffle", mp3.shuffle);
+    mp3Obj->setProperty("gain", (double)mp3.gain);
+    mp3Obj->setProperty("playerMode", mp3.playerMode);
+    mp3Obj->setProperty("splitRouting", mp3.splitRouting);
+    mp3Obj->setProperty("pitchSemitones", mp3.pitchSemitones);
+    mp3Obj->setProperty("countInBars", mp3.countInBars);
+    mp3Obj->setProperty("quantizeMarkers", mp3.quantizeMarkers);
+    mp3Obj->setProperty("boundTrackPath", mp3.boundTrackPath);
+    juce::Array<juce::var> mArr;
+    for (const auto& mk : mp3.boundMarkers) {
+        auto* mo = new juce::DynamicObject();
+        mo->setProperty("name", mk.name);
+        mo->setProperty("time", mk.timeSeconds);
+        mArr.add(juce::var(mo));
+    }
+    mp3Obj->setProperty("boundMarkers", mArr);
+    juce::Array<juce::var> mp3Tracks;
+    for (const auto& t : mp3.tracks) {
+        auto* to = new juce::DynamicObject();
+        to->setProperty("path", t.path);
+        to->setProperty("title", t.title);
+        to->setProperty("duration", t.duration);
+        mp3Tracks.add(juce::var(to));
+    }
+    mp3Obj->setProperty("tracks", mp3Tracks);
+    return mp3Obj;
+}
+
+void readSlotMidiFilters(const juce::var& v, SongSlot& slot) {
+    slot.velocityCurve = (float)(double)v.getProperty("velocityCurve", 0.0);
+    slot.velocityMin = (int)v.getProperty("velocityMin", 1);
+    slot.velocityMax = (int)v.getProperty("velocityMax", 127);
+    slot.allowSustain = (bool)v.getProperty("allowSustain", true);
+    slot.allowModWheel = (bool)v.getProperty("allowModWheel", true);
+    slot.allowPitchBend = (bool)v.getProperty("allowPitchBend", true);
+    slot.allowAftertouch = (bool)v.getProperty("allowAftertouch", true);
+    slot.allowProgramChange = (bool)v.getProperty("allowProgramChange", true);
+}
+
+void writeSlotMidiFilters(juce::DynamicObject* st, const SongSlot& s) {
+    st->setProperty("velocityCurve", (double)s.velocityCurve);
+    st->setProperty("velocityMin", s.velocityMin);
+    st->setProperty("velocityMax", s.velocityMax);
+    st->setProperty("allowSustain", s.allowSustain);
+    st->setProperty("allowModWheel", s.allowModWheel);
+    st->setProperty("allowPitchBend", s.allowPitchBend);
+    st->setProperty("allowAftertouch", s.allowAftertouch);
+    st->setProperty("allowProgramChange", s.allowProgramChange);
+}
 }
 
 bool RigSerializer::readSongFromFile(const juce::File& file, Song& outSong) {
@@ -130,6 +219,7 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
             slot.iemOffset = (float)cv.getProperty("iemOffset", 1.0);
             slot.transposeOctaves = cv.getProperty("transposeOctaves", 0);
             slot.transposeSemitones = cv.getProperty("transposeSemitones", 0);
+            readSlotMidiFilters(cv, slot);
             slot.lowNote = cv.getProperty("lowNote", 0);
             slot.highNote = cv.getProperty("highNote", 127);
             slot.fohCC = cv.getProperty("fohCC", -1);
@@ -189,21 +279,7 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
                 slot.fm.state = juce::var(fmv);
             }
             if (auto* mp3Obj = cv.getProperty("mp3Player", juce::var()).getDynamicObject()) {
-                slot.mp3Player.loopMode = mp3Obj->hasProperty("loopMode") ? (int)mp3Obj->getProperty("loopMode") : 0;
-                slot.mp3Player.shuffle = mp3Obj->hasProperty("shuffle") ? (bool)mp3Obj->getProperty("shuffle") : false;
-                slot.mp3Player.gain = mp3Obj->hasProperty("gain") ? (float)mp3Obj->getProperty("gain") : 1.0f;
-                slot.mp3Player.tracks.clear();
-                if (auto* arr = mp3Obj->getProperty("tracks").getArray()) {
-                    for (const auto& tv : *arr) {
-                        if (auto* to = tv.getDynamicObject()) {
-                            Mp3TrackSettings ts;
-                            ts.path = to->hasProperty("path") ? to->getProperty("path").toString() : "";
-                            ts.title = to->hasProperty("title") ? to->getProperty("title").toString() : "";
-                            ts.duration = to->hasProperty("duration") ? (double)to->getProperty("duration") : 0.0;
-                            slot.mp3Player.tracks.push_back(ts);
-                        }
-                    }
-                }
+                readMp3PlayerFromObject(mp3Obj, slot.mp3Player);
             }
             if (auto* so = cv.getProperty("strip", juce::var()).getDynamicObject())
                 readStripFromObject(juce::var(so), slot.strip, true);
@@ -318,6 +394,8 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
                 NoteTab nt;
                 nt.title = nv.getProperty("title", "Notes").toString();
                 nt.content = nv.getProperty("content", "").toString();
+                nt.pdfPath = nv.getProperty("pdfPath", "").toString();
+                nt.pdfPage = (int)nv.getProperty("pdfPage", 0);
                 out.notes.push_back(nt);
             }
         }
@@ -411,6 +489,7 @@ juce::var RigSerializer::songToVar(const Song& song) {
         st->setProperty("iemOffset", (double)s.iemOffset);
         st->setProperty("transposeOctaves", s.transposeOctaves);
         st->setProperty("transposeSemitones", s.transposeSemitones);
+        writeSlotMidiFilters(st, s);
         st->setProperty("lowNote", s.lowNote);
         st->setProperty("highNote", s.highNote);
 
@@ -470,20 +549,7 @@ juce::var RigSerializer::songToVar(const Song& song) {
         if (s.fm.state.isObject())
             st->setProperty("fm", s.fm.state);
 
-        auto* mp3Obj = new juce::DynamicObject();
-        mp3Obj->setProperty("loopMode", s.mp3Player.loopMode);
-        mp3Obj->setProperty("shuffle", s.mp3Player.shuffle);
-        mp3Obj->setProperty("gain", (double)s.mp3Player.gain);
-        juce::Array<juce::var> mp3Tracks;
-        for (const auto& t : s.mp3Player.tracks) {
-            auto* to = new juce::DynamicObject();
-            to->setProperty("path", t.path);
-            to->setProperty("title", t.title);
-            to->setProperty("duration", t.duration);
-            mp3Tracks.add(juce::var(to));
-        }
-        mp3Obj->setProperty("tracks", mp3Tracks);
-        st->setProperty("mp3Player", mp3Obj);
+        st->setProperty("mp3Player", writeMp3PlayerToObject(s.mp3Player));
 
         juce::Array<juce::var> ccMappingNodes;
         for (const auto& m : s.ccMappings) {
@@ -571,6 +637,10 @@ juce::var RigSerializer::songToVar(const Song& song) {
         auto* no = new juce::DynamicObject();
         no->setProperty("title", nt.title);
         no->setProperty("content", nt.content);
+        if (nt.pdfPath.isNotEmpty()) {
+            no->setProperty("pdfPath", nt.pdfPath);
+            no->setProperty("pdfPage", nt.pdfPage);
+        }
         noteNodes.add(juce::var(no));
     }
     rig->setProperty("notes", noteNodes);
@@ -643,6 +713,7 @@ juce::var RigSerializer::serializeStripVar(const SongSlot& slot) {
     st->setProperty("iemOffset", (double)slot.iemOffset);
     st->setProperty("transposeOctaves", slot.transposeOctaves);
     st->setProperty("transposeSemitones", slot.transposeSemitones);
+    writeSlotMidiFilters(st, slot);
     st->setProperty("lowNote", slot.lowNote);
     st->setProperty("highNote", slot.highNote);
 
@@ -701,20 +772,7 @@ juce::var RigSerializer::serializeStripVar(const SongSlot& slot) {
         if (slot.fm.state.isObject())
             st->setProperty("fm", slot.fm.state);
 
-        auto* mp3Obj = new juce::DynamicObject();
-        mp3Obj->setProperty("loopMode", slot.mp3Player.loopMode);
-        mp3Obj->setProperty("shuffle", slot.mp3Player.shuffle);
-        mp3Obj->setProperty("gain", (double)slot.mp3Player.gain);
-        juce::Array<juce::var> mp3Tracks;
-        for (const auto& t : slot.mp3Player.tracks) {
-            auto* to = new juce::DynamicObject();
-            to->setProperty("path", t.path);
-            to->setProperty("title", t.title);
-            to->setProperty("duration", t.duration);
-            mp3Tracks.add(juce::var(to));
-        }
-        mp3Obj->setProperty("tracks", mp3Tracks);
-        st->setProperty("mp3Player", mp3Obj);
+        st->setProperty("mp3Player", writeMp3PlayerToObject(slot.mp3Player));
 
     juce::Array<juce::var> ccMappingNodes;
     for (const auto& m : slot.ccMappings) {
@@ -742,7 +800,7 @@ juce::var RigSerializer::serializeStripVar(const SongSlot& slot) {
 
     juce::Array<juce::var> chainNodes;
     for (const auto& ps : slot.chain) {
-        if (ps.path.isNotEmpty() || ps.isMidiOut || ps.isSynth || ps.isFm || ps.isB3)
+        if (ps.path.isNotEmpty() || ps.isMidiOut || ps.isSynth || ps.isFm || ps.isB3 || ps.isEp || ps.isPedalboard)
             chainNodes.add(writePluginState(ps));
         else
             chainNodes.add(juce::var());
@@ -792,6 +850,7 @@ bool RigSerializer::parseStripVar(const juce::var& cv, SongSlot& outSlot) {
     outSlot.iemOffset = (float)cv.getProperty("iemOffset", 1.0);
     outSlot.transposeOctaves = cv.getProperty("transposeOctaves", 0);
     outSlot.transposeSemitones = cv.getProperty("transposeSemitones", 0);
+    readSlotMidiFilters(cv, outSlot);
     outSlot.lowNote = cv.getProperty("lowNote", 0);
     outSlot.highNote = cv.getProperty("highNote", 127);
     outSlot.fohCC = cv.getProperty("fohCC", -1);
@@ -856,21 +915,7 @@ bool RigSerializer::parseStripVar(const juce::var& cv, SongSlot& outSlot) {
     }
 
     if (auto* mp3Obj = cv.getProperty("mp3Player", juce::var()).getDynamicObject()) {
-        outSlot.mp3Player.loopMode = mp3Obj->hasProperty("loopMode") ? (int)mp3Obj->getProperty("loopMode") : 0;
-        outSlot.mp3Player.shuffle = mp3Obj->hasProperty("shuffle") ? (bool)mp3Obj->getProperty("shuffle") : false;
-        outSlot.mp3Player.gain = mp3Obj->hasProperty("gain") ? (float)mp3Obj->getProperty("gain") : 1.0f;
-        outSlot.mp3Player.tracks.clear();
-        if (auto* arr = mp3Obj->getProperty("tracks").getArray()) {
-            for (const auto& tv : *arr) {
-                if (auto* to = tv.getDynamicObject()) {
-                    Fanfare::Mp3TrackSettings ts;
-                    ts.path = to->hasProperty("path") ? to->getProperty("path").toString() : "";
-                    ts.title = to->hasProperty("title") ? to->getProperty("title").toString() : "";
-                    ts.duration = to->hasProperty("duration") ? (double)to->getProperty("duration") : 0.0;
-                    outSlot.mp3Player.tracks.push_back(ts);
-                }
-            }
-        }
+        readMp3PlayerFromObject(mp3Obj, outSlot.mp3Player);
     }
 
     if (auto* maps = cv.getProperty("ccMappings", juce::var()).getArray()) {

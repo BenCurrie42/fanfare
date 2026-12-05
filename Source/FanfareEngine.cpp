@@ -493,12 +493,14 @@ void FanfareEngine::prepareToPlay(int samplesPerBlockExpected, double sampleRate
     masterFxScratch.setSize(8, samplesPerBlockExpected);
     iemClick.prepare(sampleRate);
     masterWavRecorder.prepare(sampleRate);
+    clockOutScratch.ensureSize(512);
 
     // Initialize per-slot stereo scratch buffers
     scratchBuffers.resize(slots.size() + auxReturns.size());
 
     for (int i = 0; i < (int)slots.size(); ++i) {
       slots[i]->prepare(sampleRate, samplesPerBlockExpected);
+      slots[i]->setPlayHead(&playHead);
       scratchBuffers[i].setSize(2, samplesPerBlockExpected);
     }
 
@@ -1071,6 +1073,14 @@ void FanfareEngine::loadPluginList()
       st->setProperty("iemOffset", (double)s->getIemOffset());
       st->setProperty("transposeOctaves", s->getTransposeOctaves());
       st->setProperty("transposeSemitones", s->getTransposeSemitones());
+      st->setProperty("velocityCurve", (double)s->getVelocityCurve());
+      st->setProperty("velocityMin", s->getVelocityMin());
+      st->setProperty("velocityMax", s->getVelocityMax());
+      st->setProperty("allowSustain", s->getAllowSustain());
+      st->setProperty("allowModWheel", s->getAllowModWheel());
+      st->setProperty("allowPitchBend", s->getAllowPitchBend());
+      st->setProperty("allowAftertouch", s->getAllowAftertouch());
+      st->setProperty("allowProgramChange", s->getAllowProgramChange());
       st->setProperty("lowNote", s->getLowNote());
       st->setProperty("highNote", s->getHighNote());
 
@@ -1131,6 +1141,22 @@ void FanfareEngine::loadPluginList()
       mp3Obj->setProperty("loopMode", (int)mp3.getLoopMode());
       mp3Obj->setProperty("shuffle", mp3.isShuffleEnabled());
       mp3Obj->setProperty("gain", (double)mp3.getGain());
+      mp3Obj->setProperty("playerMode", (int)mp3.getPlayerMode());
+      mp3Obj->setProperty("splitRouting", (int)mp3.getSplitRouting());
+      mp3Obj->setProperty("pitchSemitones", mp3.getPitchSemitones());
+      mp3Obj->setProperty("countInBars", mp3.getCountInBars());
+      mp3Obj->setProperty("quantizeMarkers", mp3.isQuantizeMarkers());
+      mp3Obj->setProperty("boundTrackPath", mp3.getBoundTrackPath());
+      {
+        juce::Array<juce::var> mArr;
+        for (const auto &mk : mp3.getSectionMarkers()) {
+          auto *mo = new juce::DynamicObject();
+          mo->setProperty("name", mk.name);
+          mo->setProperty("time", mk.timeSeconds);
+          mArr.add(juce::var(mo));
+        }
+        mp3Obj->setProperty("boundMarkers", mArr);
+      }
       juce::Array<juce::var> mp3Tracks;
       for (const auto &t : mp3.getPlaylist()) {
         auto *to = new juce::DynamicObject();
@@ -1331,6 +1357,10 @@ void FanfareEngine::loadPluginList()
         auto *no = new juce::DynamicObject();
         no->setProperty("title", nt.title);
         no->setProperty("content", nt.content);
+        if (nt.pdfPath.isNotEmpty()) {
+          no->setProperty("pdfPath", nt.pdfPath);
+          no->setProperty("pdfPage", nt.pdfPage);
+        }
         noteNodes.add(juce::var(no));
       }
       rig->setProperty("notes", noteNodes);
@@ -1450,6 +1480,14 @@ void FanfareEngine::applyRig(const juce::var &rig)
         s->setIemOffset((float)v.getProperty("iemOffset", 1.0));
         s->setTransposeOctaves(v.getProperty("transposeOctaves", 0));
         s->setTransposeSemitones(v.getProperty("transposeSemitones", 0));
+        s->setVelocityCurve((float)(double)v.getProperty("velocityCurve", 0.0));
+        s->setVelocityMin((int)v.getProperty("velocityMin", 1));
+        s->setVelocityMax((int)v.getProperty("velocityMax", 127));
+        s->setAllowSustain((bool)v.getProperty("allowSustain", true));
+        s->setAllowModWheel((bool)v.getProperty("allowModWheel", true));
+        s->setAllowPitchBend((bool)v.getProperty("allowPitchBend", true));
+        s->setAllowAftertouch((bool)v.getProperty("allowAftertouch", true));
+        s->setAllowProgramChange((bool)v.getProperty("allowProgramChange", true));
         s->setNoteRange(v.getProperty("lowNote", 0), v.getProperty("highNote", 127));
 
         juce::String ccList = v.getProperty("allowedCCs", "64").toString();
@@ -1551,6 +1589,28 @@ void FanfareEngine::applyRig(const juce::var &rig)
               mp3.setShuffleEnabled((bool)mp3Obj->getProperty("shuffle"));
             if (mp3Obj->hasProperty("gain"))
               mp3.setGain((float)mp3Obj->getProperty("gain"));
+            mp3.setPlayerMode((Mp3PlayerProcessor::PlayerMode)(mp3Obj->hasProperty("playerMode") ? (int)mp3Obj->getProperty("playerMode") : 0));
+            mp3.setSplitRouting((Mp3PlayerProcessor::SplitRouting)(mp3Obj->hasProperty("splitRouting") ? (int)mp3Obj->getProperty("splitRouting") : 0));
+            mp3.setPitchSemitones(mp3Obj->hasProperty("pitchSemitones") ? (int)mp3Obj->getProperty("pitchSemitones") : 0);
+            mp3.setCountInBars(mp3Obj->hasProperty("countInBars") ? (int)mp3Obj->getProperty("countInBars") : 0);
+            mp3.setQuantizeMarkers(mp3Obj->hasProperty("quantizeMarkers") ? (bool)mp3Obj->getProperty("quantizeMarkers") : true);
+            juce::String boundPath = mp3Obj->hasProperty("boundTrackPath") ? mp3Obj->getProperty("boundTrackPath").toString() : "";
+            mp3.setBoundTrackPath(boundPath);
+            if (boundPath.isNotEmpty() && juce::File(boundPath).existsAsFile()) {
+              mp3.loadFileToDeck(0, juce::File(boundPath), false);
+            }
+            if (auto *mArr = mp3Obj->getProperty("boundMarkers").getArray()) {
+              std::vector<Mp3PlayerProcessor::SectionMarker> mks;
+              for (const auto &mv : *mArr) {
+                if (auto *mo = mv.getDynamicObject()) {
+                  Mp3PlayerProcessor::SectionMarker mk;
+                  mk.name = mo->getProperty("name").toString();
+                  mk.timeSeconds = (double)mo->getProperty("time");
+                  mks.push_back(mk);
+                }
+              }
+              mp3.setSectionMarkers(mks);
+            }
             if (auto *trArr = mp3Obj->getProperty("tracks").getArray()) {
               for (const auto &tv : *trArr) {
                 if (auto *to = tv.getDynamicObject()) {
@@ -1873,6 +1933,8 @@ void FanfareEngine::applyRig(const juce::var &rig)
             Fanfare::NoteTab nt;
             nt.title = nv.getProperty("title", "Notes").toString();
             nt.content = nv.getProperty("content", "").toString();
+            nt.pdfPath = nv.getProperty("pdfPath", "").toString();
+            nt.pdfPage = (int)nv.getProperty("pdfPage", 0);
             currentNotes.push_back(nt);
           }
         }
@@ -2040,6 +2102,14 @@ Fanfare::SongSlot FanfareEngine::exportSlot(int slotIdx)
     songSlot.iemOffset = s->getIemOffset();
     songSlot.transposeOctaves = s->getTransposeOctaves();
     songSlot.transposeSemitones = s->getTransposeSemitones();
+    songSlot.velocityCurve = s->getVelocityCurve();
+    songSlot.velocityMin = s->getVelocityMin();
+    songSlot.velocityMax = s->getVelocityMax();
+    songSlot.allowSustain = s->getAllowSustain();
+    songSlot.allowModWheel = s->getAllowModWheel();
+    songSlot.allowPitchBend = s->getAllowPitchBend();
+    songSlot.allowAftertouch = s->getAllowAftertouch();
+    songSlot.allowProgramChange = s->getAllowProgramChange();
     songSlot.lowNote = s->getLowNote();
     songSlot.highNote = s->getHighNote();
     songSlot.allowedCCs = s->getAllowedCCs();
@@ -2088,6 +2158,19 @@ Fanfare::SongSlot FanfareEngine::exportSlot(int slotIdx)
     songSlot.mp3Player.loopMode = (int)mp3Live.getLoopMode();
     songSlot.mp3Player.shuffle = mp3Live.isShuffleEnabled();
     songSlot.mp3Player.gain = mp3Live.getGain();
+    songSlot.mp3Player.playerMode = (int)mp3Live.getPlayerMode();
+    songSlot.mp3Player.splitRouting = (int)mp3Live.getSplitRouting();
+    songSlot.mp3Player.pitchSemitones = mp3Live.getPitchSemitones();
+    songSlot.mp3Player.countInBars = mp3Live.getCountInBars();
+    songSlot.mp3Player.quantizeMarkers = mp3Live.isQuantizeMarkers();
+    songSlot.mp3Player.boundTrackPath = mp3Live.getBoundTrackPath();
+    songSlot.mp3Player.boundMarkers.clear();
+    for (const auto& mk : mp3Live.getSectionMarkers()) {
+      Fanfare::Mp3SectionMarkerSettings ms;
+      ms.name = mk.name;
+      ms.timeSeconds = mk.timeSeconds;
+      songSlot.mp3Player.boundMarkers.push_back(ms);
+    }
     songSlot.mp3Player.tracks.clear();
     for (const auto& t : mp3Live.getPlaylist()) {
       Fanfare::Mp3TrackSettings ts;
@@ -2198,6 +2281,14 @@ void FanfareEngine::importSlot(int slotIdx, const Fanfare::SongSlot& songSlot)
     s->setIemOffset(songSlot.iemOffset);
     s->setTransposeOctaves(songSlot.transposeOctaves);
     s->setTransposeSemitones(songSlot.transposeSemitones);
+    s->setVelocityCurve(songSlot.velocityCurve);
+    s->setVelocityMin(songSlot.velocityMin);
+    s->setVelocityMax(songSlot.velocityMax);
+    s->setAllowSustain(songSlot.allowSustain);
+    s->setAllowModWheel(songSlot.allowModWheel);
+    s->setAllowPitchBend(songSlot.allowPitchBend);
+    s->setAllowAftertouch(songSlot.allowAftertouch);
+    s->setAllowProgramChange(songSlot.allowProgramChange);
     s->setNoteRange(songSlot.lowNote, songSlot.highNote);
     s->setAllowedCCs(songSlot.allowedCCs);
     s->setFohCC(songSlot.fohCC);
@@ -2257,8 +2348,28 @@ void FanfareEngine::importSlot(int slotIdx, const Fanfare::SongSlot& songSlot)
     mp3Live.setLoopMode((Mp3PlayerProcessor::LoopMode)songSlot.mp3Player.loopMode);
     mp3Live.setShuffleEnabled(songSlot.mp3Player.shuffle);
     mp3Live.setGain(songSlot.mp3Player.gain);
+    mp3Live.setPlayerMode((Mp3PlayerProcessor::PlayerMode)songSlot.mp3Player.playerMode);
+    mp3Live.setSplitRouting((Mp3PlayerProcessor::SplitRouting)songSlot.mp3Player.splitRouting);
+    mp3Live.setPitchSemitones(songSlot.mp3Player.pitchSemitones);
+    mp3Live.setCountInBars(songSlot.mp3Player.countInBars);
+    mp3Live.setQuantizeMarkers(songSlot.mp3Player.quantizeMarkers);
+    mp3Live.setBoundTrackPath(songSlot.mp3Player.boundTrackPath);
     for (const auto& ts : songSlot.mp3Player.tracks) {
       mp3Live.addTrack(juce::File(ts.path), ts.title, ts.duration);
+    }
+    if (songSlot.mp3Player.boundTrackPath.isNotEmpty() &&
+        juce::File(songSlot.mp3Player.boundTrackPath).existsAsFile()) {
+      mp3Live.loadFileToDeck(0, juce::File(songSlot.mp3Player.boundTrackPath), false);
+    }
+    if (!songSlot.mp3Player.boundMarkers.empty()) {
+      std::vector<Mp3PlayerProcessor::SectionMarker> mks;
+      for (const auto& ms : songSlot.mp3Player.boundMarkers) {
+        Mp3PlayerProcessor::SectionMarker mk;
+        mk.name = ms.name;
+        mk.timeSeconds = ms.timeSeconds;
+        mks.push_back(mk);
+      }
+      mp3Live.setSectionMarkers(mks);
     }
 
     s->clearAllCCMappings();

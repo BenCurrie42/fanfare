@@ -1,0 +1,35 @@
+{
+ "schema": 1,
+ "id": "yamaha-moxf",
+ "make": "Yamaha",
+ "model": "MOXF6 / MOXF8",
+ "kind": "controller",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "moxf"
+  ]
+ },
+ "mode": "Master / Performance mode",
+ "notes": "Mod = CC 1, FC2 = CC 4, FC1 = CC 11, Assign 1/2 = CC 16/17, Sustain = CC 64, Tone 1 Cutoff (Brightness) = CC 71, Footswitch = CC 88, Arp Switch = CC 96.",
+ "controls": [
+  { "name": "Mod wheel", "type": "wheel", "cc": 1 },
+  { "name": "Foot Controller 2", "type": "pedal", "cc": 4 },
+  { "name": "Foot Controller 1", "type": "pedal", "cc": 11 },
+  { "name": "Assign 1", "type": "knob", "cc": 16 },
+  { "name": "Assign 2", "type": "knob", "cc": 17 },
+  { "name": "Sustain pedal", "type": "pedal", "cc": 64 },
+  { "name": "Tone 1 Cutoff", "type": "knob", "cc": 71 },
+  { "name": "Footswitch", "type": "pedal", "cc": 88 },
+  { "name": "Arp Switch", "type": "button", "cc": 96 }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "YamahaSynth: MOXF Physical Controllers and Destination Parameters",
+   "url": "https://yamahasynth.com/learn/moxf-series-music-production-synthesizers/moxf-physical-controllers-and-destination-parameters/"
+  }
+ ]
+}

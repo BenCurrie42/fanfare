@@ -91,10 +91,16 @@ struct SamplerSettings {
     SamplerSlotSettings slots[8];
 };
 
+struct Mp3SectionMarkerSettings {
+    juce::String name;
+    double timeSeconds = 0.0;
+};
+
 struct Mp3TrackSettings {
     juce::String path;
     juce::String title;
     double duration = 0.0;
+    std::vector<Mp3SectionMarkerSettings> markers;
 };
 
 struct Mp3PlayerSettings {
@@ -102,6 +108,13 @@ struct Mp3PlayerSettings {
     int loopMode = 0;
     bool shuffle = false;
     float gain = 1.0f;
+    int playerMode = 0;       // 0 = DjBreak, 1 = BackingTrack
+    int splitRouting = 0;     // 0 = Stereo, 1 = L:FOH R:IEM, 2 = R:FOH L:IEM
+    int pitchSemitones = 0;   // -6..+6
+    int countInBars = 0;      // 0..2
+    bool quantizeMarkers = true;
+    juce::String boundTrackPath;
+    std::vector<Mp3SectionMarkerSettings> boundMarkers;
 };
 
 // Native synth (FanfareSynthProcessor). The full patch rides as a single
@@ -133,6 +146,14 @@ struct SongSlot {
     float iemOffset = 1.0f;
     int transposeOctaves = 0;
     int transposeSemitones = 0;
+    float velocityCurve = 0.0f;
+    int velocityMin = 1;
+    int velocityMax = 127;
+    bool allowSustain = true;
+    bool allowModWheel = true;
+    bool allowPitchBend = true;
+    bool allowAftertouch = true;
+    bool allowProgramChange = true;
     int lowNote = 0;
     int highNote = 127;
     std::set<int> allowedCCs;
@@ -169,6 +190,8 @@ using Scene = ::Scene;
 struct NoteTab {
     juce::String title;
     juce::String content;
+    juce::String pdfPath;
+    int pdfPage = 0;
 };
 
 struct Song {

@@ -1,0 +1,31 @@
+{
+ "schema": 1,
+ "id": "kurzweil-forte",
+ "make": "Kurzweil",
+ "model": "Forte",
+ "kind": "controller",
+ "channel": 1,
+ "match": {
+  "ports": [
+   "kurzweil.*forte|\\bforte\\b"
+  ]
+ },
+ "mode": "Default pedals & Mod",
+ "notes": "Mod = CC 1, CC2 Foot = CC 4, CC1 Expression = CC 11, SW1 Sustain = CC 64, SW3 Soft = CC 67.",
+ "controls": [
+  { "name": "Mod wheel", "type": "wheel", "cc": 1 },
+  { "name": "Foot pedal (CC2)", "type": "pedal", "cc": 4 },
+  { "name": "Expression (CC1)", "type": "pedal", "cc": 11 },
+  { "name": "Sustain (SW1)", "type": "pedal", "cc": 64 },
+  { "name": "Soft pedal (SW3)", "type": "pedal", "cc": 67 }
+ ],
+ "drawbars9": null,
+ "invert": false,
+ "verified": true,
+ "sources": [
+  {
+   "title": "Kurzweil Forte Getting Started Guide",
+   "url": "https://kurzweil.com/wp-content/uploads/2019/10/Forte-Getting_Started_Guide.pdf"
+  }
+ ]
+}

@@ -202,7 +202,7 @@ public:
 
         controllerMapsBtn.setButtonText("Keyboard CC maps...");
         controllerMapsBtn.setTooltip(
-            "Pick from 65+ built-in keyboard & controller CC templates (also configures B3 drawbars)");
+            "Pick from 75+ built-in keyboard & controller CC templates (also configures B3 drawbars)");
         setButtonRole(controllerMapsBtn, ButtonRole::Standard);
         controllerMapsBtn.setVisible(numPlugins > 0);
         controllerMapsBtn.onClick = [this] {
@@ -500,8 +500,8 @@ private:
     void paintWhatsNew(juce::Graphics& g, juce::Rectangle<int> area, const Theme& t) const {
         struct Bullet { const char* title; const char* detail; };
         static constexpr Bullet kItems[] = {
-            {"Per-Strip Solo, Controller Templates, B3 Drawbars & macOS Fixes (v1.85)",
-             "Per-strip Solo (S) with amber solo-cut cue, 65 keyboard CC templates with B3 Auto drawbar-row awareness, MP3 Play/Pause fade-out + deck icons, IEM Click MIDI Learn, Setlist + Song path fixes, feedback pipe, and macOS VST3/AU fixes (thanks to scottanious)."},
+            {"Backing Track Engine, MIDI Clock/Feedback, PDF Charts & Onboarding (v1.85)",
+             "Stage-safe Backing Track Engine (Auto-Stop, split FOH/IEM routing, +/-6 st transpose, 1/2-bar count-in, section markers & looping), MIDI Clock In/Out + PlayHead sync, Bidirectional MIDI Controller Feedback, Gig Notepad PDF Chart Viewer with MIDI page turns, draggable Velocity Curve & MIDI Event Filters, Pre-Performance Checklist, movable built-in synth windows, First-Run Onboarding + Tour & optional 4-song Demo Setlist, Per-Strip Solo (S), 75+ keyboard CC templates (incl. CK88 Part B organ CCs), and .orstrip EP/Pedalboard save fix."},
             {"Live-Gig Stability, Off-Lock NAM/IR & Sample-Accurate Synths (v1.84)",
              "Fixed wedge-recovery & Web API timeout UAF, Plugin Mirror restart, off-lock NAM/Cab IR loading, sample-accurate Poly/FM timing, LushReverb NaN guard, save-history order, and security/docs updates."},
             {"MIDI Learn Overhaul, Live Mode & Stage Polish (v1.83)",
