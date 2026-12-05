@@ -50,21 +50,31 @@ Have a listen! Zero external VSTs in these recordings. Every clip below was reco
 
 ## What is Fanfare?
 
-Fanfare is a native **Windows & macOS** app that hosts VST3 (and AudioUnit on macOS) instruments and effects in a fixed rack, the way hardware works. No virtual patch cables, no node graphs, no wires to drag around.
+Fanfare is a native **Windows & macOS** live-performance host built around a real mixer console (**strips, buses, and mains**) rather than blank patch-cable canvases. Load your VST3, AudioUnit (macOS), or LV2 instruments alongside Fanfare's onboard synths, shape them with per-strip audio and MIDI processors, and send independent mixes to Front of House and your In-Ears.
 
-What it does on stage:
+### Mixer Architecture: Strips, Buses & Mains
 
-- **Splits, sample triggers, arpeggiators, octaves, and harmonizers.** Set them up once and forget about them.
-- **Song changes load in the background.** The switch is atomic. If anything goes wrong, the current song keeps playing.
-- **FOH and IEM are separate mixes.** Every slot sends to each one independently.
-- **No stuck notes.** The panic button kills all MIDI within one audio block. Instrument swaps fade the old sound and release held notes cleanly.
-- **Your mod wheel only hits the plugin you want.** Per-slot MIDI channel routing, CC remapping, and arm-then-wiggle CC learn.
-- **Buttons can act like switches.** Any CC binding can latch, for parameters, mutes, or A/B swaps.
-- **Hardware synths are welcome.** Any slot can send MIDI out to an external module instead of hosting a VST.
-- **The next song is ready before you call it.** Setlists preload the next rig while you play.
-- **Break music is handled.** A dual-deck player with playlists, BPM display, YouTube downloads, and cue trimming.
+- **24 fixed channel strips.** Every strip hosts up to 3 stacked instruments (plugins, built-in synths, or external MIDI-out) with per-strip Solo (`S`), Mute, and gain.
+- **Four flagship onboard synths.** **Doo-B Organ** (91-tonewheel B3 + Dual Leslie 122), **HotelBar Electric Piano** (physical-modeling Room 73 Rhodes & Room 200A Wurlitzer), **Poloshirt FM** (32-voice DX7 SysEx-compatible FM), and **Hairspray** (analog/wavetable polysynth). Built to rival commercial plugins, completely free, and every knob, drawbar, and switch is CC-mappable from your controller.
+- **Per-strip audio DSP.** Built-in 10-band EQ, compressor, stereo/tape delay, chorus, reverb, convolution IR loader, and a 12-slot NAM pedalboard on every strip.
+- **Separate FOH & IEM buses.** Every strip feeds independent Front-of-House (`1-2`) and In-Ear Monitor (`3-4`) mixes, plus direct hardware outs (`5-8`) and bus-level Master FX.
 
-It's not a DAW. It's an instrument.
+### Precision MIDI & Keyboard Control
+
+- **Knows your keyboard out of the box.** Pick from 65+ built-in Manufacturer/Keyboard CC templates so every knob and fader is named automatically, and hardware drawbars drive the Doo-B Organ directly.
+- **Per-strip MIDI processors.** Key-range splits, transpose, arpeggiators, octave harmonizers, and 8-pad WAV sample triggers stay locked to each strip.
+- **Smart CC routing & learn.** Per-slot MIDI channel filtering, arm-then-wiggle CC learn, and latching switch mode for mutes, parameters, or A/B instrument swaps so your mod wheel only hits the sound you intend.
+- **Hardware synths welcome.** Any strip slot can send filtered MIDI out to an external hardware module instead of hosting a plugin.
+
+### Built for Zero-Drama Show Flow
+
+- **Atomic song changes & setlist preloading.** Songs build in the background and swap atomically; if anything goes wrong, the current song keeps playing, and setlists preload the next song while you play.
+- **No stuck notes.** Panic kills all MIDI within one audio block, and instrument swaps fade the old sound while releasing held notes cleanly.
+- **Tablet Stage HUD & Remote Control.** Built-in web server lets any phone or tablet on your Wi-Fi switch songs/scenes, ride touch faders and mutes, control break music, and even interact with plugin UIs remotely via Plugin Mirror.
+- **24-bit Mains WAV Recorder.** Lock-free, one-click recording straight off the FOH main bus so you can capture every gig, rehearsal, or soundcheck without a separate DAW.
+- **Break music & IEM click built in.** Dual-deck MP3 player with Xfade play/pause, playlists, BPM sync, YouTube grab, and cue trimming, plus an IEM-only click/count-in with MIDI Learn.
+
+**It's not a DAW. It's built to perform with you.**
 
 ---
 
