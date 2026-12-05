@@ -281,9 +281,9 @@ MainComponent::MainComponent() {
 void MainComponent::onStartupSplashFinished() {
   // Triggered after the startup splash finishes fading out so the Welcome
   // modal (or first-run onboarding) never overlaps the splash screen.
-  if (reopenLastSongOnStartup())
-    return;
-  if (!Fanfare::AppSettings::getInstance().getBool("onboardingCompleted",
+  const bool reopened = reopenLastSongOnStartup();
+  if (!reopened &&
+      !Fanfare::AppSettings::getInstance().getBool("onboardingCompleted",
                                                    false) &&
       Fanfare::RigLibrary::getSongsDirectory()
           .findChildFiles(juce::File::findFiles, true, "*.json")
@@ -291,9 +291,10 @@ void MainComponent::onStartupSplashFinished() {
     showOnboardingModal();
     return;
   }
-  if (Fanfare::WelcomePrefs::getShowOnStartup()) {
+  if (Fanfare::WelcomePrefs::getShowOnStartup() ||
+      Fanfare::WelcomePrefs::shouldAutoShowWhatsNew()) {
     showWelcomeModal();
-  } else if (!engine.hasEverScannedPlugins()) {
+  } else if (!reopened && !engine.hasEverScannedPlugins()) {
     showQuickStartDialog(true);
   }
 }
