@@ -2728,10 +2728,14 @@ private:
     juce::Component::SafePointer<B3OrganComponent> safeThis(this);
     auto *dlg = new FanfareB3::Ui::B3DrawbarMapDialog(proc, [safeThis] {
       if (safeThis) {
-        if (const auto *m = safeThis->proc.findCustomCcMap(safeThis->proc.getCustomCcMapName())) {
-          for (int i = 0; i < 9; ++i)
-            if (m->ccs[(size_t)i] >= 0 && m->ccs[(size_t)i] <= 127)
-              safeThis->slotRef.allowCC(m->ccs[(size_t)i]);
+        const auto &curName = safeThis->proc.getCustomCcMapName();
+        for (const auto &m : safeThis->proc.getCustomCcMaps()) {
+          if (m.name.equalsIgnoreCase(curName)) {
+            for (int i = 0; i < 9; ++i)
+              if (m.ccs[(size_t)i] >= 0 && m.ccs[(size_t)i] <= 127)
+                safeThis->slotRef.allowCC(m.ccs[(size_t)i]);
+            break;
+          }
         }
         safeThis->rebuildCcProfileBox();
         safeThis->syncFromProcessor();

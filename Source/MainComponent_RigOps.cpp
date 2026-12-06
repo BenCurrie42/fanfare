@@ -279,7 +279,7 @@ void MainComponent::showSnapshotContextMenu(int idx, juce::Component* target) {
     menu.addItem(4, "Clear MIDI Trigger");
   const auto onLoadActions = engine.getSceneOnLoadMidi(idx);
   menu.addItem(6, onLoadActions.empty()
-                      ? "On-Load MIDI Out..."
+                      ? juce::String("On-Load MIDI Out...")
                       : ("On-Load MIDI Out (" + juce::String((int)onLoadActions.size()) + ")..."));
 
   if (engine.getNumScenes() > 1) {
