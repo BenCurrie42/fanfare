@@ -129,8 +129,12 @@ public:
   void saveConfirmOverwritePreference() const;
   void saveProgramChangeModePreference() const;
   void toggleIemClickTrack() {
+    setIemClickTrackEnabled(!engine.getClickTrack().isEnabled());
+  }
+
+  void setIemClickTrackEnabled(bool enabled) {
     auto &clk = engine.getClickTrack();
-    clk.setEnabled(!clk.isEnabled());
+    clk.setEnabled(enabled);
     const bool on = clk.isEnabled();
     clickBtn.setToggleState(on, juce::dontSendNotification);
     clickBtn.setButtonText(
@@ -178,7 +182,34 @@ private:
   juce::TextButton quickStartBtn{"?"};
   juce::TextButton mainHelpBtn{"Help"};
   juce::TextButton updateBadgeBtn{"UPDATE"};
-  juce::TextButton clickBtn{"CLICK"};
+  struct ClickTrackButton : juce::TextButton {
+    ClickTrackButton() : TextButton("CLICK") {}
+    std::function<void()> onOpenSettings;
+
+    void mouseDown(const juce::MouseEvent &event) override {
+      settingsPress = event.mods.isPopupMenu() || event.mods.isShiftDown();
+      if (!settingsPress)
+        TextButton::mouseDown(event);
+    }
+
+    void mouseDrag(const juce::MouseEvent &event) override {
+      if (!settingsPress)
+        TextButton::mouseDrag(event);
+    }
+
+    void mouseUp(const juce::MouseEvent &event) override {
+      if (!settingsPress) {
+        TextButton::mouseUp(event);
+        return;
+      }
+      settingsPress = false;
+      if (getLocalBounds().contains(event.getPosition()) && onOpenSettings)
+        onOpenSettings();
+    }
+
+  private:
+    bool settingsPress = false;
+  } clickBtn;
   juce::String latestReleaseUrl;
   juce::TextButton prevSetlistBtn{"<<"};
   juce::TextButton nextSetlistBtn{">>"};
@@ -274,6 +305,7 @@ private:
   void stripLegacyDirectSoundDeviceType();
   void captureDesiredAudioSetup();
   void syncHotplugMidiInputs(bool isInitialSetup = false);
+  void refreshSlotMidiDeviceRouting();
   void checkAndRecoverAudioDevice();
   std::unique_ptr<LibraryPanel> libraryPanel;
   std::unique_ptr<SetupBuilderOverlay> setupBuilderOverlay;
@@ -469,7 +501,35 @@ private:
   juce::Rectangle<int> masterColumnBounds;
   juce::ComboBox schemeSelector;
 
+  static constexpr int kMaxMidiInputDevices = 31;
   juce::MidiMessageCollector midiCollector;
+  std::array<juce::MidiMessageCollector, kMaxMidiInputDevices> deviceMidiCollectors;
+  std::array<juce::MidiBuffer, kMaxMidiInputDevices> perDeviceMidiScratch;
+  juce::SpinLock midiDeviceMapLock;
+  std::array<juce::String, kMaxMidiInputDevices> registeredMidiDeviceIds;
+  std::array<juce::String, kMaxMidiInputDevices> registeredMidiDeviceNames;
+  std::atomic<int> registeredMidiDeviceCount{0};
+
+  int lookupMidiDeviceIndex(const juce::String &identifier) const {
+    if (identifier.isEmpty())
+      return -1;
+    const juce::SpinLock::ScopedLockType lock(midiDeviceMapLock);
+    const int count = registeredMidiDeviceCount.load(std::memory_order_relaxed);
+    for (int i = 0; i < count; ++i) {
+      if (registeredMidiDeviceIds[(size_t)i] == identifier)
+        return i;
+    }
+    return -1;
+  }
+
+  void queuePlayableMidi(juce::MidiInput *source, const juce::MidiMessage &msg) {
+    midiCollector.addMessageToQueue(msg);
+    if (source != nullptr) {
+      const int devIdx = lookupMidiDeviceIndex(source->getIdentifier());
+      if (devIdx >= 0 && devIdx < kMaxMidiInputDevices)
+        deviceMidiCollectors[(size_t)devIdx].addMessageToQueue(msg);
+    }
+  }
 
   // CPU-0 shelter mask (constructor excludes the interrupt-dump core). Some
   // ASIO drivers re-expand the process affinity during init, so the message
@@ -523,7 +583,7 @@ private:
 
   void changeListenerCallback(juce::ChangeBroadcaster *source) override;
 
-  void handleIncomingMidiMessage(juce::MidiInput *,
+  void handleIncomingMidiMessage(juce::MidiInput *source,
                                  const juce::MidiMessage &incomingMsg) override {
     // Skip SysEx messages - they can cause issues and we don't need them
     if (incomingMsg.isSysEx())
@@ -567,6 +627,11 @@ private:
     if (midiMonitorPanel) {
       midiMonitorPanel->addMidiMessage(msg);
     }
+
+    auto ccEdge = SetupMidiTriggers::CcEdge::none;
+    if (msg.isController())
+      ccEdge = SetupMidiTriggers::getInstance().trackCcEdge(
+          msg.getControllerNumber(), msg.getControllerValue(), msg.getChannel());
 
     // Intercept for Library MIDI Trigger Learning
     if (libraryPanel != nullptr && libraryPanel->isLearning()) {
@@ -618,15 +683,12 @@ private:
 
     // CC Learn takes precedence over live setup triggers so wiggling an already-bound
     // controller knob while armed learns the CC instead of switching songs.
-    bool backingTransportPress = false;
     if (msg.isController()) {
       int ccNum = msg.getControllerNumber();
       int ccVal = msg.getControllerValue();
       int channel = msg.getChannel();
 
-      auto &learn = Fanfare::MidiLearnBus::getInstance();
-      backingTransportPress = learn.trackTransportPress(ccNum, ccVal, channel);
-      if (learn.handleMidiCC(ccNum, ccVal, channel)) {
+      if (Fanfare::MidiLearnBus::getInstance().handleMidiCC(ccNum, ccVal, channel)) {
         return; // Intercepted by learn mode
       }
     }
@@ -637,7 +699,7 @@ private:
       if (pcMode == FanfareEngine::PcIgnoreAll)
         return;
       if (pcMode == FanfareEngine::PcForwardToPlugins) {
-        midiCollector.addMessageToQueue(msg);
+        queuePlayableMidi(source, msg);
         return;
       }
 
@@ -689,14 +751,36 @@ private:
           safeThis->recallSnapshot(pgNum);
       });
       return;
-    } else if (msg.isController() && msg.getControllerValue() > 64) {
+    } else if (msg.isController()) {
       int ccNum = msg.getControllerNumber();
       int channel = msg.getChannel();
-      juce::String setupFile = SetupMidiTriggers::getInstance().findSetupForTrigger(false, ccNum, channel);
+      int value = msg.getControllerValue();
+      auto &triggers = SetupMidiTriggers::getInstance();
+      auto clickTrigger = triggers.getTrigger(SetupMidiTriggers::kClickToggleKey);
+      if (!clickTrigger.isProgramChange && clickTrigger.number == ccNum &&
+          (clickTrigger.channel == 0 || clickTrigger.channel == channel)) {
+        const bool isPress = ccEdge == SetupMidiTriggers::CcEdge::press;
+        const bool isRelease = ccEdge == SetupMidiTriggers::CcEdge::release;
+        const bool follow = clickTrigger.followCcValue;
+        if (isPress || (follow && isRelease)) {
+          juce::Component::SafePointer<MainComponent> safeThis(this);
+          juce::MessageManager::callAsync([safeThis, follow, isPress]() {
+            if (safeThis == nullptr)
+              return;
+            if (follow)
+              safeThis->setIemClickTrackEnabled(isPress);
+            else
+              safeThis->toggleIemClickTrack();
+          });
+        }
+        if (follow || value >= SetupMidiTriggers::kCcPressValue)
+          return;
+      }
+      const auto setupFile = triggers.findSetupForTrigger(false, ccNum, channel);
       if (auto binding = SetupMidiTriggers::parseBackingTrigger(setupFile)) {
         if (binding->slotIndex < engine.getNumSlots() &&
             engine.getSlot(binding->slotIndex)->getMp3Player().hasBackingTrackForMidi()) {
-          if (backingTransportPress) {
+          if (ccEdge == SetupMidiTriggers::CcEdge::press) {
             juce::Component::SafePointer<MainComponent> safeThis(this);
             juce::MessageManager::callAsync([safeThis, binding = *binding]() {
               if (safeThis == nullptr)
@@ -712,14 +796,10 @@ private:
           }
           return;
         }
-      } else if (setupFile.isNotEmpty()) {
+      } else if (value > 64 && setupFile.isNotEmpty() &&
+                 setupFile != SetupMidiTriggers::kClickToggleKey) {
         juce::Component::SafePointer<MainComponent> safeThis(this);
-        if (setupFile == SetupMidiTriggers::kClickToggleKey) {
-          juce::MessageManager::callAsync([safeThis]() {
-            if (safeThis != nullptr)
-              safeThis->toggleIemClickTrack();
-          });
-        } else if (setupFile == SetupMidiTriggers::kPdfNextPageKey) {
+        if (setupFile == SetupMidiTriggers::kPdfNextPageKey) {
           juce::MessageManager::callAsync([safeThis]() {
             if (safeThis != nullptr && safeThis->gigNotepadWindow != nullptr)
               safeThis->gigNotepadWindow->nextPdfPage();
@@ -751,7 +831,7 @@ private:
       }
     }
 
-    midiCollector.addMessageToQueue(msg);
+    queuePlayableMidi(source, msg);
 
     // Route note-on to active sampler overlay for learning
     if (msg.isNoteOn() && samplerOverlayOpen.load(std::memory_order_acquire)) {

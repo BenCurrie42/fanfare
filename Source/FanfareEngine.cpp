@@ -5,6 +5,32 @@
 #include "AppSettings.h"
 #include "StripStateLive.h"
 
+namespace {
+juce::StringArray readMidiInputDevicesProp(const juce::var& v) {
+  juce::StringArray out;
+  auto prop = v.getProperty("midiInputDevices", juce::var());
+  if (auto* arr = prop.getArray()) {
+    for (const auto& item : *arr) {
+      auto s = item.toString().trim();
+      if (s.isNotEmpty() && !out.contains(s))
+        out.add(s);
+    }
+  }
+  return out;
+}
+
+void writeMidiInputDevicesProp(juce::DynamicObject& obj, const juce::StringArray& devs) {
+  if (devs.isEmpty())
+    return;
+  juce::Array<juce::var> arr;
+  for (const auto& d : devs)
+    if (d.trim().isNotEmpty())
+      arr.add(d.trim());
+  if (!arr.isEmpty())
+    obj.setProperty("midiInputDevices", arr);
+}
+} // namespace
+
 FanfareEngine::FanfareEngine() 
 {
 #ifdef _WIN32
@@ -213,7 +239,8 @@ void FanfareEngine::loadScene(int index)
           slot->getTransposeSemitones() != st.transposeSemitones ||
           slot->getLowNote() != st.lowNote ||
           slot->getHighNote() != st.highNote ||
-          (st.hasMidiCcState && slot->getMidiChannelOverride() != st.midiChannelOverride)) {
+          (st.hasMidiCcState && (slot->getMidiChannelOverride() != st.midiChannelOverride ||
+                                slot->getMidiInputDevices() != st.midiInputDevices))) {
         needsMidiReset = true;
         break;
       }
@@ -242,6 +269,7 @@ void FanfareEngine::loadScene(int index)
         slot->setIemCC(st.iemCC);
         slot->setMuteCC(st.muteCC);
         slot->setMidiChannelOverride(st.midiChannelOverride);
+        slot->setMidiInputDevices(st.midiInputDevices);
       }
 
       // DSP, Arpeggiator, Harmonizer
@@ -252,6 +280,8 @@ void FanfareEngine::loadScene(int index)
       // Sampler
       slot->getSampler().enabled.store(st.samplerEnabled);
     }
+
+    fireOnLoadMidiActions(sceneCopy.onLoadMidi);
   }
 
   
@@ -342,6 +372,7 @@ void FanfareEngine::saveCurrentStateToScene(int index)
       st.iemCC = slot->getIemCC();
       st.muteCC = slot->getMuteCC();
       st.midiChannelOverride = slot->getMidiChannelOverride();
+      st.midiInputDevices = slot->getMidiInputDevices();
 
       captured.push_back(std::move(st));
     }
@@ -406,6 +437,7 @@ void FanfareEngine::createNewScene(const juce::String &name)
       st.iemCC = slot->getIemCC();
       st.muteCC = slot->getMuteCC();
       st.midiChannelOverride = slot->getMidiChannelOverride();
+      st.midiInputDevices = slot->getMidiInputDevices();
 
       newScene.slotStates.push_back(st);
     }
@@ -1097,6 +1129,7 @@ void FanfareEngine::loadPluginList()
       st->setProperty("swapA", s->getSwapA());
       st->setProperty("swapB", s->getSwapB());
       st->setProperty("midiChannel", s->getMidiChannelOverride());
+      writeMidiInputDevicesProp(*st, s->getMidiInputDevices());
       st->setProperty("outputTarget", s->getOutputTarget());
 
       // Save Channel Strip Settings
@@ -1295,12 +1328,16 @@ void FanfareEngine::loadPluginList()
 
     // Scenes (Presets)
     std::vector<Scene> scenesSnapshot;
+    std::vector<Fanfare::OnLoadMidiAction> songMidiSnapshot;
     int sceneIdxSnapshot = 0;
     {
       juce::ScopedLock sl(scenesLock);
       scenesSnapshot = scenes;
+      songMidiSnapshot = songOnLoadMidi;
       sceneIdxSnapshot = currentSceneIndex;
     }
+    if (!songMidiSnapshot.empty())
+      rig->setProperty("onLoadMidi", Fanfare::writeOnLoadMidiArray(songMidiSnapshot));
     juce::Array<juce::var> sceneNodes;
     for (const auto &scene : scenesSnapshot) {
       auto *sceneObj = new juce::DynamicObject();
@@ -1308,6 +1345,8 @@ void FanfareEngine::loadPluginList()
       sceneObj->setProperty("midiProgramChange", scene.midiProgramChange);
       sceneObj->setProperty("midiChannel", scene.midiChannel);
       sceneObj->setProperty("colorArgb", (juce::int64)scene.colorArgb);
+      if (!scene.onLoadMidi.empty())
+        sceneObj->setProperty("onLoadMidi", Fanfare::writeOnLoadMidiArray(scene.onLoadMidi));
 
       juce::Array<juce::var> states;
       for (const auto &st : scene.slotStates) {
@@ -1339,6 +1378,7 @@ void FanfareEngine::loadPluginList()
           stateObj->setProperty("iemCC", st.iemCC);
           stateObj->setProperty("muteCC", st.muteCC);
           stateObj->setProperty("midiChannel", st.midiChannelOverride);
+          writeMidiInputDevicesProp(*stateObj, st.midiInputDevices);
         }
 
         states.add(juce::var(stateObj));
@@ -1490,7 +1530,7 @@ void FanfareEngine::applyRig(const juce::var &rig)
         s->setAllowProgramChange((bool)v.getProperty("allowProgramChange", true));
         s->setNoteRange(v.getProperty("lowNote", 0), v.getProperty("highNote", 127));
 
-        juce::String ccList = v.getProperty("allowedCCs", "64").toString();
+        juce::String ccList = v.getProperty("allowedCCs", "1,64").toString();
         juce::StringArray ccs;
         ccs.addTokens(ccList, ",", "");
         std::set<int> allowed;
@@ -1506,6 +1546,7 @@ void FanfareEngine::applyRig(const juce::var &rig)
         s->setSwapPair(v.getProperty("swapCC", -1), v.getProperty("swapA", -1),
                        v.getProperty("swapB", -1));
         s->setMidiChannelOverride(v.getProperty("midiChannel", -1));
+        s->setMidiInputDevices(readMidiInputDevicesProp(v));
         int tgt = v.getProperty("outputTarget", -1);
         if (tgt >= 0 && tgt < 100 && tgt <= i)
           tgt = -1; // Enforce DAG: subgroup targets must be downstream slots (tgt > i)
@@ -1861,6 +1902,7 @@ void FanfareEngine::applyRig(const juce::var &rig)
     // Scenes (Presets)
     {
       juce::ScopedLock sl(scenesLock);
+      songOnLoadMidi = Fanfare::readOnLoadMidiArray(rig.getProperty("onLoadMidi", juce::var()));
       if (auto *sceneArr = rig.getProperty("scenes", juce::var()).getArray()) {
         scenes.clear();
         for (int i = 0; i < sceneArr->size(); ++i) {
@@ -1869,6 +1911,7 @@ void FanfareEngine::applyRig(const juce::var &rig)
           newScene.midiProgramChange = sv.getProperty("midiProgramChange", -1);
           newScene.midiChannel = sv.getProperty("midiChannel", 0);
           newScene.colorArgb = static_cast<juce::uint32>((juce::int64)sv.getProperty("colorArgb", 0));
+          newScene.onLoadMidi = Fanfare::readOnLoadMidiArray(sv.getProperty("onLoadMidi", juce::var()));
 
           if (auto *stateArr = sv.getProperty("states", juce::var()).getArray()) {
             for (int s = 0; s < stateArr->size(); ++s) {
@@ -1903,13 +1946,15 @@ void FanfareEngine::applyRig(const juce::var &rig)
                 st.hasMidiCcState = stDyn->hasProperty("fohCC") ||
                                     stDyn->hasProperty("iemCC") ||
                                     stDyn->hasProperty("muteCC") ||
-                                    stDyn->hasProperty("midiChannel");
+                                    stDyn->hasProperty("midiChannel") ||
+                                    stDyn->hasProperty("midiInputDevices");
               }
               if (st.hasMidiCcState) {
                 st.fohCC = stv.getProperty("fohCC", -1);
                 st.iemCC = stv.getProperty("iemCC", -1);
                 st.muteCC = stv.getProperty("muteCC", -1);
                 st.midiChannelOverride = stv.getProperty("midiChannel", -1);
+                st.midiInputDevices = readMidiInputDevicesProp(stv);
               }
 
               newScene.slotStates.push_back(st);
@@ -2063,6 +2108,7 @@ Fanfare::Song FanfareEngine::getSongRepresentation(const juce::String& songName 
     {
         juce::ScopedLock scLock(scenesLock);
         song.scenes = scenes;
+        song.onLoadMidi = songOnLoadMidi;
         song.currentSceneIndex = currentSceneIndex;
     }
     {
@@ -2120,6 +2166,7 @@ Fanfare::SongSlot FanfareEngine::exportSlot(int slotIdx)
     songSlot.swapA = s->getSwapA();
     songSlot.swapB = s->getSwapB();
     songSlot.midiChannelOverride = s->getMidiChannelOverride();
+    songSlot.midiInputDevices = s->getMidiInputDevices();
     songSlot.outputTarget = s->getOutputTarget();
 
     songSlot.strip = Fanfare::captureStrip(s->getStrip());
@@ -2296,6 +2343,7 @@ void FanfareEngine::importSlot(int slotIdx, const Fanfare::SongSlot& songSlot)
     s->setMuteCC(songSlot.muteCC);
     s->setSwapPair(songSlot.swapCC, songSlot.swapA, songSlot.swapB);
     s->setMidiChannelOverride(songSlot.midiChannelOverride);
+    s->setMidiInputDevices(songSlot.midiInputDevices);
     int tgt = songSlot.outputTarget;
     if (tgt >= 0 && tgt < 100 && tgt <= slotIdx)
       tgt = -1; // Enforce DAG: subgroup targets must be downstream slots (tgt > slotIdx)
@@ -3049,27 +3097,42 @@ void FanfareEngine::configureStereoLayout(juce::AudioProcessor *processor)
       return;
     }
 
-    // HALion 7 / HALion Sonic: its main OUTPUT bus ships INACTIVE in JUCE's
-    // view (desc reports outCh=0), which makes the wrapper build process
-    // calls with no output buffers — no sound, and an AV on the first block
-    // (Oct 8). Negotiate: activate main stereo out, disable aux outs — but
-    // NEVER on a background thread (the Aug 31 crash was exactly that).
-    // HALion only builds on the message thread now (requiresMessageThread),
-    // so by the time we get here it's safe to negotiate.
+    // HALion 7 / HALion Sonic contract (proven in halion-lab, 2026-12-06 —
+    // Y:\Antigravity\halion-lab\docs\FINDINGS.md, experiment E2d): HALion
+    // access-violates on its FIRST processBlock if any output bus reaches it
+    // with numChannels = 0 + null channel backing — which is exactly how JUCE
+    // represents a DISABLED bus (HostBufferMapper hands disabled buses nullptr
+    // + silenceFlags = ~0). The earlier fix here (main out stereo, aux buses
+    // disabled) therefore still crashed: the 32 disabled aux buses arrived
+    // null-backed. HALion ACCEPTS all of its output buses enabled as stereo
+    // (33 buses = 66 outs), and RackSlot's scratch buffer is already sized to
+    // max(in, out) channels with only the stereo master pair summed into the
+    // strip, so every bus gets real memory. HALion keeps building on the
+    // message thread (requiresMessageThread), so it is safe to negotiate here.
     if (processor->getName().containsIgnoreCase("HALion")) {
       auto layout = processor->getBusesLayout();
-      if (layout.outputBuses.size() > 0)
-        layout.outputBuses.getReference(0) = juce::AudioChannelSet::stereo();
-      for (int i = 1; i < layout.outputBuses.size(); ++i)
-        layout.outputBuses.getReference(i) = juce::AudioChannelSet::disabled();
+      for (int i = 0; i < layout.outputBuses.size(); ++i)
+        layout.outputBuses.getReference(i) = juce::AudioChannelSet::stereo();
       if (layout.inputBuses.size() > 0)
         layout.inputBuses.getReference(0) = juce::AudioChannelSet::stereo();
       for (int i = 1; i < layout.inputBuses.size(); ++i)
         layout.inputBuses.getReference(i) = juce::AudioChannelSet::disabled();
       bool ok = processor->setBusesLayout(layout);
+      if (!ok) {
+        logToFile("HALion enable-all-output layout REFUSED — falling back to main-out-only layout");
+        layout = processor->getBusesLayout();
+        if (layout.outputBuses.size() > 0)
+          layout.outputBuses.getReference(0) = juce::AudioChannelSet::stereo();
+        for (int i = 1; i < layout.outputBuses.size(); ++i)
+          layout.outputBuses.getReference(i) = juce::AudioChannelSet::disabled();
+        ok = processor->setBusesLayout(layout);
+        if (!ok)
+          logToFile("HALion fallback layout also REFUSED — leaving the bus layout as the plugin reported it");
+      }
       logToFile("HALion layout negotiation: " +
                 juce::String(ok ? "ACCEPTED" : "REFUSED") + " — outs now " +
-                juce::String(processor->getTotalNumOutputChannels()) + ", ins " +
+                juce::String(processor->getTotalNumOutputChannels()) + " across " +
+                juce::String(layout.outputBuses.size()) + " buses, ins " +
                 juce::String(processor->getTotalNumInputChannels()));
       return; // deliberately no setPlayConfigDetails for HALion
     }
@@ -3243,6 +3306,52 @@ void FanfareEngine::clearSlotChain(int slotIdx) {
     return out;
   }
 
+void FanfareEngine::fireOnLoadMidiActions(const std::vector<Fanfare::OnLoadMidiAction> &actions) {
+  if (actions.empty())
+    return;
+  const auto avail = juce::MidiOutput::getAvailableDevices();
+  for (const auto &act : actions) {
+    bool valid = false;
+    const auto msg = act.toMidiMessage(valid);
+    if (!valid)
+      continue;
+
+    juce::String targetId;
+    for (const auto &d : avail) {
+      if (act.deviceId.isNotEmpty() && d.identifier == act.deviceId) {
+        targetId = d.identifier;
+        break;
+      }
+    }
+    if (targetId.isEmpty() && act.deviceName.isNotEmpty()) {
+      for (const auto &d : avail) {
+        if (d.name.equalsIgnoreCase(act.deviceName)) {
+          targetId = d.identifier;
+          break;
+        }
+      }
+    }
+    if (targetId.isEmpty())
+      continue;
+
+    const int idx = getOrCreateMidiOutput(targetId);
+    if (idx >= 0) {
+      juce::SpinLock::ScopedLockType sl(midiOutputLock);
+      if (idx < (int)midiOutputs.size() && midiOutputs[(size_t)idx] != nullptr)
+        midiOutputs[(size_t)idx]->sendMessageNow(msg);
+    }
+  }
+}
+
+void FanfareEngine::fireSongOnLoadMidi() {
+  std::vector<Fanfare::OnLoadMidiAction> copy;
+  {
+    juce::ScopedLock sl(scenesLock);
+    copy = songOnLoadMidi;
+  }
+  fireOnLoadMidiActions(copy);
+}
+
   
 
 // Open (or reuse) a MIDI output device by identifier. Returns a stable index
@@ -3411,6 +3520,51 @@ void FanfareEngine::runDspWorkerLoop(int workerIdx)
   // path has been proving this all along). On timeout the build is abandoned:
   // the half-built instance lives on the detached worker thread and the
   // caller gets null — the rig survives.
+void FanfareEngine::loadPluginDescCacheFromDiskLocked() {
+  if (pluginDescCacheLoaded)
+    return;
+  pluginDescCacheLoaded = true;
+
+  auto file = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                  .getChildFile("Fanfare")
+                  .getChildFile("plugin_desc_cache.xml");
+  if (!file.existsAsFile())
+    return;
+
+  if (auto root = juce::XmlDocument::parse(file)) {
+    for (auto *child : root->getChildWithTagNameIterator("ENTRY")) {
+      const juce::String key = child->getStringAttribute("key");
+      if (key.isEmpty())
+        continue;
+      if (auto *plugXml = child->getChildByName("PLUGIN")) {
+        juce::PluginDescription desc;
+        if (desc.loadFromXml(*plugXml))
+          pluginDescCache[key] = desc;
+      }
+    }
+  }
+}
+
+void FanfareEngine::savePluginDescCacheToDiskLocked() {
+  auto file = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                  .getChildFile("Fanfare")
+                  .getChildFile("plugin_desc_cache.xml");
+  if (!file.getParentDirectory().exists())
+    file.getParentDirectory().createDirectory();
+
+  juce::XmlElement root("PLUGIN_DESC_CACHE");
+  for (const auto &kv : pluginDescCache) {
+    auto *entry = root.createNewChildElement("ENTRY");
+    entry->setAttribute("key", kv.first);
+    if (auto plugXml = kv.second.createXml())
+      entry->addChildElement(plugXml.release());
+  }
+
+  juce::File tmp = file.withFileExtension("tmp");
+  if (root.writeTo(tmp))
+    tmp.moveFileTo(file);
+}
+
 bool FanfareEngine::findPrimaryPluginDescription(const juce::String &rawPath,
                                                  juce::PluginDescription &outDesc,
                                                  juce::String &outError) 
@@ -3419,6 +3573,7 @@ bool FanfareEngine::findPrimaryPluginDescription(const juce::String &rawPath,
     const juce::String normKey = normalizePath(path);
     {
       juce::ScopedLock cacheSl(pluginDescCacheLock);
+      loadPluginDescCacheFromDiskLocked();
       auto it = pluginDescCache.find(normKey);
       if (it != pluginDescCache.end()) {
         outDesc = it->second;
@@ -3460,6 +3615,7 @@ bool FanfareEngine::findPrimaryPluginDescription(const juce::String &rawPath,
     {
       juce::ScopedLock cacheSl(pluginDescCacheLock);
       pluginDescCache[normKey] = outDesc;
+      savePluginDescCacheToDiskLocked();
     }
     return true;
   }

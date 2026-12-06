@@ -14,11 +14,36 @@ bool isKnownSongKey(const juce::Identifier& id) {
         "iemFx",           "channels",            "scenes",
         "currentSceneIndex", "notes",             "activeNoteTabIndex",
         "noteFontSize",    "noteIsMonospace",     "freshBuild",
+        "onLoadMidi",
     };
     for (const auto& k : known)
         if (id == k)
             return true;
     return false;
+}
+
+juce::StringArray readMidiInputDevices(const juce::var& v) {
+    juce::StringArray out;
+    auto prop = v.getProperty("midiInputDevices", juce::var());
+    if (auto* arr = prop.getArray()) {
+        for (const auto& item : *arr) {
+            auto s = item.toString().trim();
+            if (s.isNotEmpty() && !out.contains(s))
+                out.add(s);
+        }
+    }
+    return out;
+}
+
+void writeMidiInputDevices(juce::DynamicObject& obj, const juce::StringArray& devs) {
+    if (devs.isEmpty())
+        return;
+    juce::Array<juce::var> arr;
+    for (const auto& d : devs)
+        if (d.trim().isNotEmpty())
+            arr.add(d.trim());
+    if (!arr.isEmpty())
+        obj.setProperty("midiInputDevices", arr);
 }
 
 void readMp3PlayerFromObject(const juce::DynamicObject* mp3Obj, Mp3PlayerSettings& out) {
@@ -229,6 +254,7 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
             slot.swapA = cv.getProperty("swapA", -1);
             slot.swapB = cv.getProperty("swapB", -1);
             slot.midiChannelOverride = cv.getProperty("midiChannel", -1);
+            slot.midiInputDevices = readMidiInputDevices(cv);
             slot.outputTarget = cv.getProperty("outputTarget", -1);
             slot.visibleChainSlots = juce::jlimit(3, 12, (int)cv.getProperty("visibleChainSlots", 3));
 
@@ -324,6 +350,9 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
         }
     }
 
+    if (rig.hasProperty("onLoadMidi"))
+        out.onLoadMidi = readOnLoadMidiArray(rig.getProperty("onLoadMidi", juce::var()));
+
     if (auto* scs = rig.getProperty("scenes", juce::var()).getArray()) {
         for (int i = 0; i < scs->size(); ++i) {
             const auto& sv = scs->getReference(i);
@@ -333,6 +362,7 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
             sc.midiProgramChange = sv.getProperty("midiProgramChange", -1);
             sc.midiChannel = sv.getProperty("midiChannel", 0);
             sc.colorArgb = static_cast<juce::uint32>((juce::int64)sv.getProperty("colorArgb", 0));
+            sc.onLoadMidi = readOnLoadMidiArray(sv.getProperty("onLoadMidi", juce::var()));
             if (auto* sts = sv.getProperty("states", juce::var()).getArray()) {
                 for (int s = 0; s < sts->size(); ++s) {
                     const auto& stv = sts->getReference(s);
@@ -371,6 +401,7 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
                         st.iemCC = stv.getProperty("iemCC", -1);
                         st.muteCC = stv.getProperty("muteCC", -1);
                         st.midiChannelOverride = stv.getProperty("midiChannel", -1);
+                        st.midiInputDevices = readMidiInputDevices(stv);
                     }
 
                     sc.slotStates.push_back(st);
@@ -505,6 +536,7 @@ juce::var RigSerializer::songToVar(const Song& song) {
         st->setProperty("swapA", s.swapA);
         st->setProperty("swapB", s.swapB);
         st->setProperty("midiChannel", s.midiChannelOverride);
+        writeMidiInputDevices(*st, s.midiInputDevices);
         st->setProperty("outputTarget", s.outputTarget);
         if (s.visibleChainSlots != 3)
             st->setProperty("visibleChainSlots", s.visibleChainSlots);
@@ -593,6 +625,8 @@ juce::var RigSerializer::songToVar(const Song& song) {
         so->setProperty("name", scene.name);
         so->setProperty("midiProgramChange", scene.midiProgramChange);
         so->setProperty("midiChannel", scene.midiChannel);
+        if (!scene.onLoadMidi.empty())
+            so->setProperty("onLoadMidi", writeOnLoadMidiArray(scene.onLoadMidi));
         so->setProperty("colorArgb", (juce::int64)scene.colorArgb);
         juce::Array<juce::var> states;
         for (const auto& ss : scene.slotStates) {
@@ -622,6 +656,7 @@ juce::var RigSerializer::songToVar(const Song& song) {
                 sso->setProperty("iemCC", ss.iemCC);
                 sso->setProperty("muteCC", ss.muteCC);
                 sso->setProperty("midiChannel", ss.midiChannelOverride);
+                writeMidiInputDevices(*sso, ss.midiInputDevices);
             }
 
             states.add(juce::var(sso));
@@ -630,6 +665,8 @@ juce::var RigSerializer::songToVar(const Song& song) {
         sceneNodes.add(juce::var(so));
     }
     rig->setProperty("scenes", sceneNodes);
+    if (!song.onLoadMidi.empty())
+        rig->setProperty("onLoadMidi", writeOnLoadMidiArray(song.onLoadMidi));
     rig->setProperty("currentSceneIndex", song.currentSceneIndex);
 
     juce::Array<juce::var> noteNodes;
@@ -728,6 +765,7 @@ juce::var RigSerializer::serializeStripVar(const SongSlot& slot) {
     st->setProperty("swapA", slot.swapA);
     st->setProperty("swapB", slot.swapB);
     st->setProperty("midiChannel", slot.midiChannelOverride);
+    writeMidiInputDevices(*st, slot.midiInputDevices);
     st->setProperty("outputTarget", slot.outputTarget);
     if (slot.visibleChainSlots != 3)
         st->setProperty("visibleChainSlots", slot.visibleChainSlots);
@@ -860,6 +898,7 @@ bool RigSerializer::parseStripVar(const juce::var& cv, SongSlot& outSlot) {
     outSlot.swapA = cv.getProperty("swapA", -1);
     outSlot.swapB = cv.getProperty("swapB", -1);
     outSlot.midiChannelOverride = cv.getProperty("midiChannel", -1);
+    outSlot.midiInputDevices = readMidiInputDevices(cv);
     outSlot.outputTarget = cv.getProperty("outputTarget", -1);
     outSlot.visibleChainSlots = juce::jlimit(3, 12, (int)cv.getProperty("visibleChainSlots", 3));
 

@@ -5,6 +5,7 @@
 #include <atomic>
 #include <bitset>
 #include <cmath>
+#include <map>
 #include <vector>
 
 #include "B3TonewheelEngine.h"
@@ -59,6 +60,8 @@ public:
     // custom drawbar-CC slots to "unassigned" before any map could be applied.
     for (auto &a : customDrawbarCc)
       a.store(-1, std::memory_order_relaxed);
+    resetPresetKeyRegsToDefaults();
+    rawKeySoundingNote.fill(-1);
     uiMidiQueue.ensureSize(2048);
     mergedMidi.ensureSize(4096);
     loadPresetByName("vibe coda");
@@ -103,6 +106,7 @@ public:
   void reset() {
     physHeld.reset();
     sustHeld.reset();
+    rawKeySoundingNote.fill(-1);
     pedalDown = false;
     wheels.reset();
     scanner.reset();
@@ -118,6 +122,7 @@ public:
   void panicNow() {
     physHeld.reset();
     sustHeld.reset();
+    rawKeySoundingNote.fill(-1);
     pedalDown = false;
     wheels.panic();
   }
@@ -285,7 +290,93 @@ public:
   }
   void setLeslieBypass(bool v){ leslieBypass.store(v); presetDirty.store(true); paramsDirty.store(true); }
   void setLeslieDual(bool v)  { leslieDual.store(v); presetDirty.store(true); paramsDirty.store(true); }
-  void setLeslieCab(int v)    { leslieCab.store(juce::jlimit(0, 3, v)); presetDirty.store(true); paramsDirty.store(true); }
+  void setLeslieCab(int v)    { leslieCab.store(juce::jlimit(0, 5, v)); presetDirty.store(true); paramsDirty.store(true); }
+  void setLeslieModel(int m)  {
+    const int clamped = juce::jlimit(0, 2, m);
+    const int openBit = leslieCab.load() & 1;
+    setLeslieCab(clamped * 2 + openBit);
+  }
+  void setLeslieOpen(bool open) {
+    const int modelIdx = juce::jlimit(0, 2, leslieCab.load() / 2);
+    setLeslieCab(modelIdx * 2 + (open ? 1 : 0));
+  }
+  int getLeslieModel() const { return juce::jlimit(0, 2, leslieCab.load() / 2); }
+  bool isLeslieOpen() const  { return (leslieCab.load() & 1) != 0; }
+  void resetPresetKeyRegsToDefaults() {
+    static constexpr int kDefaults[12][9] = {
+        {0, 0, 0, 0, 0, 0, 0, 0, 0}, // 0: C1  - Cancel
+        {8, 8, 8, 0, 0, 0, 0, 0, 0}, // 1: C#1 - Jimmy Jazz 888000000
+        {8, 8, 8, 8, 0, 0, 0, 0, 0}, // 2: D1  - Green Onions 888800000
+        {8, 8, 8, 0, 0, 0, 0, 0, 8}, // 3: D#1 - Soul Whistle 888000008
+        {8, 0, 8, 0, 0, 0, 0, 0, 0}, // 4: E1  - Hollow / Reggae 808000000
+        {0, 0, 8, 0, 0, 0, 0, 0, 0}, // 5: F1  - Flute Solo 008000000
+        {6, 8, 8, 6, 0, 0, 0, 0, 0}, // 6: F#1 - Warm Ballad 688600000
+        {8, 4, 8, 0, 0, 0, 0, 0, 0}, // 7: G1  - Jazz Comp 848000000
+        {8, 8, 8, 6, 4, 2, 0, 0, 0}, // 8: G#1 - Rock Lead 888642000
+        {8, 8, 8, 8, 8, 8, 0, 0, 0}, // 9: A1  - Power Rock 888888000
+        {8, 8, 8, 8, 8, 8, 8, 8, 8}, // 10: A#1 - Full Gospel 888888888
+        {0, 0, 0, 0, 0, 0, 0, 0, 0}, // 11: B1  - Live Drawbars
+    };
+    for (int k = 0; k < 12; ++k)
+      for (int i = 0; i < 9; ++i)
+        presetKeyRegs[(size_t)k][(size_t)i].store(kDefaults[k][i], std::memory_order_relaxed);
+  }
+  void setPresetKeysEnabled(bool v) {
+    presetKeysEnabled.store(v);
+    if (!v) {
+      activePresetKey.store(-1);
+      presetKeyStoreArmed.store(false);
+    }
+    paramsDirty.store(true);
+  }
+  void setPresetKeyStoreArmed(bool v) {
+    presetKeyStoreArmed.store(v && presetKeysEnabled.load(std::memory_order_relaxed));
+  }
+  void storeCurrentToPresetKey(int keyIdx) {
+    if (keyIdx < 1 || keyIdx > 10)
+      return;
+    for (int i = 0; i < 9; ++i) {
+      const int step = juce::jlimit(0, 8, juce::roundToInt(drawbar[(size_t)i].load(std::memory_order_relaxed) * 8.0f));
+      presetKeyRegs[(size_t)keyIdx][(size_t)i].store(step, std::memory_order_relaxed);
+    }
+    presetKeyStoreArmed.store(false, std::memory_order_relaxed);
+    activePresetKey.store(keyIdx, std::memory_order_relaxed);
+    presetDirty.store(true);
+    paramsDirty.store(true);
+  }
+  void triggerPresetKey(int keyIdx) {
+    if (keyIdx < 0 || keyIdx > 11)
+      return;
+    if (presetKeyStoreArmed.load(std::memory_order_relaxed) && keyIdx >= 1 && keyIdx <= 10) {
+      storeCurrentToPresetKey(keyIdx);
+      return;
+    }
+    const int prev = activePresetKey.load(std::memory_order_relaxed);
+    if (keyIdx == 11) {
+      if (hasLiveSnapshot.load(std::memory_order_relaxed)) {
+        for (int i = 0; i < 9; ++i)
+          drawbar[(size_t)i].store(liveDrawbarSnapshot[(size_t)i].load(std::memory_order_relaxed),
+                                   std::memory_order_relaxed);
+      }
+      activePresetKey.store(11, std::memory_order_relaxed);
+    } else {
+      if (prev < 0 || prev == 11) {
+        for (int i = 0; i < 9; ++i)
+          liveDrawbarSnapshot[(size_t)i].store(drawbar[(size_t)i].load(std::memory_order_relaxed),
+                                               std::memory_order_relaxed);
+        hasLiveSnapshot.store(true, std::memory_order_relaxed);
+      }
+      for (int i = 0; i < 9; ++i) {
+        const int step = (keyIdx == 0)
+                             ? 0
+                             : presetKeyRegs[(size_t)keyIdx][(size_t)i].load(std::memory_order_relaxed);
+        drawbar[(size_t)i].store((float)step / 8.0f, std::memory_order_relaxed);
+      }
+      activePresetKey.store(keyIdx, std::memory_order_relaxed);
+    }
+    presetDirty.store(true);
+    paramsDirty.store(true);
+  }
   void setScannerDepth(float v) { scannerDepth.store(juce::jlimit(0.0f, 1.0f, v)); presetDirty.store(true); paramsDirty.store(true); }
   void setRoomMix(float v)      { roomMix.store(juce::jlimit(0.0f, 1.0f, v)); presetDirty.store(true); paramsDirty.store(true); }
   void setLeslieWarmth(float v) { leslieWarmth.store(juce::jlimit(0.0f, 1.0f, v)); presetDirty.store(true); paramsDirty.store(true); }
@@ -504,17 +595,23 @@ public:
   std::atomic<bool> percFast{true};
   std::atomic<bool> percThird{false};
   std::atomic<int>  scannerMode{4};
-  std::atomic<float> drive{0.86f};
+  std::atomic<float> drive{0.7224f};
   std::atomic<float> tone{0.88f};
   std::atomic<float> swell{0.92f};
   std::atomic<float> volume{0.60f};
   std::atomic<float> clickDepth{0.90f};
-  std::atomic<float> leakage{0.033f};
+  std::atomic<float> leakage{0.02046f};
   std::atomic<int>  leslieMode{0};
   std::atomic<bool> leslieBypass{false};
   std::atomic<bool> leslieDual{true};
-  std::atomic<int> leslieCab{0};
-  std::atomic<float> scannerDepth{0.28f};
+  std::atomic<int> leslieCab{B3::Leslie122::Cab147Closed};
+  std::atomic<bool> presetKeysEnabled{false};
+  std::atomic<bool> presetKeyStoreArmed{false};
+  std::atomic<int> activePresetKey{-1};
+  std::atomic<bool> hasLiveSnapshot{false};
+  std::array<std::atomic<float>, 9> liveDrawbarSnapshot{};
+  std::array<std::array<std::atomic<int>, 9>, 12> presetKeyRegs{};
+  std::atomic<float> scannerDepth{0.22f};
   std::atomic<float> roomMix{0.84f};
   std::atomic<float> leslieWarmth{0.80f};
   std::atomic<float> leslieChorus{0.40f};
@@ -556,6 +653,52 @@ public:
 
   bool autoUsesProfileRow() const {
     return profileRowValid.load(std::memory_order_acquire);
+  }
+
+  // ---- Learnable CC map for non-drawbar controls ----
+  mutable juce::SpinLock ccMapLock;
+  std::map<juce::String, int> ccMap_;
+
+public:
+  int getCCForParam(const juce::String &id) const {
+    const juce::SpinLock::ScopedLockType sl(ccMapLock);
+    auto it = ccMap_.find(id);
+    return it != ccMap_.end() ? it->second : -1;
+  }
+  void setCCForParam(const juce::String &id, int cc) {
+    const juce::SpinLock::ScopedLockType sl(ccMapLock);
+    if (cc < 0)
+      ccMap_.erase(id);
+    else
+      ccMap_[id] = juce::jlimit(0, 127, cc);
+  }
+  std::map<juce::String, int> getAllCCMappings() const {
+    const juce::SpinLock::ScopedLockType sl(ccMapLock);
+    return ccMap_;
+  }
+
+private:
+  void applyCcParam(const juce::String &id, float norm) {
+    if (id == "volume")             volume.store(norm, std::memory_order_relaxed);
+    else if (id == "swell")         { swell.store(norm, std::memory_order_relaxed); preamp.setSwell(norm); }
+    else if (id == "drive")         drive.store(norm, std::memory_order_relaxed);
+    else if (id == "tone")          tone.store(norm, std::memory_order_relaxed);
+    else if (id == "click")         clickDepth.store(norm, std::memory_order_relaxed);
+    else if (id == "leakage")       leakage.store(norm, std::memory_order_relaxed);
+    else if (id == "scannerDepth")  scannerDepth.store(norm, std::memory_order_relaxed);
+    else if (id == "roomMix")       roomMix.store(norm, std::memory_order_relaxed);
+    else if (id == "micSpread")     micSpread.store(norm, std::memory_order_relaxed);
+    else if (id == "leslieChorus")  leslieChorus.store(norm, std::memory_order_relaxed);
+    else if (id == "leslieWarmth")  leslieWarmth.store(norm, std::memory_order_relaxed);
+    else if (id == "eqLowDb")       eqLowDb.store(-9.0f + norm * 18.0f, std::memory_order_relaxed);
+    else if (id == "eqMidDb")       eqMidDb.store(-9.0f + norm * 18.0f, std::memory_order_relaxed);
+    else if (id == "eqHighDb")      eqHighDb.store(-9.0f + norm * 18.0f, std::memory_order_relaxed);
+    else if (id == "compAmount")    compAmount.store(norm, std::memory_order_relaxed);
+    else if (id == "reverbMix")     reverbMix.store(norm, std::memory_order_relaxed);
+    else if (id == "delayMix")      delayMix.store(norm * 0.50f, std::memory_order_relaxed);
+    else if (id == "leslieMode")    { const int m = norm >= 0.5f ? B3::Leslie122::Fast : B3::Leslie122::Slow; leslieMode.store(m, std::memory_order_relaxed); leslie.setMode(m); }
+    else if (id == "leslieBypass")  leslieBypass.store(norm >= 0.5f, std::memory_order_relaxed);
+    else if (id == "percOn")        percOn.store(norm >= 0.5f, std::memory_order_relaxed);
   }
 
 private:
@@ -648,6 +791,7 @@ private:
   float volSmoothed = 0.82f;
   std::bitset<128> physHeld;
   std::bitset<128> sustHeld;
+  std::array<int8_t, 128> rawKeySoundingNote{};
   bool pedalDown = false;
 
   std::vector<float> scratch, scratchR, scratchPerc;
@@ -684,7 +828,7 @@ private:
     preamp.setTone(tone.load());
     preamp.setSwell(swell.load());
     leslie.setMode(leslieMode.load());
-    leslie.setCabinetType(B3::Leslie122::Cab147Closed); // fixed voicing
+    leslie.setCabinetType(leslieCab.load());
     leslie.setBypass(leslieBypass.load());
     leslie.setDualMode(leslieDual.load());
     leslie.setMicSpread(micSpread.load());
@@ -700,26 +844,46 @@ private:
   void handleMidiMessage(const juce::MidiMessage &msg) {
     const int octShift = octaveUp.load(std::memory_order_relaxed) ? 12 : 0;
     if (msg.isNoteOn() && msg.getVelocity() > 0) {
-      const int note = msg.getNoteNumber() + octShift;
-      if (note >= 0 && note <= 127) {
-        physHeld.set((size_t)note, true);
-        sustHeld.reset((size_t)note);
-        wheels.noteOn(note, msg.getFloatVelocity());
+      const int rawNote = msg.getNoteNumber();
+      if (presetKeysEnabled.load(std::memory_order_relaxed) &&
+          rawNote >= 24 && rawNote <= 35) {
+        triggerPresetKey(rawNote - 24);
+        return;
+      }
+      if (rawNote >= 0 && rawNote <= 127) {
+        const int note = rawNote + octShift;
+        const int prevNote = (int)rawKeySoundingNote[(size_t)rawNote];
+        if (prevNote >= 0 && prevNote != note) {
+          physHeld.reset((size_t)prevNote);
+          sustHeld.reset((size_t)prevNote);
+          wheels.noteOff(prevNote);
+        }
+        if (note >= 0 && note <= 127) {
+          rawKeySoundingNote[(size_t)rawNote] = (int8_t)note;
+          physHeld.set((size_t)note, true);
+          sustHeld.reset((size_t)note);
+          wheels.noteOn(note, msg.getFloatVelocity());
+        }
       }
     } else if (msg.isNoteOff() || (msg.isNoteOn() && msg.getVelocity() == 0)) {
       const int rawNote = msg.getNoteNumber();
-      for (int candidate : {rawNote + octShift, rawNote, rawNote + 12}) {
-        if (candidate < 0 || candidate > 127)
-          continue;
-        const bool wasHeld = physHeld.test((size_t)candidate) || sustHeld.test((size_t)candidate);
-        if (candidate != rawNote + octShift && !wasHeld)
-          continue;
-        physHeld.reset((size_t)candidate);
-        if (pedalDown && !sustainControlsLeslie.load(std::memory_order_relaxed)) {
-          sustHeld.set((size_t)candidate, true);
-        } else {
-          sustHeld.reset((size_t)candidate);
-          wheels.noteOff(candidate);
+      if (presetKeysEnabled.load(std::memory_order_relaxed) &&
+          rawNote >= 24 && rawNote <= 35) {
+        return;
+      }
+      if (rawNote >= 0 && rawNote <= 127) {
+        int note = (int)rawKeySoundingNote[(size_t)rawNote];
+        rawKeySoundingNote[(size_t)rawNote] = -1;
+        if (note < 0)
+          note = rawNote + octShift;
+        if (note >= 0 && note <= 127) {
+          physHeld.reset((size_t)note);
+          if (pedalDown && !sustainControlsLeslie.load(std::memory_order_relaxed)) {
+            sustHeld.set((size_t)note, true);
+          } else {
+            sustHeld.reset((size_t)note);
+            wheels.noteOff(note);
+          }
         }
       }
     } else if (msg.isController()) {
@@ -793,6 +957,16 @@ private:
           drawbar[(size_t)dbIdx].store(dbNorm, std::memory_order_relaxed);
           wheels.setDrawbar(dbIdx, dbNorm);
           presetDirty.store(true, std::memory_order_relaxed);
+        } else {
+          juce::String mappedId;
+          {
+            const juce::SpinLock::ScopedLockType sl(ccMapLock);
+            for (const auto &kv : ccMap_) {
+              if (kv.second == cc) { mappedId = kv.first; break; }
+            }
+          }
+          if (mappedId.isNotEmpty())
+            applyCcParam(mappedId, norm);
         }
       }
     } else if (msg.isAllNotesOff() || msg.isAllSoundOff()) {
@@ -826,7 +1000,7 @@ inline void B3OrganProcessor::loadPresetByName(const juce::String &name) {
   };
 
   static const B3PresetSpec kPresets[] = {
-      {"vibe coda",              {7,8,6,1,2,1,0,0,7}, true,  true,  true,  false, 4, 0.86f, 0.88f, 0.90f, 0.033f, 0, true, 0.85f},
+      {"vibe coda",              {8,8,8,0,4,6,6,6,6}, true,  true,  true,  false, 4, 0.7224f, 0.88f, 0.90f, 0.02046f, 0, true, 0.85f},
       {"Jimmy Jazz 888000000",   {8,8,8,0,0,0,0,0,0}, true,  true,  true,  true,  6, 0.22f, 0.64f, 0.58f, 0.020f, 0, false, 0.68f},
       {"Full Gospel 888888888",  {8,8,8,8,8,8,8,8,8}, false, true,  false, true,  6, 0.44f, 0.72f, 0.50f, 0.024f, 2, true,  0.78f},
       {"Green Onions",           {8,8,8,8,0,0,0,0,0}, true,  false, true,  false, 4, 0.34f, 0.66f, 0.55f, 0.020f, 0, false, 0.58f},
@@ -890,6 +1064,17 @@ inline juce::var B3OrganProcessor::getState() const {
   o->setProperty("leslieBypass", leslieBypass.load());
   o->setProperty("leslieDual", leslieDual.load());
   o->setProperty("leslieCab", leslieCab.load());
+  o->setProperty("presetKeysEnabled", presetKeysEnabled.load());
+  {
+    juce::Array<juce::var> regArr;
+    for (int k = 0; k < 12; ++k) {
+      juce::String s;
+      for (int i = 0; i < 9; ++i)
+        s += juce::String(presetKeyRegs[(size_t)k][(size_t)i].load(std::memory_order_relaxed));
+      regArr.add(s);
+    }
+    o->setProperty("presetKeyRegs", regArr);
+  }
   o->setProperty("scannerDepth", (double)scannerDepth.load());
   o->setProperty("roomMix", (double)roomMix.load());
   o->setProperty("leslieWarmth", (double)leslieWarmth.load());
@@ -907,6 +1092,15 @@ inline juce::var B3OrganProcessor::getState() const {
   o->setProperty("ccProfile", ccProfile.load());
   if (customCcMapName.isNotEmpty())
     o->setProperty("customCcMapName", customCcMapName);
+  {
+    const juce::SpinLock::ScopedLockType sl(ccMapLock);
+    if (!ccMap_.empty()) {
+      auto *ccObj = new juce::DynamicObject();
+      for (const auto &kv : ccMap_)
+        ccObj->setProperty(kv.first, kv.second);
+      o->setProperty("ccLearn", juce::var(ccObj));
+    }
+  }
   // Snapshot ext-slot metadata under the lock, then call the (potentially slow)
   // plugin getStateInformation OUTSIDE extLock. Ext plugins are only swapped on
   // the message thread -- the same thread that saves state -- so the raw pointers
@@ -977,7 +1171,21 @@ inline void B3OrganProcessor::applyState(const juce::var &v,
   if (obj->hasProperty("leslieMode"))   leslieMode.store((int)obj->getProperty("leslieMode"));
   if (obj->hasProperty("leslieBypass")) leslieBypass.store((bool)obj->getProperty("leslieBypass"));
   if (obj->hasProperty("leslieDual"))   leslieDual.store((bool)obj->getProperty("leslieDual"));
-  if (obj->hasProperty("leslieCab"))    leslieCab.store(juce::jlimit(0, 3, (int)obj->getProperty("leslieCab")));
+  if (obj->hasProperty("leslieCab"))    leslieCab.store(juce::jlimit(0, 5, (int)obj->getProperty("leslieCab")));
+  if (obj->hasProperty("presetKeysEnabled")) presetKeysEnabled.store((bool)obj->getProperty("presetKeysEnabled"));
+  if (auto *regArr = obj->getProperty("presetKeyRegs").getArray()) {
+    for (int k = 0; k < 12 && k < regArr->size(); ++k) {
+      const juce::String s = (*regArr)[k].toString();
+      if (s.length() >= 9) {
+        for (int i = 0; i < 9; ++i) {
+          const int step = juce::jlimit(0, 8, (int)(s[i] - '0'));
+          presetKeyRegs[(size_t)k][(size_t)i].store(step, std::memory_order_relaxed);
+        }
+      }
+    }
+  } else {
+    resetPresetKeyRegsToDefaults();
+  }
   if (obj->hasProperty("scannerDepth")) scannerDepth.store(juce::jlimit(0.0f, 1.0f, (float)(double)obj->getProperty("scannerDepth")));
   if (obj->hasProperty("leslieWarmth")) leslieWarmth.store(juce::jlimit(0.0f, 1.0f, (float)(double)obj->getProperty("leslieWarmth")));
   if (obj->hasProperty("leslieChorus")) leslieChorus.store(juce::jlimit(0.0f, 1.0f, (float)(double)obj->getProperty("leslieChorus")));
@@ -997,6 +1205,15 @@ inline void B3OrganProcessor::applyState(const juce::var &v,
     ccProfile.store(juce::jlimit(0, (int)CcCustom, (int)obj->getProperty("ccProfile")));
   if (obj->hasProperty("customCcMapName"))
     customCcMapName = obj->getProperty("customCcMapName").toString();
+  if (auto *ccObj = obj->getProperty("ccLearn").getDynamicObject()) {
+    const juce::SpinLock::ScopedLockType sl(ccMapLock);
+    ccMap_.clear();
+    for (const auto &prop : ccObj->getProperties()) {
+      const int ccVal = (int)prop.value;
+      if (ccVal >= 0 && ccVal <= 127)
+        ccMap_[prop.name.toString()] = ccVal;
+    }
+  }
   // Resolve CcCustom unconditionally: a state with ccProfile=CcCustom but a
   // missing/empty/unresolvable map name must fall back to CcAuto, otherwise the
   // audio thread would match incoming CCs against unset drawbar-CC slots.

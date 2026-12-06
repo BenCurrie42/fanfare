@@ -3,7 +3,6 @@
 #include <JuceHeader.h>
 #include <functional>
 #include <atomic>
-#include <array>
 
 namespace Fanfare {
 
@@ -31,6 +30,10 @@ public:
         std::function<void(int cc)> onBind;
 
         int minimumValue = 0;
+
+        // When true, handleMidiCC captures the CC for learn UI without
+        // swallowing it from downstream VSTs (enables pass-through learn).
+        bool passThrough = false;
     };
 
     struct Capture {
@@ -84,18 +87,6 @@ public:
         return isArmedFlag.load() && currentOwner == owner;
     }
 
-    // Track the gesture before Learn handles it, even if the binding changes
-    // asynchronously between the press and release.
-    static constexpr int kTransportPressValue = 65;
-    bool trackTransportPress(int cc, int value, int channel) noexcept {
-        auto& held = transportCcHeld[static_cast<size_t>(channel - 1)][static_cast<size_t>(cc)];
-        if (value >= kTransportPressValue)
-            return !held.exchange(true, std::memory_order_relaxed);
-        if (value <= 48)
-            held.store(false, std::memory_order_relaxed);
-        return false;
-    }
-
     juce::String armedLabel() const {
         juce::SpinLock::ScopedLockType lock(learnLock);
         if (!isArmedFlag.load())
@@ -137,6 +128,7 @@ public:
                     currentTarget.label };
         auto bindCopy = currentTarget.onBind;
         auto legacyCopy = legacyCallback;
+        const bool shouldPassThrough = currentTarget.passThrough;
         disarmInternal();
 
         if (bindCopy) {
@@ -148,7 +140,7 @@ public:
                 legacyCopy(ccNum, channel);
             });
         }
-        return true;
+        return !shouldPassThrough;
     }
 
 private:
@@ -164,7 +156,6 @@ private:
 
     mutable juce::SpinLock learnLock;
     Target currentTarget;
-    std::array<std::array<std::atomic<bool>, 128>, 16> transportCcHeld{};
     juce::Component* currentOwner = nullptr;
     std::function<void(int cc, int channel)> legacyCallback;
     std::atomic<bool> isArmedFlag{false};

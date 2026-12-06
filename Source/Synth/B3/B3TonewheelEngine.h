@@ -53,37 +53,37 @@ public:
       wheelPhaseInc[(size_t)i] = wheelFreq[(size_t)i] / srF;
 
       // Vintage pickup rod distance & matching-transformer curve:
-      // Rich chest in low octaves, vocal bite around wheels 44..68 (1.0..3.2 kHz),
-      // natural transformer HF taper at the very top.
+      // Full chest in low octaves, warm vocal midrange, and authentic Hammond
+      // LC-transformer rolloff across the top two octaves (wheels 63..90).
       float baseGain = 1.0f;
       if (i < 12) {
-        baseGain = 1.08f;
+        baseGain = 1.16f;
       } else if (i <= 40) {
-        baseGain = 1.02f + 0.08f * ((float)(i - 12) / 28.0f);
-      } else if (i <= 68) {
-        baseGain = 1.10f + 0.08f * std::sin(3.14159265f * (float)(i - 40) / 28.0f);
+        baseGain = 1.08f + 0.04f * ((float)(i - 12) / 28.0f);
+      } else if (i <= 62) {
+        baseGain = 1.12f + 0.06f * std::sin(3.14159265f * (float)(i - 40) / 22.0f);
       } else {
-        const float t = (float)(i - 68) / (float)(kNumWheels - 1 - 68);
-        baseGain = 1.10f - 0.36f * t;
+        const float t = (float)(i - 62) / (float)(kNumWheels - 1 - 62);
+        baseGain = 1.12f - 0.50f * (t * t * 0.45f + t * 0.55f);
       }
       // Subtle +/- 4.5% vintage pickup-rod calibration variance
       const float rodTrim = 0.955f + 0.090f * xorShift();
       wheelPickupGain[(size_t)i] = baseGain * rodTrim;
     }
 
-    // Crisp palladium contact closure (~0.55 ms) & smooth release (~2.1 ms)
-    wheelAtk = 1.0f - std::exp(-1.0f / (0.00055f * srF));
-    wheelRel = 1.0f - std::exp(-1.0f / (0.00210f * srF));
+    // Crisp palladium contact closure (~0.24 ms) & natural release (~1.8 ms)
+    wheelAtk = 1.0f - std::exp(-1.0f / (0.00024f * srF));
+    wheelRel = 1.0f - std::exp(-1.0f / (0.00180f * srF));
 
     percDecayFast = std::exp(-1.0f / (0.030f * srF)); // Snappy ~190 ms B3 Fast
     percDecaySlow = std::exp(-1.0f / (0.086f * srF)); // Singing ~540 ms B3 Slow
     percDecayRel  = std::exp(-1.0f / (0.004f * srF));
 
-    // Dual-band key click: Band 1 = 920 Hz woody manual thump, Band 2 = 2450 Hz contact spark
-    clickWoodDecay  = std::exp(-1.0f / (0.0022f * srF));
-    clickSparkDecay = std::exp(-1.0f / (0.0009f * srF));
-    setupSvf(woodSvf,  juceClamp(920.0f,  250.0f, srF * 0.40f), 1.05f, srF);
-    setupSvf(sparkSvf, juceClamp(2450.0f, 500.0f, srF * 0.42f), 1.25f, srF);
+    // Dual-band key click: Band 1 = 1050 Hz woody manual thock, Band 2 = 2950 Hz palladium spark
+    clickWoodDecay  = std::exp(-1.0f / (0.0026f * srF));
+    clickSparkDecay = std::exp(-1.0f / (0.0011f * srF));
+    setupSvf(woodSvf,  juceClamp(1050.0f, 250.0f, srF * 0.40f), 1.15f, srF);
+    setupSvf(sparkSvf, juceClamp(2950.0f, 500.0f, srF * 0.42f), 1.35f, srF);
 
     buildLuts();
 
@@ -168,8 +168,8 @@ public:
     ampsDirty = true;
 
     if (clickDepth > 0.01f) {
-      woodEnergy  = juceMax(woodEnergy,  0.14f * clickDepth);
-      sparkEnergy = juceMax(sparkEnergy, 0.18f * clickDepth);
+      woodEnergy  = juceMax(woodEnergy,  0.22f * clickDepth);
+      sparkEnergy = juceMax(sparkEnergy, 0.26f * clickDepth);
     }
   }
 
@@ -436,7 +436,7 @@ private:
 
     // Dual-band woody + palladium contact key-click transient
     if ((woodEnergy > 1.0e-5f || sparkEnergy > 1.0e-5f) && clickDepth > 0.005f) {
-      const float gain = 0.42f * clickDepth;
+      const float gain = 0.68f * clickDepth;
       for (int s = 0; s < m; ++s) {
         if (woodEnergy <= 1.0e-5f && sparkEnergy <= 1.0e-5f) {
           woodEnergy = sparkEnergy = 0.0f;
@@ -509,18 +509,18 @@ private:
       const float s5 = std::sin(5.0f * th);
 
       // Sub-wheels 0..11: complex 2/4-tooth scalloped Hammond bass tonewheels
-      const float rSub = reluctanceWave(th, 0.13f);
+      const float rSub = reluctanceWave(th, 0.17f);
       lutSub[(size_t)i] =
-          (0.84f * rSub + 0.16f * s2 + 0.24f * s3 + 0.065f * s4 + 0.048f * s5) * 0.86f;
+          (0.80f * rSub + 0.22f * s2 + 0.32f * s3 + 0.085f * s4 + 0.072f * s5) * 0.80f;
 
       // Low-mid wheels 12..35 (C2..B3): warm magnetic steel-tooth pickup iron
-      const float rLow = reluctanceWave(th, 0.085f);
+      const float rLow = reluctanceWave(th, 0.115f);
       lutLowMid[(size_t)i] =
-          (0.92f * rLow + 0.068f * s2 + 0.045f * s3 - 0.012f * s4) * 0.96f;
+          (0.90f * rLow + 0.095f * s2 + 0.068f * s3 - 0.014f * s4) * 0.94f;
 
       // Upper-mid wheels 36..59 (C4..B5): subtle pickup-coil reluctance asymmetry
-      const float rMid = reluctanceWave(th, 0.048f);
-      lutUpperMid[(size_t)i] = (0.96f * rMid + 0.032f * s2 + 0.016f * s3) * 0.985f;
+      const float rMid = reluctanceWave(th, 0.060f);
+      lutUpperMid[(size_t)i] = (0.95f * rMid + 0.042f * s2 + 0.024f * s3) * 0.98f;
 
       // Top wheels 60..90: LC-transformer filtered 128/192-tooth wheels
       const float rHi = reluctanceWave(th, 0.018f);

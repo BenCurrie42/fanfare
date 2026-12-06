@@ -1,12 +1,15 @@
 #pragma once
 #include <JuceHeader.h>
 #include "FanfareConstants.h"
+#include <array>
+#include <atomic>
 #include <optional>
 
 struct SetupMidiTrigger {
     bool isProgramChange = true;
     int number = -1; // CC number or PC number
     int channel = 0; // 0 = omni
+    bool followCcValue = false; // Click binding only
     
     juce::String toString() const {
         if (number == -1) return "";
@@ -19,6 +22,9 @@ public:
     static constexpr const char* kClickToggleKey = "__fanfare_click_toggle__";
     static constexpr const char* kPdfNextPageKey = "__fanfare_pdf_next_page__";
     static constexpr const char* kPdfPrevPageKey = "__fanfare_pdf_prev_page__";
+    static constexpr int kCcPressValue = 64;
+    static constexpr int kCcReleaseValue = 48;
+    enum class CcEdge { none, press, release };
 
     enum class BackingAction { playPause, fadeStop };
     struct BackingTrigger {
@@ -66,6 +72,7 @@ public:
                         t.isProgramChange = (bool)triggerObj->getProperty("isProgramChange");
                         t.number = (int)triggerObj->getProperty("number");
                         t.channel = (int)triggerObj->getProperty("channel");
+                        t.followCcValue = (bool)triggerObj->getProperty("followCcValue");
                         triggers.set(name, t);
                     }
                 }
@@ -85,6 +92,8 @@ public:
                 triggerObj->setProperty("isProgramChange", it.getValue().isProgramChange);
                 triggerObj->setProperty("number", it.getValue().number);
                 triggerObj->setProperty("channel", it.getValue().channel);
+                if (it.getKey() == kClickToggleKey)
+                    triggerObj->setProperty("followCcValue", it.getValue().followCcValue);
                 obj->setProperty(it.getKey(), triggerObj);
             }
         }
@@ -164,6 +173,18 @@ public:
         return {};
     }
 
+    // Track CCs even during MIDI Learn, so the gesture used to bind a control
+    // doesn't also fire a transport action. The lower release threshold avoids chatter
+    // around halfway when the control is a fader.
+    CcEdge trackCcEdge(int number, int value, int channel) noexcept {
+        auto& held = ccHeld[static_cast<size_t>(channel - 1)][static_cast<size_t>(number)];
+        if (value >= kCcPressValue)
+            return held.exchange(true, std::memory_order_relaxed) ? CcEdge::none : CcEdge::press;
+        if (value <= kCcReleaseValue)
+            return held.exchange(false, std::memory_order_relaxed) ? CcEdge::release : CcEdge::none;
+        return CcEdge::none;
+    }
+
 private:
     static constexpr const char* kBackingPlayPausePrefix = "__fanfare_backing_play_pause__";
     static constexpr const char* kBackingFadeStopPrefix = "__fanfare_backing_fade_stop__";
@@ -173,5 +194,6 @@ private:
     }
     
     mutable juce::SpinLock triggerLock;
+    std::array<std::array<std::atomic<bool>, 128>, 16> ccHeld{};
     juce::HashMap<juce::String, SetupMidiTrigger> triggers;
 };

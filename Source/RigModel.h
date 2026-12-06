@@ -3,6 +3,7 @@
 #include "FanfareConstants.h"
 #include "Scene.h"
 #include "StripState.h"
+#include "OnLoadMidiAction.h"
 #include <JuceHeader.h>
 #include <vector>
 #include <set>
@@ -164,6 +165,7 @@ struct SongSlot {
     int swapA = -1;
     int swapB = -1;
     int midiChannelOverride = -1; // -1 means use global default
+    juce::StringArray midiInputDevices; // empty = All MIDI Inputs
     int outputTarget = -1;        // -1 = FOH/IEM buses, 0..N = subgroup, >=100 = direct hardware out
 
     ChannelStripSettings strip;
@@ -207,6 +209,7 @@ struct Song {
     std::vector<Scene> scenes;
     int currentSceneIndex = 0;
     std::vector<NoteTab> notes;
+    std::vector<OnLoadMidiAction> onLoadMidi;
     int activeNoteTabIndex = 0;
     float noteFontSize = 20.0f;
     bool noteIsMonospace = true;

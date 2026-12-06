@@ -696,8 +696,17 @@ void MainComponent::audioDeviceIOCallbackWithContext(
 
   incomingMidiScratch.clear();
   midiCollector.removeNextBlockOfMessages(incomingMidiScratch, numSamples);
+  const int devCount = juce::jlimit(
+      0, kMaxMidiInputDevices,
+      registeredMidiDeviceCount.load(std::memory_order_acquire));
+  for (int d = 0; d < devCount; ++d) {
+    perDeviceMidiScratch[(size_t)d].clear();
+    deviceMidiCollectors[(size_t)d].removeNextBlockOfMessages(
+        perDeviceMidiScratch[(size_t)d], numSamples);
+  }
   engine.processAudio(inputChannelData, numInputChannels, outputChannelData,
-                      numOutputChannels, numSamples, incomingMidiScratch);
+                      numOutputChannels, numSamples, incomingMidiScratch,
+                      perDeviceMidiScratch.data(), devCount);
 
   const double callbackMs = juce::Time::highResolutionTicksToSeconds(
                                 juce::Time::getHighResolutionTicks() - nowTicks) *
@@ -869,8 +878,11 @@ void MainComponent::syncHotplugMidiInputs(bool isInitialSetup) {
   if (anyDisconnected && !isInitialSetup) {
     engine.triggerPanic();
     if (auto *dev = deviceManager.getCurrentAudioDevice()) {
-      if (dev->getCurrentSampleRate() > 0.0)
+      if (dev->getCurrentSampleRate() > 0.0) {
         midiCollector.reset(dev->getCurrentSampleRate());
+        for (auto &dc : deviceMidiCollectors)
+          dc.reset(dev->getCurrentSampleRate());
+      }
     }
   }
 
@@ -937,6 +949,30 @@ void MainComponent::syncHotplugMidiInputs(bool isInitialSetup) {
   }
 
   activeMidiInputIds = nextActiveIds;
+
+  {
+    const juce::SpinLock::ScopedLockType lock(midiDeviceMapLock);
+    for (const auto &in : currentInputs) {
+      if (!nextActiveIds.contains(in.identifier))
+        continue;
+      int found = -1;
+      const int curCount = registeredMidiDeviceCount.load(std::memory_order_relaxed);
+      for (int idx = 0; idx < curCount; ++idx) {
+        if (registeredMidiDeviceIds[(size_t)idx] == in.identifier) {
+          found = idx;
+          break;
+        }
+      }
+      if (found >= 0) {
+        registeredMidiDeviceNames[(size_t)found] = in.name;
+      } else if (curCount < kMaxMidiInputDevices) {
+        registeredMidiDeviceIds[(size_t)curCount] = in.identifier;
+        registeredMidiDeviceNames[(size_t)curCount] = in.name;
+        registeredMidiDeviceCount.store(curCount + 1, std::memory_order_release);
+      }
+    }
+  }
+  refreshSlotMidiDeviceRouting();
 
   if (anyNewlyConnected && inAudioRecoveryMode) {
     lastAudioRecoveryAttemptMs =
@@ -1597,6 +1633,8 @@ void MainComponent::audioDeviceAboutToStart(juce::AudioIODevice *device) {
     return;
   }
   midiCollector.reset(device->getCurrentSampleRate());
+  for (auto &dc : deviceMidiCollectors)
+    dc.reset(device->getCurrentSampleRate());
   engine.prepareToPlay(device->getCurrentBufferSizeSamples(),
                        device->getCurrentSampleRate());
   // Forget the previous device session's last callback time: otherwise the
@@ -1606,6 +1644,43 @@ void MainComponent::audioDeviceAboutToStart(juce::AudioIODevice *device) {
 }
 
 void MainComponent::audioDeviceStopped() {}
+
+void MainComponent::refreshSlotMidiDeviceRouting() {
+  const int devCount = juce::jlimit(
+      0, kMaxMidiInputDevices,
+      registeredMidiDeviceCount.load(std::memory_order_acquire));
+  std::array<juce::String, kMaxMidiInputDevices> namesCopy;
+  std::array<juce::String, kMaxMidiInputDevices> idsCopy;
+  {
+    const juce::SpinLock::ScopedLockType lock(midiDeviceMapLock);
+    for (int d = 0; d < devCount; ++d) {
+      namesCopy[(size_t)d] = registeredMidiDeviceNames[(size_t)d];
+      idsCopy[(size_t)d] = registeredMidiDeviceIds[(size_t)d];
+    }
+  }
+
+  for (int i = 0; i < engine.getNumSlots(); ++i) {
+    auto *slot = engine.getSlot(i);
+    if (!slot)
+      continue;
+    const auto devs = slot->getMidiInputDevices();
+    if (devs.isEmpty()) {
+      slot->setMidiInputDeviceMask(RackSlot::kAllMidiDevicesMask);
+      continue;
+    }
+    uint32_t mask = 0u;
+    for (const auto &want : devs) {
+      for (int d = 0; d < devCount; ++d) {
+        if (!activeMidiInputIds.contains(idsCopy[(size_t)d]))
+          continue;
+        if (namesCopy[(size_t)d].equalsIgnoreCase(want)) {
+          mask |= (1u << d);
+        }
+      }
+    }
+    slot->setMidiInputDeviceMask(mask);
+  }
+}
 
 void MainComponent::refreshThemeDependentStyles() {
   const auto &t = ThemeManager::getInstance().active();

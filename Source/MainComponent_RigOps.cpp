@@ -13,6 +13,7 @@
 #include <limits>
 
 #include "CCMappingComponent.h"
+#include "OnLoadMidiModal.h"
 #include "FanfareLogoData.h"
 #include "HelpLauncher.h"
 #include "MainComponent.h"
@@ -180,6 +181,7 @@ void MainComponent::recallSnapshot(int sceneIdx) {
 }
 
 void MainComponent::refreshSnapshotRail() {
+  refreshSlotMidiDeviceRouting();
   std::vector<Fanfare::SnapshotTileData> items;
   const int n = engine.getNumScenes();
   const int cur = engine.getCurrentSceneIndex();
@@ -275,6 +277,10 @@ void MainComponent::showSnapshotContextMenu(int idx, juce::Component* target) {
   menu.addItem(3, "Assign MIDI Trigger (Learn)...");
   if (currentPC >= 0)
     menu.addItem(4, "Clear MIDI Trigger");
+  const auto onLoadActions = engine.getSceneOnLoadMidi(idx);
+  menu.addItem(6, onLoadActions.empty()
+                      ? juce::String("On-Load MIDI Out...")
+                      : ("On-Load MIDI Out (" + juce::String((int)onLoadActions.size()) + ")..."));
 
   if (engine.getNumScenes() > 1) {
     menu.addSeparator();
@@ -300,6 +306,8 @@ void MainComponent::showSnapshotContextMenu(int idx, juce::Component* target) {
         } else if (result == 5) {
           safeThis->engine.deleteScene(idx);
           safeThis->refreshSnapshotRail();
+        } else if (result == 6) {
+          Fanfare::showOnLoadMidiDialog(safeThis.getComponent(), safeThis->engine, idx);
         } else if (result >= 100 && result < 120) {
           int palCount2 = 0;
           const auto *pal2 = Fanfare::getSnapshotPalette(palCount2);
@@ -459,6 +467,7 @@ void MainComponent::loadRigAsync(const juce::File &file,
                 safeThis->repaint();
                 safeThis->refreshSceneButtons();
                 safeThis->refreshSnapshotRail();
+                safeThis->engine.fireSongOnLoadMidi();
                 if (safeThis->autoCollapseToggle.getToggleState()) {
                   safeThis->updateStripCollapseStates();
                 } else {

@@ -19,7 +19,6 @@
 #include "RigBuilder.h"
 #include "FanfareConstants.h"
 #include "PluginBuildGate.h"
-#include "MidiLearnBus.h"
 #include "SetupMidiTriggers.h"
 #include "StripState.h"
 #include "LushReverb.h"
@@ -205,7 +204,6 @@ void runDefectRegressionTests(CheckFn&& check) {
               "D3: arpeggiator defaults match FanfareConstants::kDefaultArp* everywhere");
     }
 
-    // Defect 4: MP3 ListenerList supports auto-unbypass and external listeners simultaneously
     {
         using Action = SetupMidiTriggers::BackingAction;
         const auto playKey = SetupMidiTriggers::backingTriggerKey(3, Action::playPause);
@@ -216,13 +214,10 @@ void runDefectRegressionTests(CheckFn&& check) {
                   play->action == Action::playPause && stop->action == Action::fadeStop &&
                   !SetupMidiTriggers::parseBackingTrigger(playKey + ".json"),
               "Backing Track MIDI: Play/Pause and Fade Stop target the same strip independently");
-        auto& learn = Fanfare::MidiLearnBus::getInstance();
-        check(!learn.trackTransportPress(106, 0, 4) && learn.trackTransportPress(106, 65, 4) &&
-                  !learn.trackTransportPress(106, 127, 4) && !learn.trackTransportPress(106, 63, 4) &&
-                  !learn.trackTransportPress(106, 90, 4) && !learn.trackTransportPress(106, 0, 4) &&
-                  learn.trackTransportPress(106, 127, 4),
-              "Backing Track MIDI: held values and fader jitter trigger only one press");
+    }
 
+    // Defect 4: MP3 ListenerList supports auto-unbypass and external listeners simultaneously
+    {
         struct CountingMp3Listener : Mp3PlayerProcessor::Listener {
             int playStartedCount = 0;
             void mp3PlayStarted() override { ++playStartedCount; }
@@ -1056,10 +1051,33 @@ int runSelftestBody(int argc, char** argv, std::atomic<bool>& run) {
     check(!Fanfare::interactivePluginRequiresMessageThread(cleanVst3, "VST3"),
           "L5: interactive VST3 keeps the existing non-macOS routing");
 #endif
+    const juce::String analogLabPath("\\library\\audio\\plug-ins\\vst3\\analog lab v.vst3");
+#if JUCE_MAC
+    check(Fanfare::pluginRequiresMessageThread(analogLabPath),
+          "macOS: saved Analog Lab V instances use the message thread");
+#else
+    check(!Fanfare::pluginRequiresMessageThread(analogLabPath),
+          "Non-macOS: Analog Lab V keeps its existing build routing");
+#endif
     check(FanfareEngine::stagingKeyFor(-1, 0, true).isNotEmpty(),
           "H2: master FX staging key is non-empty");
 
     if (juce::String(argv[1]) == "--unit") {
+        auto& triggers = SetupMidiTriggers::getInstance();
+        using CcEdge = SetupMidiTriggers::CcEdge;
+        check(triggers.trackCcEdge(104, 0, 3) == CcEdge::none &&
+                  triggers.trackCcEdge(104, 64, 3) == CcEdge::press,
+              "Click MIDI: a CC press is detected at the activation threshold");
+        check(triggers.trackCcEdge(104, 127, 3) == CcEdge::none &&
+                  triggers.trackCcEdge(104, 63, 3) == CcEdge::none &&
+                  triggers.trackCcEdge(104, 65, 3) == CcEdge::none,
+              "Click MIDI: a held slider and jitter around the threshold don't retrigger");
+        check(triggers.trackCcEdge(104, 0, 4) == CcEdge::none &&
+                  triggers.trackCcEdge(104, 127, 3) == CcEdge::none &&
+                  triggers.trackCcEdge(104, 48, 3) == CcEdge::release &&
+                  triggers.trackCcEdge(104, 0, 3) == CcEdge::none &&
+                  triggers.trackCcEdge(104, 127, 3) == CcEdge::press,
+              "Click MIDI: only releasing the same CC on the same channel rearms it");
         runDefectRegressionTests(check);
         runOfflineRenderTest(check);
         runSoloRenderTest(check);

@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 #include "FanfareConstants.h"
 #include "StripState.h"
+#include "OnLoadMidiAction.h"
 #include <vector>
 
 /**
@@ -38,6 +39,7 @@ struct SlotState {
   int iemCC = -1;
   int muteCC = -1;
   int midiChannelOverride = -1;
+  juce::StringArray midiInputDevices;
 };
 
 struct Scene {
@@ -48,6 +50,7 @@ struct Scene {
   int midiProgramChange = -1;  // 0-127
   int midiChannel = 0;         // 0 = any channel
   juce::uint32 colorArgb = 0;  // 0 = default accent/neutral
+  std::vector<Fanfare::OnLoadMidiAction> onLoadMidi;
 
   Scene(const juce::String &n) : name(n) {}
 };

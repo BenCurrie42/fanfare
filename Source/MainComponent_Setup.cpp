@@ -546,7 +546,8 @@ void MainComponent::setupSlotComponents() {
         if (ok && editor != nullptr) {
           auto *w =
               new PluginWindow(slot->getPluginName(chainIndex), editor, plugin,
-                               safeThis.getComponent());
+                               safeThis.getComponent(), slot, chainIndex,
+                               slot->getPluginName(chainIndex));
           juce::Component::SafePointer<PluginWindow> safeW(w);
           w->onWindowClosed = [safeThis, safeW] {
             if (safeThis != nullptr && safeW != nullptr &&
@@ -591,6 +592,10 @@ void MainComponent::setupSlotComponents() {
               "Plugin editor could not be created safely.");
         }
       });
+    };
+
+    comp->onMidiInputDevicesChanged = [this] {
+      refreshSlotMidiDeviceRouting();
     };
 
     // Customize Channel / Channel Strip Callback
@@ -1320,7 +1325,8 @@ void MainComponent::setupSlotComponents() {
         if (ok && editor != nullptr) {
           auto *w =
               new PluginWindow(slot->getPluginName(chainIndex), editor, plugin,
-                               safeThis.getComponent());
+                               safeThis.getComponent(), slot, chainIndex,
+                               slot->getPluginName(chainIndex));
           juce::Component::SafePointer<PluginWindow> safeW(w);
           w->onWindowClosed = [safeThis, safeW] {
             if (safeThis != nullptr && safeW != nullptr &&
@@ -1529,22 +1535,9 @@ void MainComponent::setupHeaderButtons() {
   addAndMakeVisible(clickBtn);
   Fanfare::setButtonRole(clickBtn, Fanfare::ButtonRole::Standard);
   clickBtn.setTooltip(
-      "IEM-Only Click / Count-In (never sent to FOH). Left-click: Start/Stop | Shift-click or Tools menu: BPM & Count-In");
-  clickBtn.onClick = [this] {
-    if (juce::ModifierKeys::currentModifiers.isShiftDown() ||
-        juce::ModifierKeys::currentModifiers.isPopupMenu()) {
-      showClickPopover();
-      return;
-    }
-    auto &clk = engine.getClickTrack();
-    clk.setEnabled(!clk.isEnabled());
-    const bool on = clk.isEnabled();
-    clickBtn.setToggleState(on, juce::dontSendNotification);
-    clickBtn.setButtonText(
-        on ? ("CLK " + juce::String(juce::roundToInt(clk.getBpm()))) : "CLICK");
-    Fanfare::setButtonRole(clickBtn, on ? Fanfare::ButtonRole::Iem
-                                        : Fanfare::ButtonRole::Standard);
-  };
+      "IEM-Only Click / Count-In (never sent to FOH). Left-click: Start/Stop | Right-click or Shift-click: Settings & MIDI Learn");
+  clickBtn.onClick = [this] { toggleIemClickTrack(); };
+  clickBtn.onOpenSettings = [this] { showClickPopover(); };
 
   // Save/Load buttons
   addAndMakeVisible(saveBtn);

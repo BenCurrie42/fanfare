@@ -1630,7 +1630,7 @@ public:
                 Fanfare::MidiLearnBus::Target target;
                 target.label = "Backing Track " + actionName;
                 target.targetId = key;
-                target.minimumValue = Fanfare::MidiLearnBus::kTransportPressValue;
+                target.minimumValue = SetupMidiTriggers::kCcPressValue;
                 bus.arm(std::move(target), safeThis.getComponent(), [safeThis, key, attempt](int cc, int channel) {
                     if (safeThis == nullptr || safeThis->backingLearnAttempt != attempt)
                         return;
