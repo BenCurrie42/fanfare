@@ -120,6 +120,12 @@ inline bool pluginRequiresMessageThread(const juce::String &path) {
     const int sep = juce::jmax(lastSlash, lastBackslash);
     const juce::String leafName = (sep >= 0) ? path.substring(sep + 1) : path;
     const juce::String &matchTarget = leafName.isNotEmpty() ? leafName : path;
+#if JUCE_MAC
+    // Analog Lab V can dispatch AppKit callbacks during VST3 discovery.
+    // Keep discovery and instantiation on the message thread when restoring it.
+    if (matchTarget.equalsIgnoreCase("Analog Lab V.vst3"))
+        return true;
+#endif
     for (const char *token : kMessageThreadTokens) {
         if (matchTarget.containsIgnoreCase(token))
             return true;

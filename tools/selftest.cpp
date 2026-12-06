@@ -1039,6 +1039,14 @@ int runSelftestBody(int argc, char** argv, std::atomic<bool>& run) {
     check(!Fanfare::interactivePluginRequiresMessageThread(cleanVst3, "VST3"),
           "L5: interactive VST3 keeps the existing non-macOS routing");
 #endif
+    const juce::String analogLabPath("\\library\\audio\\plug-ins\\vst3\\analog lab v.vst3");
+#if JUCE_MAC
+    check(Fanfare::pluginRequiresMessageThread(analogLabPath),
+          "macOS: saved Analog Lab V instances use the message thread");
+#else
+    check(!Fanfare::pluginRequiresMessageThread(analogLabPath),
+          "Non-macOS: Analog Lab V keeps its existing build routing");
+#endif
     check(FanfareEngine::stagingKeyFor(-1, 0, true).isNotEmpty(),
           "H2: master FX staging key is non-empty");
 
