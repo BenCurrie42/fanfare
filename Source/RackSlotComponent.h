@@ -37,6 +37,7 @@ public:
   std::function<void(int)> onShowCCDialog; // 0 = none, 1 = FOH, 2 = IEM, 3 = mute learn to arm
   std::function<void()> onShowNoteRangeDialog;
   std::function<void()> onShowChannelStrip;
+  std::function<void()> onMidiInputDevicesChanged;
   std::function<void()> onShowArpeggiator;
   std::function<void()> onShowSampler;
   std::function<void()> onShowMp3Player;

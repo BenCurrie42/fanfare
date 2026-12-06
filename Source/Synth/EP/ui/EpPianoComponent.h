@@ -13,6 +13,7 @@
 #include "../../../BoutiqueLookAndFeel.h"
 #include "../EpPianoProcessor.h"
 #include "../../SynthFaceplatesData.h"
+#include "../../SynthMidiLearn.h"
 
 // ============================================================================
 // EpPianoComponent — editor overlay for the built-in "HotelBar" E-piano.
@@ -28,7 +29,20 @@ public:
   EpPianoComponent(RackSlot &slot, std::function<void()> onClose, int chainIdx = 0)
       : slotRef(slot), chainIndex(juce::jlimit(0, 2, chainIdx)),
         proc(slot.getEpPiano(chainIndex)), closeCallback(std::move(onClose)),
-        roomKeyFob(proc), keyboard(proc) {
+        roomKeyFob(proc), keyboard(proc),
+        learnHelper(
+            *this, slotRef, "HotelBar",
+            [this](const juce::String &id) { return proc.getCCForParam(id); },
+            [this](const juce::String &id, int cc) { proc.setCCForParam(id, cc); },
+            [this](const juce::String &msg) {
+              const bool active = learnHelper.isLearnMode() ||
+                                  (Fanfare::MidiLearnBus::getInstance().isArmed() &&
+                                   learnHelper.getArmedParamId().isNotEmpty());
+              learnBtn.setToggleState(active, juce::dontSendNotification);
+              learnBtn.setButtonText(active ? "MOVE CC..." : "LEARN");
+              if (msg.isNotEmpty())
+                learnBtn.setTooltip(msg);
+            }) {
     setWantsKeyboardFocus(true);
 
     // ---- Header ----
@@ -132,25 +146,26 @@ public:
 
     // ---- Knobs ----
     struct KnobDef {
+      const char *id;
       const char *label;
       float value;
       std::function<void(float)> set;
     };
     const std::array<KnobDef, 14> defs = {{
-        {"VOLUME",     proc.getVolume(),      [this](float v) { proc.setVolume(v); }},
-        {"TONE",       proc.getTone(),        [this](float v) { proc.setTone(v); }},
-        {"BARK",       proc.getBark(),        [this](float v) { proc.setBark(v); }},
-        {"DRIVE",      proc.getAmpDrive(),    [this](float v) { proc.setAmpDrive(v); }},
-        {"DECAY",      proc.getDecay(),       [this](float v) { proc.setDecay(v); }},
-        {"VEL CURVE",  proc.getVelCurve(),    [this](float v) { proc.setVelCurve(v); }},
-        {"WIDTH",      proc.getStereoWidth(), [this](float v) { proc.setStereoWidth(v); }},
-        {"TREM RATE",  proc.getTremRate(),    [this](float v) { proc.setTremRate(v); }},
-        {"TREM DEPTH", proc.getTremDepth(),   [this](float v) { proc.setTremDepth(v); }},
-        {"PHASER",     proc.getPhaserMix(),   [this](float v) { proc.setPhaserMix(v); }},
-        {"CHORUS",     proc.getChorusMix(),   [this](float v) { proc.setChorusMix(v); }},
-        {"LESLIE",     proc.getLeslieAmt(),   [this](float v) { proc.setLeslieAmt(v); }},
-        {"DELAY",      proc.getDelayMix(),    [this](float v) { proc.setDelayMix(v); }},
-        {"ROOM",       proc.getRoomMix(),     [this](float v) { proc.setRoomMix(v); }},
+        {"volume",    "VOLUME",     proc.getVolume(),      [this](float v) { proc.setVolume(v); }},
+        {"tone",      "TONE",       proc.getTone(),        [this](float v) { proc.setTone(v); }},
+        {"bark",      "BARK",       proc.getBark(),        [this](float v) { proc.setBark(v); }},
+        {"drive",     "DRIVE",      proc.getAmpDrive(),    [this](float v) { proc.setAmpDrive(v); }},
+        {"decay",     "DECAY",      proc.getDecay(),       [this](float v) { proc.setDecay(v); }},
+        {"velCurve",  "VEL CURVE",  proc.getVelCurve(),    [this](float v) { proc.setVelCurve(v); }},
+        {"width",     "WIDTH",      proc.getStereoWidth(), [this](float v) { proc.setStereoWidth(v); }},
+        {"tremRate",  "TREM RATE",  proc.getTremRate(),    [this](float v) { proc.setTremRate(v); }},
+        {"tremDepth", "TREM DEPTH", proc.getTremDepth(),   [this](float v) { proc.setTremDepth(v); }},
+        {"phaser",    "PHASER",     proc.getPhaserMix(),   [this](float v) { proc.setPhaserMix(v); }},
+        {"chorus",    "CHORUS",     proc.getChorusMix(),   [this](float v) { proc.setChorusMix(v); }},
+        {"leslie",    "LESLIE",     proc.getLeslieAmt(),   [this](float v) { proc.setLeslieAmt(v); }},
+        {"delay",     "DELAY",      proc.getDelayMix(),    [this](float v) { proc.setDelayMix(v); }},
+        {"room",      "ROOM",       proc.getRoomMix(),     [this](float v) { proc.setRoomMix(v); }},
     }};
     for (int i = 0; i < 14; ++i) {
       auto &sl = knobs[(size_t)i];
@@ -163,6 +178,7 @@ public:
         set((float)knobs[(size_t)i].getValue());
       };
       addAndMakeVisible(sl);
+      learnHelper.bind(sl, defs[(size_t)i].id, defs[(size_t)i].label);
       auto &lbl = knobLabels[(size_t)i];
       lbl.setText(defs[(size_t)i].label, juce::dontSendNotification);
       lbl.setJustificationType(juce::Justification::centred);
@@ -170,6 +186,16 @@ public:
       lbl.setColour(juce::Label::textColourId, juce::Colour(0xFFD6C5A1));
       addAndMakeVisible(lbl);
     }
+    learnHelper.bind(roomKeyFob, "mode", "Mode (Room 73 / 200A)");
+
+    learnBtn.setButtonText("LEARN");
+    learnBtn.setClickingTogglesState(true);
+    learnBtn.setTooltip("MIDI Learn: click LEARN then click any knob (or right-click any knob)");
+    Fanfare::setButtonRole(learnBtn, Fanfare::ButtonRole::Standard);
+    learnBtn.onClick = [this] {
+      learnHelper.setLearnMode(learnBtn.getToggleState());
+    };
+    addAndMakeVisible(learnBtn);
 
     addAndMakeVisible(keyboard);
     octDownBtn.setButtonText("OCT -");
@@ -315,6 +341,8 @@ public:
     saveBtn.setBounds(header.removeFromLeft(48).reduced(2));
     header.removeFromLeft(4);
     panicBtn.setBounds(header.removeFromLeft(58).reduced(2));
+    header.removeFromLeft(4);
+    learnBtn.setBounds(header.removeFromLeft(74).reduced(2));
     closeBtn.setBounds(header.removeFromRight(28).reduced(2));
     minBtn.setBounds(header.removeFromRight(28).reduced(2));
     opacityBtn.setBounds(header.removeFromRight(42).reduced(2));
@@ -738,7 +766,8 @@ private:
   HotelBarKnobLnf knobLnf;
   juce::Label titleLbl;
   juce::ToggleButton powerBtn;
-  juce::TextButton prevBtn, nextBtn, saveBtn, panicBtn, opacityBtn, minBtn, closeBtn, octDownBtn, octUpBtn;
+  juce::TextButton prevBtn, nextBtn, saveBtn, panicBtn, learnBtn, opacityBtn, minBtn, closeBtn, octDownBtn, octUpBtn;
+  Fanfare::SynthMidiLearnHelper learnHelper;
   bool minimized = false;
   int opacityStep = 0;
   juce::Rectangle<int> lastHostBounds;

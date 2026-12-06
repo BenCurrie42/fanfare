@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include "../FmSynthProcessor.h"
+#include "../../SynthMidiLearn.h"
 #include "FmAlgorithmView.h"
 #include "FmControls.h"
 #include "FmUiMetrics.h"
@@ -14,9 +15,17 @@ namespace FanfareFm::Ui {
 
 class FmRightDeck : public juce::Component {
 public:
-  FmRightDeck(FmSynthProcessor &processor, FmTelemetrySink &telemetry,
-              std::function<void()> onPatchCommit)
+  FmRightDeck(FmSynthProcessor &processor, RackSlot &slot,
+              FmTelemetrySink &telemetry, std::function<void()> onPatchCommit)
       : proc(processor), sink(telemetry), commitCallback(std::move(onPatchCommit)),
+        learnHelper(
+            *this, slot, "Poloshirt",
+            [this](const juce::String &id) { return proc.getCCForParam(id); },
+            [this](const juce::String &id, int cc) { proc.setCCForParam(id, cc); },
+            [this](const juce::String &msg) {
+              if (msg.isNotEmpty())
+                sink.handleTelemetryEdited(msg);
+            }),
         fbFader("FB", "Feedback Level", 7, 0),
         volFader("VOL", "Synth Output Volume", 100, 80),
         trspKnob("TRSP", "Transpose", 0.5f, true, 48),
@@ -97,6 +106,14 @@ public:
 
     buildModPage();
     buildFxPage();
+
+    learnHelper.bind(fbFader,  "feedback",  "Feedback");
+    learnHelper.bind(volFader, "volume",    "Master Volume");
+    learnHelper.bind(trspKnob, "transpose", "Transpose");
+    learnHelper.bind(algView,  "algorithm", "Algorithm");
+    if (lfoFaders[0]) learnHelper.bind(*lfoFaders[0], "lfoRate", "LFO Rate");
+    if (lfoFaders[2]) learnHelper.bind(*lfoFaders[2], "lfoPmd",  "LFO Pitch Mod");
+    if (lfoFaders[3]) learnHelper.bind(*lfoFaders[3], "lfoAmd",  "LFO Amp Mod");
   }
 
   bool anyDragging() const noexcept {
@@ -505,6 +522,7 @@ private:
   FmSynthProcessor &proc;
   FmTelemetrySink &sink;
   std::function<void()> commitCallback;
+  Fanfare::SynthMidiLearnHelper learnHelper;
 
   FmAlgorithmView algView;
   juce::TextButton algDownBtn, algUpBtn;

@@ -305,6 +305,7 @@ private:
   void stripLegacyDirectSoundDeviceType();
   void captureDesiredAudioSetup();
   void syncHotplugMidiInputs(bool isInitialSetup = false);
+  void refreshSlotMidiDeviceRouting();
   void checkAndRecoverAudioDevice();
   std::unique_ptr<LibraryPanel> libraryPanel;
   std::unique_ptr<SetupBuilderOverlay> setupBuilderOverlay;
@@ -500,7 +501,35 @@ private:
   juce::Rectangle<int> masterColumnBounds;
   juce::ComboBox schemeSelector;
 
+  static constexpr int kMaxMidiInputDevices = 31;
   juce::MidiMessageCollector midiCollector;
+  std::array<juce::MidiMessageCollector, kMaxMidiInputDevices> deviceMidiCollectors;
+  std::array<juce::MidiBuffer, kMaxMidiInputDevices> perDeviceMidiScratch;
+  juce::SpinLock midiDeviceMapLock;
+  std::array<juce::String, kMaxMidiInputDevices> registeredMidiDeviceIds;
+  std::array<juce::String, kMaxMidiInputDevices> registeredMidiDeviceNames;
+  std::atomic<int> registeredMidiDeviceCount{0};
+
+  int lookupMidiDeviceIndex(const juce::String &identifier) const {
+    if (identifier.isEmpty())
+      return -1;
+    const juce::SpinLock::ScopedLockType lock(midiDeviceMapLock);
+    const int count = registeredMidiDeviceCount.load(std::memory_order_relaxed);
+    for (int i = 0; i < count; ++i) {
+      if (registeredMidiDeviceIds[(size_t)i] == identifier)
+        return i;
+    }
+    return -1;
+  }
+
+  void queuePlayableMidi(juce::MidiInput *source, const juce::MidiMessage &msg) {
+    midiCollector.addMessageToQueue(msg);
+    if (source != nullptr) {
+      const int devIdx = lookupMidiDeviceIndex(source->getIdentifier());
+      if (devIdx >= 0 && devIdx < kMaxMidiInputDevices)
+        deviceMidiCollectors[(size_t)devIdx].addMessageToQueue(msg);
+    }
+  }
 
   // CPU-0 shelter mask (constructor excludes the interrupt-dump core). Some
   // ASIO drivers re-expand the process affinity during init, so the message
@@ -554,7 +583,7 @@ private:
 
   void changeListenerCallback(juce::ChangeBroadcaster *source) override;
 
-  void handleIncomingMidiMessage(juce::MidiInput *,
+  void handleIncomingMidiMessage(juce::MidiInput *source,
                                  const juce::MidiMessage &incomingMsg) override {
     // Skip SysEx messages - they can cause issues and we don't need them
     if (incomingMsg.isSysEx())
@@ -670,7 +699,7 @@ private:
       if (pcMode == FanfareEngine::PcIgnoreAll)
         return;
       if (pcMode == FanfareEngine::PcForwardToPlugins) {
-        midiCollector.addMessageToQueue(msg);
+        queuePlayableMidi(source, msg);
         return;
       }
 
@@ -783,7 +812,7 @@ private:
       }
     }
 
-    midiCollector.addMessageToQueue(msg);
+    queuePlayableMidi(source, msg);
 
     // Route note-on to active sampler overlay for learning
     if (msg.isNoteOn() && samplerOverlayOpen.load(std::memory_order_acquire)) {

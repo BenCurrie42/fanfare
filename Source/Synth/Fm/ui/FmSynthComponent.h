@@ -75,7 +75,7 @@ public:
                    int chainIdx = 0)
       : slotRef(slot), chainIndex(juce::jlimit(0, 2, chainIdx)),
         proc(slot.getFmSynth(chainIndex)), closeCallback(std::move(onClose)),
-        header(proc), rightDeck(proc, *this, [this] { commitPatchFromUi(); }),
+        header(proc), rightDeck(proc, slot, *this, [this] { commitPatchFromUi(); }),
         keyboard(proc) {
     using namespace FanfareFm::Ui;
 

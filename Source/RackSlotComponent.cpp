@@ -306,6 +306,16 @@ public:
     };
     addAndMakeVisible(sourceCombo);
 
+    midiInLbl.setText("MIDI INPUT", juce::dontSendNotification);
+    midiInLbl.setFont(BoutiqueLookAndFeel::condensedFont(10.0f, 0.08f));
+    midiInLbl.setColour(juce::Label::textColourId, t.textFaint);
+    addAndMakeVisible(midiInLbl);
+
+    Fanfare::setButtonRole(midiInBtn, Fanfare::ButtonRole::Standard);
+    midiInBtn.onClick = [this] { showMidiInputMenu(); };
+    addAndMakeVisible(midiInBtn);
+    refreshMidiInButtonText();
+
     if (!isReturn) {
       outputLbl.setText("OUTPUT TARGET", juce::dontSendNotification);
       outputLbl.setFont(BoutiqueLookAndFeel::condensedFont(10.0f, 0.08f));
@@ -410,7 +420,7 @@ public:
     };
     addAndMakeVisible(doneBtn);
 
-    setSize(336, isReturn ? 270 : 320);
+    setSize(336, isReturn ? 314 : 364);
   }
 
   void paint(juce::Graphics &g) override {
@@ -436,6 +446,10 @@ public:
 
     sourceLbl.setBounds(b.removeFromTop(14));
     sourceCombo.setBounds(b.removeFromTop(24));
+    b.removeFromTop(6);
+
+    midiInLbl.setBounds(b.removeFromTop(14));
+    midiInBtn.setBounds(b.removeFromTop(24));
     b.removeFromTop(6);
 
     if (!isReturn) {
@@ -482,8 +496,73 @@ private:
   std::function<void()> openDynCb;
   std::function<void()> changedCb;
 
-  juce::Label titleLbl, sourceLbl, outputLbl, layersLbl;
+  juce::Label titleLbl, sourceLbl, midiInLbl, outputLbl, layersLbl;
   juce::ComboBox sourceCombo, outputCombo;
+  juce::TextButton midiInBtn;
+
+  void refreshMidiInButtonText() {
+    const auto devs = slot.getMidiInputDevices();
+    if (devs.isEmpty()) {
+      midiInBtn.setButtonText("All MIDI Inputs");
+      midiInBtn.setTooltip("All connected MIDI devices route to this strip. Click to select specific devices.");
+    } else if (devs.size() == 1) {
+      midiInBtn.setButtonText(devs[0]);
+      midiInBtn.setTooltip("MIDI Input: " + devs[0]);
+    } else if (devs.size() == 2) {
+      midiInBtn.setButtonText(devs[0] + ", " + devs[1]);
+      midiInBtn.setTooltip("MIDI Inputs: " + devs.joinIntoString(", "));
+    } else {
+      midiInBtn.setButtonText(juce::String(devs.size()) + " MIDI devices");
+      midiInBtn.setTooltip("MIDI Inputs: " + devs.joinIntoString(", "));
+    }
+  }
+
+  void showMidiInputMenu() {
+    juce::PopupMenu menu;
+    const auto selected = slot.getMidiInputDevices();
+    menu.addItem(1, "All MIDI Inputs", true, selected.isEmpty());
+    menu.addSeparator();
+
+    const auto available = juce::MidiInput::getAvailableDevices();
+    juce::StringArray menuDeviceNames;
+    for (int i = 0; i < available.size(); ++i) {
+      const auto &nm = available[i].name;
+      menuDeviceNames.add(nm);
+      menu.addItem(2 + i, nm, true, selected.contains(nm));
+    }
+    for (const auto &saved : selected) {
+      if (!menuDeviceNames.contains(saved)) {
+        const int idx = menuDeviceNames.size();
+        menuDeviceNames.add(saved);
+        menu.addItem(2 + idx, saved + " (offline)", true, true);
+      }
+    }
+
+    juce::Component::SafePointer<ChannelSetupDrawerComp> safeThis(this);
+    menu.showMenuAsync(
+        juce::PopupMenu::Options().withTargetComponent(&midiInBtn),
+        [safeThis, menuDeviceNames](int result) {
+          if (safeThis == nullptr || result <= 0)
+            return;
+          if (result == 1) {
+            safeThis->slot.setMidiInputDevices({});
+          } else {
+            const int idx = result - 2;
+            if (idx >= 0 && idx < menuDeviceNames.size()) {
+              const auto &nm = menuDeviceNames[idx];
+              auto devs = safeThis->slot.getMidiInputDevices();
+              if (devs.contains(nm))
+                devs.removeString(nm);
+              else
+                devs.add(nm);
+              safeThis->slot.setMidiInputDevices(devs);
+            }
+          }
+          safeThis->refreshMidiInButtonText();
+          if (safeThis->changedCb)
+            safeThis->changedCb();
+        });
+  }
   struct LayerRow {
     juce::Colour color;
     juce::Label nameLbl, rangeLbl;
@@ -2945,6 +3024,8 @@ void RackSlotComponent::showChannelSetupDrawer(juce::Component *anchor) {
       },
       [safeThis] {
         if (safeThis) {
+          if (safeThis->onMidiInputDevicesChanged)
+            safeThis->onMidiInputDevicesChanged();
           safeThis->syncFocusedLayerControls();
           safeThis->repaint();
         }

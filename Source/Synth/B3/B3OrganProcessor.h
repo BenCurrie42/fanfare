@@ -654,6 +654,52 @@ public:
     return profileRowValid.load(std::memory_order_acquire);
   }
 
+  // ---- Learnable CC map for non-drawbar controls ----
+  mutable juce::SpinLock ccMapLock;
+  std::map<juce::String, int> ccMap_;
+
+public:
+  int getCCForParam(const juce::String &id) const {
+    const juce::SpinLock::ScopedLockType sl(ccMapLock);
+    auto it = ccMap_.find(id);
+    return it != ccMap_.end() ? it->second : -1;
+  }
+  void setCCForParam(const juce::String &id, int cc) {
+    const juce::SpinLock::ScopedLockType sl(ccMapLock);
+    if (cc < 0)
+      ccMap_.erase(id);
+    else
+      ccMap_[id] = juce::jlimit(0, 127, cc);
+  }
+  std::map<juce::String, int> getAllCCMappings() const {
+    const juce::SpinLock::ScopedLockType sl(ccMapLock);
+    return ccMap_;
+  }
+
+private:
+  void applyCcParam(const juce::String &id, float norm) {
+    if (id == "volume")             volume.store(norm, std::memory_order_relaxed);
+    else if (id == "swell")         { swell.store(norm, std::memory_order_relaxed); preamp.setSwell(norm); }
+    else if (id == "drive")         drive.store(norm, std::memory_order_relaxed);
+    else if (id == "tone")          tone.store(norm, std::memory_order_relaxed);
+    else if (id == "click")         clickDepth.store(norm, std::memory_order_relaxed);
+    else if (id == "leakage")       leakage.store(norm, std::memory_order_relaxed);
+    else if (id == "scannerDepth")  scannerDepth.store(norm, std::memory_order_relaxed);
+    else if (id == "roomMix")       roomMix.store(norm, std::memory_order_relaxed);
+    else if (id == "micSpread")     micSpread.store(norm, std::memory_order_relaxed);
+    else if (id == "leslieChorus")  leslieChorus.store(norm, std::memory_order_relaxed);
+    else if (id == "leslieWarmth")  leslieWarmth.store(norm, std::memory_order_relaxed);
+    else if (id == "eqLowDb")       eqLowDb.store(-9.0f + norm * 18.0f, std::memory_order_relaxed);
+    else if (id == "eqMidDb")       eqMidDb.store(-9.0f + norm * 18.0f, std::memory_order_relaxed);
+    else if (id == "eqHighDb")      eqHighDb.store(-9.0f + norm * 18.0f, std::memory_order_relaxed);
+    else if (id == "compAmount")    compAmount.store(norm, std::memory_order_relaxed);
+    else if (id == "reverbMix")     reverbMix.store(norm, std::memory_order_relaxed);
+    else if (id == "delayMix")      delayMix.store(norm * 0.50f, std::memory_order_relaxed);
+    else if (id == "leslieMode")    { const int m = norm >= 0.5f ? B3::Leslie122::Fast : B3::Leslie122::Slow; leslieMode.store(m, std::memory_order_relaxed); leslie.setMode(m); }
+    else if (id == "leslieBypass")  leslieBypass.store(norm >= 0.5f, std::memory_order_relaxed);
+    else if (id == "percOn")        percOn.store(norm >= 0.5f, std::memory_order_relaxed);
+  }
+
 private:
   std::vector<DrawbarCcMap> customCcMaps;
   juce::String customCcMapName;
@@ -910,6 +956,16 @@ private:
           drawbar[(size_t)dbIdx].store(dbNorm, std::memory_order_relaxed);
           wheels.setDrawbar(dbIdx, dbNorm);
           presetDirty.store(true, std::memory_order_relaxed);
+        } else {
+          juce::String mappedId;
+          {
+            const juce::SpinLock::ScopedLockType sl(ccMapLock);
+            for (const auto &kv : ccMap_) {
+              if (kv.second == cc) { mappedId = kv.first; break; }
+            }
+          }
+          if (mappedId.isNotEmpty())
+            applyCcParam(mappedId, norm);
         }
       }
     } else if (msg.isAllNotesOff() || msg.isAllSoundOff()) {
@@ -1035,6 +1091,15 @@ inline juce::var B3OrganProcessor::getState() const {
   o->setProperty("ccProfile", ccProfile.load());
   if (customCcMapName.isNotEmpty())
     o->setProperty("customCcMapName", customCcMapName);
+  {
+    const juce::SpinLock::ScopedLockType sl(ccMapLock);
+    if (!ccMap_.empty()) {
+      auto *ccObj = new juce::DynamicObject();
+      for (const auto &kv : ccMap_)
+        ccObj->setProperty(kv.first, kv.second);
+      o->setProperty("ccLearn", juce::var(ccObj));
+    }
+  }
   // Snapshot ext-slot metadata under the lock, then call the (potentially slow)
   // plugin getStateInformation OUTSIDE extLock. Ext plugins are only swapped on
   // the message thread -- the same thread that saves state -- so the raw pointers
@@ -1139,6 +1204,15 @@ inline void B3OrganProcessor::applyState(const juce::var &v,
     ccProfile.store(juce::jlimit(0, (int)CcCustom, (int)obj->getProperty("ccProfile")));
   if (obj->hasProperty("customCcMapName"))
     customCcMapName = obj->getProperty("customCcMapName").toString();
+  if (auto *ccObj = obj->getProperty("ccLearn").getDynamicObject()) {
+    const juce::SpinLock::ScopedLockType sl(ccMapLock);
+    ccMap_.clear();
+    for (const auto &prop : ccObj->getProperties()) {
+      const int ccVal = (int)prop.value;
+      if (ccVal >= 0 && ccVal <= 127)
+        ccMap_[prop.name.toString()] = ccVal;
+    }
+  }
   // Resolve CcCustom unconditionally: a state with ccProfile=CcCustom but a
   // missing/empty/unresolvable map name must fall back to CcAuto, otherwise the
   // audio thread would match incoming CCs against unset drawbar-CC slots.

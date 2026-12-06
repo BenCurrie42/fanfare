@@ -594,6 +594,10 @@ void MainComponent::setupSlotComponents() {
       });
     };
 
+    comp->onMidiInputDevicesChanged = [this] {
+      refreshSlotMidiDeviceRouting();
+    };
+
     // Customize Channel / Channel Strip Callback
     comp->onShowChannelStrip = [this, i, slot] {
       // Create overlay

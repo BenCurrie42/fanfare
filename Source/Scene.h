@@ -38,6 +38,7 @@ struct SlotState {
   int iemCC = -1;
   int muteCC = -1;
   int midiChannelOverride = -1;
+  juce::StringArray midiInputDevices;
 };
 
 struct Scene {

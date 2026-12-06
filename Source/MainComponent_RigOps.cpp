@@ -180,6 +180,7 @@ void MainComponent::recallSnapshot(int sceneIdx) {
 }
 
 void MainComponent::refreshSnapshotRail() {
+  refreshSlotMidiDeviceRouting();
   std::vector<Fanfare::SnapshotTileData> items;
   const int n = engine.getNumScenes();
   const int cur = engine.getCurrentSceneIndex();

@@ -5,6 +5,32 @@
 #include "AppSettings.h"
 #include "StripStateLive.h"
 
+namespace {
+juce::StringArray readMidiInputDevicesProp(const juce::var& v) {
+  juce::StringArray out;
+  auto prop = v.getProperty("midiInputDevices", juce::var());
+  if (auto* arr = prop.getArray()) {
+    for (const auto& item : *arr) {
+      auto s = item.toString().trim();
+      if (s.isNotEmpty() && !out.contains(s))
+        out.add(s);
+    }
+  }
+  return out;
+}
+
+void writeMidiInputDevicesProp(juce::DynamicObject& obj, const juce::StringArray& devs) {
+  if (devs.isEmpty())
+    return;
+  juce::Array<juce::var> arr;
+  for (const auto& d : devs)
+    if (d.trim().isNotEmpty())
+      arr.add(d.trim());
+  if (!arr.isEmpty())
+    obj.setProperty("midiInputDevices", arr);
+}
+} // namespace
+
 FanfareEngine::FanfareEngine() 
 {
 #ifdef _WIN32
@@ -213,7 +239,8 @@ void FanfareEngine::loadScene(int index)
           slot->getTransposeSemitones() != st.transposeSemitones ||
           slot->getLowNote() != st.lowNote ||
           slot->getHighNote() != st.highNote ||
-          (st.hasMidiCcState && slot->getMidiChannelOverride() != st.midiChannelOverride)) {
+          (st.hasMidiCcState && (slot->getMidiChannelOverride() != st.midiChannelOverride ||
+                                slot->getMidiInputDevices() != st.midiInputDevices))) {
         needsMidiReset = true;
         break;
       }
@@ -242,6 +269,7 @@ void FanfareEngine::loadScene(int index)
         slot->setIemCC(st.iemCC);
         slot->setMuteCC(st.muteCC);
         slot->setMidiChannelOverride(st.midiChannelOverride);
+        slot->setMidiInputDevices(st.midiInputDevices);
       }
 
       // DSP, Arpeggiator, Harmonizer
@@ -342,6 +370,7 @@ void FanfareEngine::saveCurrentStateToScene(int index)
       st.iemCC = slot->getIemCC();
       st.muteCC = slot->getMuteCC();
       st.midiChannelOverride = slot->getMidiChannelOverride();
+      st.midiInputDevices = slot->getMidiInputDevices();
 
       captured.push_back(std::move(st));
     }
@@ -406,6 +435,7 @@ void FanfareEngine::createNewScene(const juce::String &name)
       st.iemCC = slot->getIemCC();
       st.muteCC = slot->getMuteCC();
       st.midiChannelOverride = slot->getMidiChannelOverride();
+      st.midiInputDevices = slot->getMidiInputDevices();
 
       newScene.slotStates.push_back(st);
     }
@@ -1097,6 +1127,7 @@ void FanfareEngine::loadPluginList()
       st->setProperty("swapA", s->getSwapA());
       st->setProperty("swapB", s->getSwapB());
       st->setProperty("midiChannel", s->getMidiChannelOverride());
+      writeMidiInputDevicesProp(*st, s->getMidiInputDevices());
       st->setProperty("outputTarget", s->getOutputTarget());
 
       // Save Channel Strip Settings
@@ -1339,6 +1370,7 @@ void FanfareEngine::loadPluginList()
           stateObj->setProperty("iemCC", st.iemCC);
           stateObj->setProperty("muteCC", st.muteCC);
           stateObj->setProperty("midiChannel", st.midiChannelOverride);
+          writeMidiInputDevicesProp(*stateObj, st.midiInputDevices);
         }
 
         states.add(juce::var(stateObj));
@@ -1506,6 +1538,7 @@ void FanfareEngine::applyRig(const juce::var &rig)
         s->setSwapPair(v.getProperty("swapCC", -1), v.getProperty("swapA", -1),
                        v.getProperty("swapB", -1));
         s->setMidiChannelOverride(v.getProperty("midiChannel", -1));
+        s->setMidiInputDevices(readMidiInputDevicesProp(v));
         int tgt = v.getProperty("outputTarget", -1);
         if (tgt >= 0 && tgt < 100 && tgt <= i)
           tgt = -1; // Enforce DAG: subgroup targets must be downstream slots (tgt > i)
@@ -1903,13 +1936,15 @@ void FanfareEngine::applyRig(const juce::var &rig)
                 st.hasMidiCcState = stDyn->hasProperty("fohCC") ||
                                     stDyn->hasProperty("iemCC") ||
                                     stDyn->hasProperty("muteCC") ||
-                                    stDyn->hasProperty("midiChannel");
+                                    stDyn->hasProperty("midiChannel") ||
+                                    stDyn->hasProperty("midiInputDevices");
               }
               if (st.hasMidiCcState) {
                 st.fohCC = stv.getProperty("fohCC", -1);
                 st.iemCC = stv.getProperty("iemCC", -1);
                 st.muteCC = stv.getProperty("muteCC", -1);
                 st.midiChannelOverride = stv.getProperty("midiChannel", -1);
+                st.midiInputDevices = readMidiInputDevicesProp(stv);
               }
 
               newScene.slotStates.push_back(st);
@@ -2120,6 +2155,7 @@ Fanfare::SongSlot FanfareEngine::exportSlot(int slotIdx)
     songSlot.swapA = s->getSwapA();
     songSlot.swapB = s->getSwapB();
     songSlot.midiChannelOverride = s->getMidiChannelOverride();
+    songSlot.midiInputDevices = s->getMidiInputDevices();
     songSlot.outputTarget = s->getOutputTarget();
 
     songSlot.strip = Fanfare::captureStrip(s->getStrip());
@@ -2296,6 +2332,7 @@ void FanfareEngine::importSlot(int slotIdx, const Fanfare::SongSlot& songSlot)
     s->setMuteCC(songSlot.muteCC);
     s->setSwapPair(songSlot.swapCC, songSlot.swapA, songSlot.swapB);
     s->setMidiChannelOverride(songSlot.midiChannelOverride);
+    s->setMidiInputDevices(songSlot.midiInputDevices);
     int tgt = songSlot.outputTarget;
     if (tgt >= 0 && tgt < 100 && tgt <= slotIdx)
       tgt = -1; // Enforce DAG: subgroup targets must be downstream slots (tgt > slotIdx)

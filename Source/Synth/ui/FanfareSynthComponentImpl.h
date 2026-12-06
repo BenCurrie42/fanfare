@@ -442,6 +442,7 @@ private:
               if (safeThis == nullptr)
                 return;
               safeThis->synth.setCCForParamIndex(paramIdx, cc);
+              safeThis->slot.allowCC(cc);
               safeThis->learningParamIdx = -1;
               safeThis->syncAllControlsFromProcessor();
               safeThis->refreshLcdDisplay();
@@ -455,6 +456,8 @@ private:
             safeThis->refreshLcdDisplay();
           } else if (result == 5) {
             safeThis->synth.setCCForParamIndex(paramIdx, defaultCC);
+            if (defaultCC >= 0)
+              safeThis->slot.allowCC(defaultCC);
             safeThis->syncAllControlsFromProcessor();
             safeThis->refreshLcdDisplay();
           }

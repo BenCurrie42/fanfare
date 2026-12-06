@@ -16,6 +16,7 @@
 #include "../../../SynthMidiSetupDialog.h"
 #include "../../../ThemeManager.h"
 #include "../B3OrganProcessor.h"
+#include "../../SynthMidiLearn.h"
 #include "B3WalnutTextureData.h"
 #include "../../SynthFaceplatesData.h"
 
@@ -1704,7 +1705,11 @@ public:
                    int chainIdx = 0)
       : slotRef(slot), chainIndex(juce::jlimit(0, 2, chainIdx)),
         proc(slot.getB3Organ(chainIndex)), closeCallback(std::move(onClose)),
-        drawbarStrip(proc), scannerDial(proc), leslieDisplay(proc), waterfallKeys(proc) {
+        drawbarStrip(proc), scannerDial(proc), leslieDisplay(proc), waterfallKeys(proc),
+        learnHelper(
+            *this, slotRef, "Doo-B",
+            [this](const juce::String &id) { return proc.getCCForParam(id); },
+            [this](const juce::String &id, int cc) { proc.setCCForParam(id, cc); }) {
     setLookAndFeel(&vintageLaf);
     setWantsKeyboardFocus(true);
 
@@ -2161,6 +2166,28 @@ public:
     setCenteredControl(delayKnob, kDelayC, kDelayMax);
     delayKnob.setTooltip("Ping-Pong Delay (301 ms, 26% feedback, 600 Hz LPF) — 12 o'clock = 22%");
 
+    // ---- Right-click MIDI Learn on all B3 knobs & performance switches ----
+    learnHelper.bind(driveKnob,          "drive",        "Preamp Drive");
+    learnHelper.bind(toneKnob,           "tone",         "Tone");
+    learnHelper.bind(clickKnob,          "click",        "Key Click");
+    learnHelper.bind(leakKnob,           "leakage",      "Leakage");
+    learnHelper.bind(volKnob,            "volume",       "Master Volume");
+    learnHelper.bind(swellSlider,        "swell",        "Swell Pedal");
+    learnHelper.bind(scannerDepthSlider, "scannerDepth", "Scanner Depth");
+    learnHelper.bind(roomMixSlider,      "roomMix",      "Room Mic Mix");
+    learnHelper.bind(micSpreadSlider,    "micSpread",    "Mic Spread");
+    learnHelper.bind(leslieChorusSlider, "leslieChorus", "Leslie Chorus");
+    learnHelper.bind(leslieWarmthSlider, "leslieWarmth", "Leslie Warmth");
+    learnHelper.bind(eqLowKnob,          "eqLowDb",      "EQ Low");
+    learnHelper.bind(eqMidKnob,          "eqMidDb",      "EQ Mid");
+    learnHelper.bind(eqHighKnob,         "eqHighDb",     "EQ High");
+    learnHelper.bind(compKnob,           "compAmount",   "Compressor");
+    learnHelper.bind(revKnob,            "reverbMix",    "Reverb Mix");
+    learnHelper.bind(delayKnob,          "delayMix",     "Delay Mix");
+    learnHelper.bind(leslieSpeedRocker,  "leslieMode",   "Leslie Fast/Slow");
+    learnHelper.bind(leslieBypassToggle, "leslieBypass", "Leslie Bypass");
+    learnHelper.bind(percOnToggle,       "percOn",       "Percussion On/Off");
+
     // ---- External VST3 Insert Slots (Saturation/Comp + External Leslie) ----
     for (int e = 0; e < B3OrganProcessor::kNumExtSlots; ++e) {
       extSlotLabel[e].setText(e == 0 ? "SAT VST" : "LESLIE VST",
@@ -2562,6 +2589,7 @@ private:
       studioCardRect, extCardRect, meterRect;
   juce::ComponentBoundsConstrainer resizeLimits;
   std::unique_ptr<juce::ResizableCornerComponent> resizer;
+  Fanfare::SynthMidiLearnHelper learnHelper;
   bool showKeyboard = false;
   bool userDraggedCorner = false;
   bool applyingHostBounds = false;
@@ -2700,6 +2728,11 @@ private:
     juce::Component::SafePointer<B3OrganComponent> safeThis(this);
     auto *dlg = new FanfareB3::Ui::B3DrawbarMapDialog(proc, [safeThis] {
       if (safeThis) {
+        if (const auto *m = safeThis->proc.findCustomCcMap(safeThis->proc.getCustomCcMapName())) {
+          for (int i = 0; i < 9; ++i)
+            if (m->ccs[(size_t)i] >= 0 && m->ccs[(size_t)i] <= 127)
+              safeThis->slotRef.allowCC(m->ccs[(size_t)i]);
+        }
         safeThis->rebuildCcProfileBox();
         safeThis->syncFromProcessor();
       }

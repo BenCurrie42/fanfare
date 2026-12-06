@@ -247,8 +247,13 @@ public:
           oldPlugin.reset();
         }, "setChainSlotFm releaseResources/reset");
       }
-      if (state.isObject())
+      if (state.isObject()) {
         chainFms[i].applyState(state);
+        for (const auto &id : chainFms[i].ccMappableParams()) {
+          const int cc = chainFms[i].getCCForParam(id);
+          if (cc >= 0) allowCC(cc);
+        }
+      }
       pendingChainFmReset[i].store(false, std::memory_order_release);
       chainFms[i].enabled.store(true);
       chainIsFm[i].store(true);
@@ -293,8 +298,12 @@ public:
           oldPlugin.reset();
         }, "setChainSlotB3 releaseResources/reset");
       }
-      if (state.isObject())
+      if (state.isObject()) {
         chainB3s[i].applyState(state);
+        for (const auto &kv : chainB3s[i].getAllCCMappings()) {
+          if (kv.second >= 0) allowCC(kv.second);
+        }
+      }
       pendingChainB3Reset[i].store(false, std::memory_order_release);
       chainB3s[i].enabled.store(true);
       chainIsB3[i].store(true);
@@ -344,8 +353,13 @@ public:
           oldPlugin.reset();
         }, "setChainSlotEp releaseResources/reset");
       }
-      if (state.isObject())
+      if (state.isObject()) {
         chainEps[i].applyState(state);
+        for (const auto &id : chainEps[i].ccMappableParams()) {
+          const int cc = chainEps[i].getCCForParam(id);
+          if (cc >= 0) allowCC(cc);
+        }
+      }
       pendingChainEpReset[i].store(false, std::memory_order_release);
       chainEps[i].enabled.store(true);
       chainIsEp[i].store(true);
@@ -441,8 +455,13 @@ public:
           oldPlugin.reset();
         }, "setChainSlotSynth releaseResources/reset");
       }
-      if (state.isObject())
+      if (state.isObject()) {
         chainSynths[i].applyState(state);
+        for (int p = 0; p < FanfareSynthProcessor::kNumParams; ++p) {
+          const int cc = chainSynths[i].getCCForParamIndex(p);
+          if (cc >= 0) allowCC(cc);
+        }
+      }
       pendingChainSynthReset[i].store(false, std::memory_order_release);
       chainSynths[i].enabled.store(true);
       chainIsSynth[i].store(true);
@@ -2473,6 +2492,35 @@ public:
     midiChannelOverride.store(juce::jlimit(-2, 16, channel));
   }
 
+  // Per-slot physical MIDI input device routing (multi-select).
+  // Empty StringArray = "All MIDI Inputs" (mask == 0xFFFFFFFFu).
+  // Non-empty = only those named devices; MainComponent resolves names ->
+  // bitmask (bit d = device index d, 0 = all selected devices disconnected).
+  static constexpr uint32_t kAllMidiDevicesMask = 0xFFFFFFFFu;
+  juce::StringArray getMidiInputDevices() const {
+    const juce::SpinLock::ScopedLockType lock(nameLock);
+    return midiInputDevices;
+  }
+  void setMidiInputDevices(const juce::StringArray &devices) {
+    {
+      const juce::SpinLock::ScopedLockType lock(nameLock);
+      midiInputDevices.clear();
+      for (const auto &d : devices) {
+        auto trimmed = d.trim();
+        if (trimmed.isNotEmpty() && !midiInputDevices.contains(trimmed))
+          midiInputDevices.add(trimmed);
+      }
+    }
+    if (devices.isEmpty())
+      midiInputDeviceMask.store(kAllMidiDevicesMask, std::memory_order_release);
+  }
+  uint32_t getMidiInputDeviceMask() const {
+    return midiInputDeviceMask.load(std::memory_order_acquire);
+  }
+  void setMidiInputDeviceMask(uint32_t mask) {
+    midiInputDeviceMask.store(mask, std::memory_order_release);
+  }
+
 private:
   mutable juce::SpinLock nameLock;
   juce::String slotName;
@@ -2532,6 +2580,8 @@ private:
   std::atomic<int> enablePanicSlot{-1}; // chain slot that just got enabled
   std::atomic<int> levelCC{-1}; // CC for general level control
   std::atomic<int> midiChannelOverride{-1}; // -1 = global default, 0 = Omni
+  juce::StringArray midiInputDevices; // empty = All MIDI Inputs
+  std::atomic<uint32_t> midiInputDeviceMask{0xFFFFFFFFu}; // bitmask of device indices
 
   std::atomic<int> lowNote{0};    // Note range low (inclusive)
   std::atomic<int> highNote{127}; // Note range high (inclusive)

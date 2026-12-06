@@ -205,7 +205,9 @@ int addOrFindPluginByFile(const juce::File &file);
 void loadPluginList();
 void processAudio(const float *const *inputData, int numInputs,
                     float *const *outputData, int numOutputs, int numSamples,
-                    juce::MidiBuffer &midi) {
+                    juce::MidiBuffer &midi,
+                    const juce::MidiBuffer *perDeviceMidi = nullptr,
+                    int numDeviceMidi = 0) {
     juce::ScopedNoDenormals noDenormals;
     FanfareLog::t_isRealtimeAudioThread = true;
     FanfareLog::g_audioThreadId.store(FanfareLog::getCurrentThreadId(), std::memory_order_relaxed);
@@ -361,67 +363,97 @@ void processAudio(const float *const *inputData, int numInputs,
     };
 
     if (!isSwitching) {
-      for (const auto metadata : midi) {
-        auto msg = metadata.getMessage();
-        int pos = metadata.samplePosition;
-
-        int msgChannel = msg.getChannel();
-
+      const int pcMode = programChangeMode.load(std::memory_order_relaxed);
+      auto routeMsgToSlot = [&](size_t i, const juce::MidiMessage &msg, int pos,
+                                int msgChannel, bool allowNoteOffRecovery) {
         if (msg.isProgramChange()) {
-          if (programChangeMode.load(std::memory_order_relaxed) == PcForwardToPlugins) {
-            for (size_t i = 0; i < slots.size(); ++i) {
-              if (slotAcceptsChannel(i, msgChannel))
-                slotMidiBuffers[i].addEvent(msg, pos);
-            }
-          }
-          continue;
+          if (pcMode == PcForwardToPlugins && slotAcceptsChannel(i, msgChannel))
+            slotMidiBuffers[i].addEvent(msg, pos);
+          return;
         }
-
-        // Special routing: MIDI messages -> only to slots
         if (msg.isNoteOn() || msg.isNoteOff()) {
           const int noteNum = msg.getNoteNumber();
           const bool isNoteOnMsg = msg.isNoteOn() && msg.getVelocity() > 0;
-          // Apply per-slot channel + note range filtering; always allow NoteOff
-          // for any note currently active in that slot so range/channel edits
-          // while holding keys never stick a note.
-          for (size_t i = 0; i < slots.size(); ++i) {
-            const bool slotMatches =
-                slotAcceptsChannel(i, msgChannel) && slots[i]->isNoteInRange(noteNum);
-            const bool wasActive =
-                !isNoteOnMsg && isSlotNoteActive((int)i, noteNum);
-            if (slotMatches || wasActive) {
-              if (isNoteOnMsg)
-                setSlotNoteActive((int)i, noteNum, true);
-              else
-                setSlotNoteActive((int)i, noteNum, false);
-
-              int transposeSemis = juce::jlimit(-48, 48, slots[i]->getTransposeSemis());
-              if (transposeSemis != 0) {
-                int transposed = juce::jlimit(0, 127, noteNum + transposeSemis);
-                auto transposedMsg = isNoteOnMsg
-                    ? juce::MidiMessage::noteOn(msg.getChannel(), transposed,
-                                                msg.getVelocity())
-                    : juce::MidiMessage::noteOff(msg.getChannel(), transposed,
-                                                 msg.getVelocity());
-                slotMidiBuffers[i].addEvent(transposedMsg, pos);
-              } else {
-                slotMidiBuffers[i].addEvent(msg, pos);
-              }
+          const bool slotMatches =
+              slotAcceptsChannel(i, msgChannel) && slots[i]->isNoteInRange(noteNum);
+          const bool wasActive =
+              allowNoteOffRecovery && !isNoteOnMsg && isSlotNoteActive((int)i, noteNum);
+          if (slotMatches || wasActive) {
+            setSlotNoteActive((int)i, noteNum, isNoteOnMsg);
+            int transposeSemis = juce::jlimit(-48, 48, slots[i]->getTransposeSemis());
+            if (transposeSemis != 0) {
+              int transposed = juce::jlimit(0, 127, noteNum + transposeSemis);
+              auto transposedMsg = isNoteOnMsg
+                  ? juce::MidiMessage::noteOn(msg.getChannel(), transposed,
+                                              msg.getVelocity())
+                  : juce::MidiMessage::noteOff(msg.getChannel(), transposed,
+                                               msg.getVelocity());
+              slotMidiBuffers[i].addEvent(transposedMsg, pos);
+            } else {
+              slotMidiBuffers[i].addEvent(msg, pos);
             }
           }
         } else if (msg.isAftertouch() || msg.isPitchWheel()) {
-          // Aftertouch and pitch wheel go to channel-matched slots
-          for (size_t i = 0; i < slots.size(); ++i) {
-            if (slotAcceptsChannel(i, msgChannel))
-              slotMidiBuffers[i].addEvent(msg, pos);
-          }
+          if (slotAcceptsChannel(i, msgChannel))
+            slotMidiBuffers[i].addEvent(msg, pos);
         } else if (msg.isController()) {
-          int ccNum = msg.getControllerNumber();
+          if (slotAcceptsChannel(i, msgChannel) &&
+              slots[i]->isCCAllowed(msg.getControllerNumber())) {
+            slotMidiBuffers[i].addEvent(msg, pos);
+          }
+        }
+      };
 
-          for (size_t i = 0; i < slots.size(); ++i) {
-            if (slotAcceptsChannel(i, msgChannel) &&
-                slots[i]->isCCAllowed(ccNum)) {
+      // Pass 1: merged "All MIDI Inputs" stream -> slots with kAllMidiDevicesMask
+      // (plus NoteOff recovery for any active note so device switches never stick).
+      for (const auto metadata : midi) {
+        const auto msg = metadata.getMessage();
+        const int pos = metadata.samplePosition;
+        const int msgChannel = msg.getChannel();
+        const bool isNoteOffMsg = msg.isNoteOff() || (msg.isNoteOn() && msg.getVelocity() == 0);
+        for (size_t i = 0; i < slots.size(); ++i) {
+          const uint32_t mask = slots[i]->getMidiInputDeviceMask();
+          if (mask == RackSlot::kAllMidiDevicesMask) {
+            routeMsgToSlot(i, msg, pos, msgChannel, true);
+          } else if (isNoteOffMsg && isSlotNoteActive((int)i, msg.getNoteNumber())) {
+            setSlotNoteActive((int)i, msg.getNoteNumber(), false);
+            int transposeSemis = juce::jlimit(-48, 48, slots[i]->getTransposeSemis());
+            if (transposeSemis != 0) {
+              int transposed = juce::jlimit(0, 127, msg.getNoteNumber() + transposeSemis);
+              slotMidiBuffers[i].addEvent(
+                  juce::MidiMessage::noteOff(msg.getChannel(), transposed, msg.getVelocity()), pos);
+            } else {
               slotMidiBuffers[i].addEvent(msg, pos);
+            }
+          }
+        }
+      }
+
+      // Pass 2: per-device streams -> slots with that device bit enabled.
+      if (perDeviceMidi != nullptr && numDeviceMidi > 0) {
+        const int devCount = juce::jmin(numDeviceMidi, 31);
+        for (int d = 0; d < devCount; ++d) {
+          if (perDeviceMidi[d].isEmpty())
+            continue;
+          const uint32_t devBit = (1u << d);
+          bool anySlot = false;
+          for (size_t i = 0; i < slots.size(); ++i) {
+            const uint32_t mask = slots[i]->getMidiInputDeviceMask();
+            if (mask != RackSlot::kAllMidiDevicesMask && (mask & devBit) != 0u) {
+              anySlot = true;
+              break;
+            }
+          }
+          if (!anySlot)
+            continue;
+          for (const auto metadata : perDeviceMidi[d]) {
+            const auto msg = metadata.getMessage();
+            const int pos = metadata.samplePosition;
+            const int msgChannel = msg.getChannel();
+            for (size_t i = 0; i < slots.size(); ++i) {
+              const uint32_t mask = slots[i]->getMidiInputDeviceMask();
+              if (mask != RackSlot::kAllMidiDevicesMask && (mask & devBit) != 0u)
+                routeMsgToSlot(i, msg, pos, msgChannel, false);
             }
           }
         }
