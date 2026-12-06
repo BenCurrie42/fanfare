@@ -1529,22 +1529,9 @@ void MainComponent::setupHeaderButtons() {
   addAndMakeVisible(clickBtn);
   Fanfare::setButtonRole(clickBtn, Fanfare::ButtonRole::Standard);
   clickBtn.setTooltip(
-      "IEM-Only Click / Count-In (never sent to FOH). Left-click: Start/Stop | Shift-click or Tools menu: BPM & Count-In");
-  clickBtn.onClick = [this] {
-    if (juce::ModifierKeys::currentModifiers.isShiftDown() ||
-        juce::ModifierKeys::currentModifiers.isPopupMenu()) {
-      showClickPopover();
-      return;
-    }
-    auto &clk = engine.getClickTrack();
-    clk.setEnabled(!clk.isEnabled());
-    const bool on = clk.isEnabled();
-    clickBtn.setToggleState(on, juce::dontSendNotification);
-    clickBtn.setButtonText(
-        on ? ("CLK " + juce::String(juce::roundToInt(clk.getBpm()))) : "CLICK");
-    Fanfare::setButtonRole(clickBtn, on ? Fanfare::ButtonRole::Iem
-                                        : Fanfare::ButtonRole::Standard);
-  };
+      "IEM-Only Click / Count-In (never sent to FOH). Left-click: Start/Stop | Right-click or Shift-click: Settings & MIDI Learn");
+  clickBtn.onClick = [this] { toggleIemClickTrack(); };
+  clickBtn.onOpenSettings = [this] { showClickPopover(); };
 
   // Save/Load buttons
   addAndMakeVisible(saveBtn);

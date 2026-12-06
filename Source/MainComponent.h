@@ -129,8 +129,12 @@ public:
   void saveConfirmOverwritePreference() const;
   void saveProgramChangeModePreference() const;
   void toggleIemClickTrack() {
+    setIemClickTrackEnabled(!engine.getClickTrack().isEnabled());
+  }
+
+  void setIemClickTrackEnabled(bool enabled) {
     auto &clk = engine.getClickTrack();
-    clk.setEnabled(!clk.isEnabled());
+    clk.setEnabled(enabled);
     const bool on = clk.isEnabled();
     clickBtn.setToggleState(on, juce::dontSendNotification);
     clickBtn.setButtonText(
@@ -178,7 +182,34 @@ private:
   juce::TextButton quickStartBtn{"?"};
   juce::TextButton mainHelpBtn{"Help"};
   juce::TextButton updateBadgeBtn{"UPDATE"};
-  juce::TextButton clickBtn{"CLICK"};
+  struct ClickTrackButton : juce::TextButton {
+    ClickTrackButton() : TextButton("CLICK") {}
+    std::function<void()> onOpenSettings;
+
+    void mouseDown(const juce::MouseEvent &event) override {
+      settingsPress = event.mods.isPopupMenu() || event.mods.isShiftDown();
+      if (!settingsPress)
+        TextButton::mouseDown(event);
+    }
+
+    void mouseDrag(const juce::MouseEvent &event) override {
+      if (!settingsPress)
+        TextButton::mouseDrag(event);
+    }
+
+    void mouseUp(const juce::MouseEvent &event) override {
+      if (!settingsPress) {
+        TextButton::mouseUp(event);
+        return;
+      }
+      settingsPress = false;
+      if (getLocalBounds().contains(event.getPosition()) && onOpenSettings)
+        onOpenSettings();
+    }
+
+  private:
+    bool settingsPress = false;
+  } clickBtn;
   juce::String latestReleaseUrl;
   juce::TextButton prevSetlistBtn{"<<"};
   juce::TextButton nextSetlistBtn{">>"};
@@ -568,6 +599,11 @@ private:
       midiMonitorPanel->addMidiMessage(msg);
     }
 
+    auto clickCcEdge = SetupMidiTriggers::ClickCcEdge::none;
+    if (msg.isController())
+      clickCcEdge = SetupMidiTriggers::getInstance().trackClickCcEdge(
+          msg.getControllerNumber(), msg.getControllerValue(), msg.getChannel());
+
     // Intercept for Library MIDI Trigger Learning
     if (libraryPanel != nullptr && libraryPanel->isLearning()) {
       if (msg.isProgramChange()) {
@@ -686,18 +722,36 @@ private:
           safeThis->recallSnapshot(pgNum);
       });
       return;
-    } else if (msg.isController() && msg.getControllerValue() > 64) {
+    } else if (msg.isController()) {
       int ccNum = msg.getControllerNumber();
       int channel = msg.getChannel();
-      juce::String setupFile = SetupMidiTriggers::getInstance().findSetupForTrigger(false, ccNum, channel);
-      if (setupFile.isNotEmpty()) {
-        juce::Component::SafePointer<MainComponent> safeThis(this);
-        if (setupFile == SetupMidiTriggers::kClickToggleKey) {
-          juce::MessageManager::callAsync([safeThis]() {
-            if (safeThis != nullptr)
+      int value = msg.getControllerValue();
+      auto &triggers = SetupMidiTriggers::getInstance();
+      auto clickTrigger = triggers.getTrigger(SetupMidiTriggers::kClickToggleKey);
+      if (!clickTrigger.isProgramChange && clickTrigger.number == ccNum &&
+          (clickTrigger.channel == 0 || clickTrigger.channel == channel)) {
+        const bool isPress = clickCcEdge == SetupMidiTriggers::ClickCcEdge::press;
+        const bool isRelease = clickCcEdge == SetupMidiTriggers::ClickCcEdge::release;
+        const bool follow = clickTrigger.followCcValue;
+        if (isPress || (follow && isRelease)) {
+          juce::Component::SafePointer<MainComponent> safeThis(this);
+          juce::MessageManager::callAsync([safeThis, follow, isPress]() {
+            if (safeThis == nullptr)
+              return;
+            if (follow)
+              safeThis->setIemClickTrackEnabled(isPress);
+            else
               safeThis->toggleIemClickTrack();
           });
-        } else if (setupFile == SetupMidiTriggers::kPdfNextPageKey) {
+        }
+        if (follow || value >= SetupMidiTriggers::kClickPressValue)
+          return;
+      }
+      auto setupFile = value > 64 ? triggers.findSetupForTrigger(false, ccNum, channel)
+                                  : juce::String{};
+      if (setupFile.isNotEmpty() && setupFile != SetupMidiTriggers::kClickToggleKey) {
+        juce::Component::SafePointer<MainComponent> safeThis(this);
+        if (setupFile == SetupMidiTriggers::kPdfNextPageKey) {
           juce::MessageManager::callAsync([safeThis]() {
             if (safeThis != nullptr && safeThis->gigNotepadWindow != nullptr)
               safeThis->gigNotepadWindow->nextPdfPage();

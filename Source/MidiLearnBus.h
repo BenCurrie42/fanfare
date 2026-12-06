@@ -28,6 +28,8 @@ public:
 
         // Optional per-target callback (alternative to Component-owner pattern)
         std::function<void(int cc)> onBind;
+
+        int minimumValue = 0;
     };
 
     struct Capture {
@@ -43,11 +45,12 @@ public:
     }
 
     // Arm with a Target + Component owner (for SafePointer lifetime tracking).
-    void arm(Target target, juce::Component* owner) {
+    void arm(Target target, juce::Component* owner,
+             std::function<void(int cc, int channel)> onCapture = {}) {
         juce::SpinLock::ScopedLockType lock(learnLock);
         currentTarget = std::move(target);
         currentOwner = owner;
-        legacyCallback = nullptr;
+        legacyCallback = std::move(onCapture);
         isArmedFlag.store(true);
     }
 
@@ -108,8 +111,8 @@ public:
         if (!isArmedFlag.load())
             return false;
 
-        if (currentTarget.channelFilter > 0 &&
-            channel != currentTarget.channelFilter)
+        if (ccVal < currentTarget.minimumValue
+            || (currentTarget.channelFilter > 0 && channel != currentTarget.channelFilter))
             return false;
 
         lastCap = { ccNum, ccVal, juce::Time::getCurrentTime().toMilliseconds(),
