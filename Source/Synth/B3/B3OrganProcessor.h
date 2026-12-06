@@ -5,6 +5,7 @@
 #include <atomic>
 #include <bitset>
 #include <cmath>
+#include <map>
 #include <vector>
 
 #include "B3TonewheelEngine.h"
