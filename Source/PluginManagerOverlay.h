@@ -277,11 +277,44 @@ private:
     class PluginListModel : public juce::ListBoxModel {
     public:
         explicit PluginListModel(PluginManagerOverlay& o) : owner(o) {}
-        int getNumRows() override { return (int)owner.filteredIndices.size(); }
-        void paintListBoxItem(int row, juce::Graphics& g, int w, int h, bool selected) override {
-            if (row < 0 || row >= (int)owner.filteredIndices.size()) return;
+        static constexpr int kColGap = 10;
+
+        int getNumRows() override {
+            return ((int)owner.filteredIndices.size() + 1) / 2;
+        }
+
+        void paintListBoxItem(int row, juce::Graphics& g, int w, int h, bool) override {
+            const int total = (int)owner.filteredIndices.size();
+            const int leftPos = row * 2;
+            if (leftPos < 0 || leftPos >= total) return;
+
+            const int colW = (w - kColGap) / 2;
+            paintPluginCell(g, 0, colW, h, owner.filteredIndices[(size_t)leftPos]);
+
+            const int rightPos = leftPos + 1;
+            if (rightPos < total) {
+                const auto& t = ThemeManager::getInstance().active();
+                g.setColour(t.hairline.withAlpha(0.35f));
+                g.drawVerticalLine(colW + kColGap / 2, 3.0f, (float)(h - 3));
+                paintPluginCell(g, colW + kColGap, w - (colW + kColGap), h,
+                                owner.filteredIndices[(size_t)rightPos]);
+            }
+        }
+
+        void listBoxItemClicked(int row, const juce::MouseEvent& e) override {
+            const int total = (int)owner.filteredIndices.size();
+            const int contentW = juce::jmax(1, owner.pluginList.getVisibleContentWidth());
+            const int colW = (contentW - kColGap) / 2;
+            const int col = (e.x >= colW + kColGap / 2) ? 1 : 0;
+            const int pos = row * 2 + col;
+            if (pos < 0 || pos >= total) return;
+            const int idx = owner.filteredIndices[(size_t)pos];
+            owner.engine.setPluginEnabled(idx, !owner.engine.isPluginEnabled(idx));
+            owner.rebuildPluginRows();
+        }
+    private:
+        void paintPluginCell(juce::Graphics& g, int cellX, int cellW, int h, int idx) {
             const auto& t = ThemeManager::getInstance().active();
-            const int idx = owner.filteredIndices[(size_t)row];
             const bool en = owner.engine.isPluginEnabled(idx);
             const juce::String name = owner.engine.getAvailablePluginName(idx);
             const juce::String mfg = owner.engine.getAvailablePluginManufacturer(idx);
@@ -290,13 +323,8 @@ private:
                                          ? "AU"
                                          : (FanfareConstants::isLv2Identifier(path) ? "LV2" : "VST3");
 
-            if (selected) {
-                g.setColour(t.panelAlt);
-                g.fillRect(0, 0, w, h);
-            }
-
             // Checkbox
-            const juce::Rectangle<float> cb(8.0f, (h - 15.0f) * 0.5f, 15.0f, 15.0f);
+            const juce::Rectangle<float> cb((float)cellX + 8.0f, (h - 15.0f) * 0.5f, 15.0f, 15.0f);
             g.setColour(en ? t.accent.withAlpha(0.22f) : t.panelAlt);
             g.fillRoundedRectangle(cb, 3.0f);
             g.setColour(en ? t.accent : t.borderStrong);
@@ -308,46 +336,39 @@ private:
                            juce::Justification::centred, false);
             }
 
-            // Format pill on far right
-            const int fmtW = 38;
-            const juce::Rectangle<int> fmtRect(w - fmtW - 8, (h - 16) / 2, fmtW, 16);
+            // Format pill on cell right
+            const int fmtW = 36;
+            const juce::Rectangle<int> fmtRect(cellX + cellW - fmtW - 6, (h - 16) / 2, fmtW, 16);
             g.setColour(t.panelAlt);
             g.fillRoundedRectangle(fmtRect.toFloat(), 3.0f);
             g.setColour(t.textDim);
-            g.setFont(BoutiqueLookAndFeel::monoFont(9.5f, false));
+            g.setFont(BoutiqueLookAndFeel::monoFont(9.0f, false));
             g.drawText(fmt, fmtRect, juce::Justification::centred, false);
 
-            // Manufacturer column
-            const int mfgW = juce::jmin(150, w / 4);
-            const juce::Rectangle<int> mfgRect(fmtRect.getX() - mfgW - 10, 0, mfgW, h);
+            // Manufacturer column (compact in 2-col layout)
+            const int mfgW = juce::jmin(95, cellW / 4);
+            const juce::Rectangle<int> mfgRect(fmtRect.getX() - mfgW - 6, 0, mfgW, h);
             g.setColour(t.textDim);
-            g.setFont(BoutiqueLookAndFeel::uiFont(11.0f, false));
+            g.setFont(BoutiqueLookAndFeel::uiFont(10.5f, false));
             g.drawFittedText(mfg, mfgRect, juce::Justification::centredRight, 1, 0.85f);
 
             // Plugin name
-            const int nameX = 32;
-            const int nameW = juce::jmax(40, mfgRect.getX() - nameX - 10);
+            const int nameX = cellX + 30;
+            const int nameW = juce::jmax(40, mfgRect.getX() - nameX - 6);
             g.setColour(en ? t.text : t.textFaint);
-            g.setFont(BoutiqueLookAndFeel::uiFont(12.5f, en));
+            g.setFont(BoutiqueLookAndFeel::uiFont(12.0f, en));
             g.drawFittedText(name, nameX, 0, nameW, h, juce::Justification::centredLeft, 1, 0.85f);
 
             g.setColour(t.hairline.withAlpha(0.45f));
-            g.drawHorizontalLine(h - 1, 6.0f, (float)(w - 6));
+            g.drawHorizontalLine(h - 1, (float)(cellX + 6), (float)(cellX + cellW - 6));
         }
 
-        void listBoxItemClicked(int row, const juce::MouseEvent&) override {
-            if (row < 0 || row >= (int)owner.filteredIndices.size()) return;
-            const int idx = owner.filteredIndices[(size_t)row];
-            owner.engine.setPluginEnabled(idx, !owner.engine.isPluginEnabled(idx));
-            owner.rebuildPluginRows();
-        }
-    private:
         PluginManagerOverlay& owner;
     };
 
     juce::Rectangle<int> cardBounds() const {
-        const int w = juce::jmin(760, juce::jmax(460, getWidth() - 48));
-        const int h = juce::jmin(620, juce::jmax(380, getHeight() - 48));
+        const int w = juce::jmin(880, juce::jmax(460, getWidth() - 48));
+        const int h = juce::jmin(640, juce::jmax(380, getHeight() - 48));
         return getLocalBounds().withSizeKeepingCentre(w, h);
     }
 
