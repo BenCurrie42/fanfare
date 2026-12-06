@@ -135,12 +135,7 @@ public:
   void setIemClickTrackEnabled(bool enabled) {
     auto &clk = engine.getClickTrack();
     clk.setEnabled(enabled);
-    const bool on = clk.isEnabled();
-    clickBtn.setToggleState(on, juce::dontSendNotification);
-    clickBtn.setButtonText(
-        on ? ("CLK " + juce::String(juce::roundToInt(clk.getBpm()))) : "CLICK");
-    Fanfare::setButtonRole(clickBtn, on ? Fanfare::ButtonRole::Iem
-                                        : Fanfare::ButtonRole::Standard);
+    syncClickButton();
   }
 
   void showClickPopover();
@@ -210,6 +205,7 @@ private:
   private:
     bool settingsPress = false;
   } clickBtn;
+  void syncClickButton();
   juce::String latestReleaseUrl;
   juce::TextButton prevSetlistBtn{"<<"};
   juce::TextButton nextSetlistBtn{">>"};
