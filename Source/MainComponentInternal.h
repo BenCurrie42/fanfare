@@ -4,6 +4,7 @@
 #include <JuceHeader.h>
 #include "ThemeManager.h"
 #include "Logger.h"
+#include "PluginWindowCcBar.h"
 
 namespace {
 // Procedurally renders a gear icon for the settings ImageButton (no asset dep).
@@ -53,7 +54,9 @@ public:
   bool editorDestroyed = false;
 
   PluginWindow(const juce::String &name, juce::Component *content,
-               juce::AudioPluginInstance *pi, juce::Component *owner = nullptr)
+               juce::AudioPluginInstance *pi, juce::Component *owner = nullptr,
+               RackSlot *rackSlot = nullptr, int chainIdx = 0,
+               const juce::String &stripTitle = {})
       : DocumentWindow(name, ThemeManager::get(Theme::Role::panel),
                        DocumentWindow::closeButton |
                            DocumentWindow::minimiseButton),
@@ -65,7 +68,14 @@ public:
 #else
     juce::ignoreUnused(owner);
 #endif
-    setContentOwned(content, true);
+    juce::Component *windowContent = content;
+    if (rackSlot != nullptr && content != nullptr) {
+      ccBarWrapper = new Fanfare::PluginEditorWithCcBar(
+          content, pi, rackSlot, chainIdx,
+          stripTitle.isNotEmpty() ? stripTitle : name);
+      windowContent = ccBarWrapper;
+    }
+    setContentOwned(windowContent, true);
 #if JUCE_MAC
     if (isAudioUnit) {
       const auto &displays = juce::Desktop::getInstance().getDisplays();
@@ -75,8 +85,8 @@ public:
         fitAudioUnitWindowTo(display->userArea, true);
     } else
 #endif
-    if (content != nullptr)
-      centreWithSize(content->getWidth(), content->getHeight());
+    if (windowContent != nullptr)
+      centreWithSize(windowContent->getWidth(), windowContent->getHeight());
     setVisible(true);
     showEditor();
   }
@@ -106,9 +116,15 @@ public:
     editorDestroyed = true;
     if (auto beforeDestroy = std::move(onBeforeDestroyEditor)) {
       void* nativeHandle = getPeer() ? getPeer()->getNativeHandle() : nullptr;
-      beforeDestroy(getContentComponent(), nativeHandle);
+      auto *editorComp = ccBarWrapper != nullptr ? ccBarWrapper->getHostedEditor()
+                                                 : getContentComponent();
+      beforeDestroy(editorComp, nativeHandle);
     }
     setVisible(false);
+    if (ccBarWrapper != nullptr) {
+      ccBarWrapper->teardownEditor();
+      ccBarWrapper = nullptr;
+    }
     if (getContentComponent() != nullptr) {
       FanfareLog::safeExecutePluginCall([this]() {
         clearContentComponent();
@@ -127,6 +143,7 @@ public:
   }
 
 private:
+  Fanfare::PluginEditorWithCcBar *ccBarWrapper = nullptr;
 #if JUCE_MAC
   void childBoundsChanged(juce::Component *child) override {
     juce::Rectangle<int> workArea;

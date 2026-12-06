@@ -500,6 +500,8 @@ private:
     void paintWhatsNew(juce::Graphics& g, juce::Rectangle<int> area, const Theme& t) const {
         struct Bullet { const char* title; const char* detail; };
         static constexpr Bullet kItems[] = {
+            {"HALion 7 Fix, B3 Leslie 122/147/760 & VST Pass-All CC Bar (v1.86)",
+             "HALion 7 now loads & runs reliably (enable-all-outputs bus contract, persistent plugin_desc_cache.xml, Steinberg pinDll skip); B3 upgrades (big black Fast/Slow rocker, Leslie 122/147/760 + Open/Closed internal cabinet resonance, opt-in programmable inverted C1-B1 registration keys saved per preset, retuned vibe coda); slim collapsible VST window Pass All CC bar (CC 1 & 64 pass by default, auto-off on close); plus macOS Click MIDI Learn + Follow CC (#8), Analog Lab V message-thread (#7), and macOS Bluetooth MIDI (#5) — thanks to scottanious!"},
             {"Backing Track Engine, MIDI Clock/Feedback, PDF Charts & Onboarding (v1.85)",
              "Stage-safe Backing Track Engine (Auto-Stop, split FOH/IEM routing, +/-6 st transpose, 1/2-bar count-in, section markers & looping), MIDI Clock In/Out + PlayHead sync, Bidirectional MIDI Controller Feedback, Gig Notepad PDF Chart Viewer with MIDI page turns, draggable Velocity Curve & MIDI Event Filters, Pre-Performance Checklist, movable built-in synth windows, First-Run Onboarding + Tour & optional 4-song Demo Setlist, Per-Strip Solo (S), 75+ keyboard CC templates (incl. CK88 Part B organ CCs), and .orstrip EP/Pedalboard save fix."},
             {"Live-Gig Stability, Off-Lock NAM/IR & Sample-Accurate Synths (v1.84)",
@@ -508,8 +510,6 @@ private:
              "Modeless CC Assignment window, Learn Ch filter, LAST CC, lock-free fader/mute/swap CC, Live Mode (Ctrl+L), single-instance focus, Stage Companion WS push & Click FOH fallback (thanks to arinaitwedavi-art)."},
             {"Plugin Manager, Searchable Picker, LV2 & Synth Polish (v1.82)",
              "Custom VST3/LV2 scan folders, enable/disable plugins, searchable picker with manufacturer filter, native LV2 hosting, built-in synth Minimize & Opacity, and 32-voice Poloshirt FM (ideas by maarthome)."},
-            {"macOS Universal, HotelBar EP & FOH WAV Recorder (v1.8)",
-             "arm64+x86_64 macOS with VST3/AU/LV2, physical-modeling Room 73 Rhodes & Room 200A Wurli, 12-slot NAM Pedalboard, and lock-free 24-bit FOH WAV recording."},
         };
 
         int y = area.getY();

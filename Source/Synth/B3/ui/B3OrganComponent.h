@@ -345,6 +345,56 @@ public:
     const auto bounds = b.getLocalBounds().toFloat();
     const bool on = b.getToggleState();
 
+    if (id == "black_rocker") {
+      // Big black Bakelite Fast/Slow rocker switch (left = SLOW, right = FAST)
+      const auto r = bounds.reduced(1.0f, 0.5f);
+      g.setColour(juce::Colour(0xFF070504));
+      g.fillRoundedRectangle(r, 4.0f);
+      g.setColour(juce::Colour(0xFF3E352D));
+      g.drawRoundedRectangle(r, 4.0f, 1.0f);
+
+      const auto paddle = r.reduced(2.5f);
+      const float midX = paddle.getCentreX();
+      auto leftHalf = paddle.withWidth(paddle.getWidth() * 0.5f);
+      auto rightHalf = paddle.withLeft(midX);
+
+      // Sculpted black rocker gradient: pressed side is deeper/flatter, raised side catches highlight
+      auto leftTop  = on ? juce::Colour(0xFF35312E) : juce::Colour(0xFF151311);
+      auto leftBot  = on ? juce::Colour(0xFF1F1C1A) : juce::Colour(0xFF0D0B0A);
+      auto rightTop = on ? juce::Colour(0xFF151311) : juce::Colour(0xFF35312E);
+      auto rightBot = on ? juce::Colour(0xFF0D0B0A) : juce::Colour(0xFF1F1C1A);
+      if (highlighted) {
+        leftTop = leftTop.brighter(0.08f);
+        rightTop = rightTop.brighter(0.08f);
+      }
+
+      g.setGradientFill(juce::ColourGradient(leftTop, leftHalf.getX(), leftHalf.getY(),
+                                             leftBot, leftHalf.getX(), leftHalf.getBottom(), false));
+      g.fillRoundedRectangle(leftHalf, 2.5f);
+      g.setGradientFill(juce::ColourGradient(rightTop, rightHalf.getX(), rightHalf.getY(),
+                                             rightBot, rightHalf.getX(), rightHalf.getBottom(), false));
+      g.fillRoundedRectangle(rightHalf, 2.5f);
+
+      // Center fulcrum ridge
+      g.setColour(juce::Colour(0xFF050403));
+      g.drawLine(midX, paddle.getY() + 1.0f, midX, paddle.getBottom() - 1.0f, 2.0f);
+      g.setColour(juce::Colour(0xFF4A423A));
+      g.drawLine(midX + (on ? -1.2f : 1.2f), paddle.getY() + 1.5f,
+                 midX + (on ? -1.2f : 1.2f), paddle.getBottom() - 1.5f, 1.0f);
+
+      // Subtle amber edge glow on the active pressed side
+      auto activeHalf = on ? rightHalf : leftHalf;
+      g.setColour(juce::Colour(0xFFDF8B3B).withAlpha(0.75f));
+      g.fillRect(activeHalf.withY(activeHalf.getBottom() - 2.2f).withHeight(2.2f).reduced(3.0f, 0.0f));
+
+      g.setFont(condensedFont(11.5f, 0.05f));
+      g.setColour(on ? juce::Colour(0xFF8A8176) : juce::Colour(0xFFF6D08A));
+      g.drawText("SLOW", leftHalf, juce::Justification::centred, false);
+      g.setColour(on ? juce::Colour(0xFFF6D08A) : juce::Colour(0xFF8A8176));
+      g.drawText("FAST", rightHalf, juce::Justification::centred, false);
+      return;
+    }
+
     if (id == "rocker") {
       // Classic Hammond cream/ivory tilting rocker tablet
       const auto r = bounds.reduced(1.5f, 1.0f);
@@ -1061,9 +1111,15 @@ public:
     g.setColour(ThemeManager::get(Theme::Role::border));
     g.drawRoundedRectangle(b.reduced(0.5f), 4.0f, 1.0f);
 
+    const bool showPresets = proc.presetKeysEnabled.load(std::memory_order_relaxed);
+    const int minNote = showPresets ? kPresetMinNote : kMinNote;
+    const int numWhites = showPresets ? 43 : 36; // C1..C7 = 43 whites, C2..C7 = 36 whites
+    const int activeReg = proc.activePresetKey.load(std::memory_order_relaxed);
+
     g.setColour(ThemeManager::get(Theme::Role::textDim));
     g.setFont(BoutiqueLookAndFeel::monoFont(10.0f, false));
-    g.drawText("61-KEY WATERFALL MANUAL (C2 - C7)  |  QWERTY [" +
+    g.drawText((showPresets ? "PRESET KEYS (C1=X, C#1-A#1=Reg, R-Click=Save, B1=Live)  |  QWERTY ["
+                            : "61-KEY WATERFALL MANUAL (C2 - C7)  |  QWERTY [") +
                    noteName(qwertyBase) + "-" + noteName(qwertyBase + 24) +
                    "]  |  Drag to Glissando",
                headerRect, juce::Justification::centredLeft, true);
@@ -1072,56 +1128,82 @@ public:
     if (keys.isEmpty())
       return;
 
-    // C2..C7 = 5 octaves + 1 top C = 36 white keys
-    constexpr int kNumWhites = 36;
-    const float wW = keys.getWidth() / (float)kNumWhites;
+    const float wW = keys.getWidth() / (float)numWhites;
 
-    // White waterfall keys
-    for (int n = kMinNote; n <= kMaxNote; ++n) {
+    // Natural keys (inverted ebony on C1-B1 when preset keys enabled)
+    for (int n = minNote; n <= kMaxNote; ++n) {
       if (isBlackPc(n % 12))
         continue;
-      const int wi = whiteIndexOf(n - kMinNote);
+      const int wi = whiteIndexOf(n - minNote);
       const auto r = juce::Rectangle<float>(
           keys.getX() + (float)wi * wW, keys.getY(), wW - 0.8f, keys.getHeight());
-      const bool on = isNoteOn(n);
-      g.setColour(on ? ThemeManager::get(Theme::Role::accent)
-                     : juce::Colour(0xFFEBE5D8));
+      const bool isPresetKey = showPresets && (n < kMinNote);
+      const bool latched = isPresetKey && (activeReg == (n - kPresetMinNote));
+      const bool on = latched || isNoteOn(n);
+      if (isPresetKey) {
+        g.setColour(on ? ThemeManager::get(Theme::Role::accent)
+                       : juce::Colour(0xFF1D1E22));
+      } else {
+        g.setColour(on ? ThemeManager::get(Theme::Role::accent)
+                       : juce::Colour(0xFFEBE5D8));
+      }
       g.fillRoundedRectangle(r, 1.8f);
       g.setColour(ThemeManager::get(Theme::Role::borderStrong));
       g.drawRoundedRectangle(r, 1.8f, 0.7f);
 
-      if (n % 12 == 0) {
-        g.setColour(on ? ThemeManager::get(Theme::Role::textOnAccent)
-                       : juce::Colour(0xFF5A5448));
-        g.setFont(BoutiqueLookAndFeel::monoFont(8.5f, true));
-        g.drawText(noteName(n), r.toNearestInt().removeFromBottom(12),
-                   juce::Justification::centred, false);
-      }
-      const char ch = charForOffset(n - qwertyBase);
-      if (ch != 0) {
-        g.setColour(on ? ThemeManager::get(Theme::Role::textOnAccent)
-                       : juce::Colour(0xFF8A7A60));
-        g.setFont(BoutiqueLookAndFeel::monoFont(8.5f, false));
-        g.drawText(juce::String::charToString((juce::juce_wchar)std::toupper((unsigned char)ch)),
-                   r.toNearestInt().removeFromBottom(23).removeFromTop(11),
-                   juce::Justification::centred, false);
+      if (isPresetKey) {
+        const int pc = n % 12;
+        if (pc == 0 || pc == 11) {
+          g.setColour(on ? ThemeManager::get(Theme::Role::textOnAccent)
+                         : juce::Colour(0xFFD8C9AE));
+          g.setFont(BoutiqueLookAndFeel::monoFont(8.0f, true));
+          g.drawText(pc == 0 ? "X" : "B", r.toNearestInt().removeFromBottom(12),
+                     juce::Justification::centred, false);
+        }
+      } else {
+        if (n % 12 == 0) {
+          g.setColour(on ? ThemeManager::get(Theme::Role::textOnAccent)
+                         : juce::Colour(0xFF5A5448));
+          g.setFont(BoutiqueLookAndFeel::monoFont(8.5f, true));
+          g.drawText(noteName(n), r.toNearestInt().removeFromBottom(12),
+                     juce::Justification::centred, false);
+        }
+        const char ch = charForOffset(n - qwertyBase);
+        if (ch != 0) {
+          g.setColour(on ? ThemeManager::get(Theme::Role::textOnAccent)
+                         : juce::Colour(0xFF8A7A60));
+          g.setFont(BoutiqueLookAndFeel::monoFont(8.5f, false));
+          g.drawText(juce::String::charToString((juce::juce_wchar)std::toupper((unsigned char)ch)),
+                     r.toNearestInt().removeFromBottom(23).removeFromTop(11),
+                     juce::Justification::centred, false);
+        }
       }
     }
 
-    // Black keys
-    for (int n = kMinNote; n <= kMaxNote; ++n) {
+    // Sharp/flat keys (inverted ivory on C1-B1 when preset keys enabled)
+    for (int n = minNote; n <= kMaxNote; ++n) {
       if (!isBlackPc(n % 12))
         continue;
-      const int wi = whiteIndexOf(n - kMinNote);
+      const int wi = whiteIndexOf(n - minNote);
       const float bx = keys.getX() + (float)wi * wW - wW * 0.30f;
       const auto r = juce::Rectangle<float>(bx, keys.getY(), wW * 0.60f,
                                             keys.getHeight() * 0.58f);
-      const bool on = isNoteOn(n);
-      g.setColour(on ? ThemeManager::get(Theme::Role::warn)
-                     : juce::Colour(0xFF17191C));
-      g.fillRoundedRectangle(r, 1.5f);
-      g.setColour(juce::Colours::black);
-      g.drawRoundedRectangle(r, 1.5f, 0.7f);
+      const bool isPresetKey = showPresets && (n < kMinNote);
+      const bool latched = isPresetKey && (activeReg == (n - kPresetMinNote));
+      const bool on = latched || isNoteOn(n);
+      if (isPresetKey) {
+        g.setColour(on ? ThemeManager::get(Theme::Role::warn)
+                       : juce::Colour(0xFFE5DCCB));
+        g.fillRoundedRectangle(r, 1.5f);
+        g.setColour(juce::Colour(0xFF2B241C));
+        g.drawRoundedRectangle(r, 1.5f, 0.7f);
+      } else {
+        g.setColour(on ? ThemeManager::get(Theme::Role::warn)
+                       : juce::Colour(0xFF17191C));
+        g.fillRoundedRectangle(r, 1.5f);
+        g.setColour(juce::Colours::black);
+        g.drawRoundedRectangle(r, 1.5f, 0.7f);
+      }
     }
   }
 
@@ -1148,7 +1230,21 @@ public:
 
   void mouseDown(const juce::MouseEvent &e) override {
     grabKeyboardFocus();
-    mouseNote = noteFromPos(e.position);
+    const int n = noteFromPos(e.position);
+    if (n >= kPresetMinNote && n < kMinNote &&
+        proc.presetKeysEnabled.load(std::memory_order_relaxed)) {
+      const int keyIdx = n - kPresetMinNote;
+      if ((e.mods.isRightButtonDown() || e.mods.isShiftDown()) &&
+          keyIdx >= 1 && keyIdx <= 10) {
+        proc.storeCurrentToPresetKey(keyIdx);
+      } else {
+        proc.triggerPresetKey(keyIdx);
+      }
+      mouseNote = -1;
+      repaint();
+      return;
+    }
+    mouseNote = n;
     if (mouseNote >= 0)
       proc.injectNote(mouseNote, true, 0.90f);
     repaint();
@@ -1156,6 +1252,10 @@ public:
 
   void mouseDrag(const juce::MouseEvent &e) override {
     const int n = noteFromPos(e.position);
+    if (n >= kPresetMinNote && n < kMinNote &&
+        proc.presetKeysEnabled.load(std::memory_order_relaxed)) {
+      return;
+    }
     if (n != mouseNote) {
       if (mouseNote >= 0)
         proc.injectNote(mouseNote, false, 0.0f);
@@ -1175,6 +1275,7 @@ public:
   }
 
 private:
+  static constexpr int kPresetMinNote = 24; // C1 (inverted B3 registration keys)
   static constexpr int kMinNote = 36; // C2
   static constexpr int kMaxNote = 96; // C7
 
@@ -1219,20 +1320,22 @@ private:
     const auto keys = keysRect.toFloat();
     if (!keys.contains(p))
       return -1;
-    constexpr int kNumWhites = 36;
-    const float wW = keys.getWidth() / (float)kNumWhites;
+    const bool showPresets = proc.presetKeysEnabled.load(std::memory_order_relaxed);
+    const int minNote = showPresets ? kPresetMinNote : kMinNote;
+    const int numWhites = showPresets ? 43 : 36;
+    const float wW = keys.getWidth() / (float)numWhites;
     if (p.y < keys.getY() + keys.getHeight() * 0.58f) {
-      for (int n = kMinNote; n <= kMaxNote; ++n) {
+      for (int n = minNote; n <= kMaxNote; ++n) {
         if (!isBlackPc(n % 12))
           continue;
-        const float bx = keys.getX() + (float)whiteIndexOf(n - kMinNote) * wW - wW * 0.30f;
+        const float bx = keys.getX() + (float)whiteIndexOf(n - minNote) * wW - wW * 0.30f;
         if (p.x >= bx && p.x < bx + wW * 0.60f)
           return n;
       }
     }
-    const int wi = juce::jlimit(0, kNumWhites - 1, (int)((p.x - keys.getX()) / wW));
+    const int wi = juce::jlimit(0, numWhites - 1, (int)((p.x - keys.getX()) / wW));
     int w = 0;
-    for (int n = kMinNote; n <= kMaxNote; ++n) {
+    for (int n = minNote; n <= kMaxNote; ++n) {
       if (!isBlackPc(n % 12)) {
         if (w == wi)
           return n;
@@ -1683,6 +1786,26 @@ public:
     };
     addAndMakeVisible(octaveUpToggle);
 
+    presetKeysToggle.setButtonText("P-KEYS");
+    presetKeysToggle.setTooltip("Enable classic B3 inverted-color registration keys on C1-B1 (MIDI 24-35). Off by default.");
+    presetKeysToggle.onClick = [this] {
+      const bool on = presetKeysToggle.getToggleState();
+      proc.setPresetKeysEnabled(on);
+      storePresetKeyBtn.setEnabled(on);
+      storePresetKeyBtn.setToggleState(false, juce::dontSendNotification);
+      waterfallKeys.repaint();
+    };
+    addAndMakeVisible(presetKeysToggle);
+
+    storePresetKeyBtn.setButtonText("SET");
+    storePresetKeyBtn.setClickingTogglesState(true);
+    storePresetKeyBtn.setEnabled(false);
+    storePresetKeyBtn.setTooltip("Arm store mode: press any registration key (C#1-A#1) on your MIDI or onscreen keyboard to save the current drawbars to it (saved with the preset)");
+    storePresetKeyBtn.onClick = [this] {
+      proc.setPresetKeyStoreArmed(storePresetKeyBtn.getToggleState());
+    };
+    addAndMakeVisible(storePresetKeyBtn);
+
     midiBtn.setButtonText("MIDI");
     Fanfare::setButtonRole(midiBtn, Fanfare::ButtonRole::Standard);
     midiBtn.setTooltip("Note ranges, MIDI CC learn & MIDI Transformer");
@@ -1863,41 +1986,76 @@ public:
       const int nextMode = (proc.leslieMode.load() == 2) ? 0 : 2;
       proc.setLeslieMode(nextMode);
       syncLeslieButtons();
+    const bool armed = proc.presetKeyStoreArmed.load(std::memory_order_relaxed);
+    if (storePresetKeyBtn.getToggleState() != armed)
+      storePresetKeyBtn.setToggleState(armed, juce::dontSendNotification);
     };
     addAndMakeVisible(leslieDisplay);
 
-    leslieSlowBtn.setButtonText("Slow");
-    leslieSlowBtn.setRadioGroupId(2001);
-    leslieSlowBtn.onClick = [this] { proc.setLeslieMode(0); };
-    addAndMakeVisible(leslieSlowBtn);
+    leslieSpeedRocker.setButtonText("FAST");
+    leslieSpeedRocker.setComponentID("black_rocker");
+    leslieSpeedRocker.setTooltip("Leslie rotary speed rocker: SLOW / FAST");
+    leslieSpeedRocker.onClick = [this] {
+      proc.setLeslieMode(leslieSpeedRocker.getToggleState() ? 2 : 0);
+      syncLeslieButtons();
+    const bool armed = proc.presetKeyStoreArmed.load(std::memory_order_relaxed);
+    if (storePresetKeyBtn.getToggleState() != armed)
+      storePresetKeyBtn.setToggleState(armed, juce::dontSendNotification);
+    };
+    addAndMakeVisible(leslieSpeedRocker);
 
     leslieBrakeBtn.setButtonText("Brake");
     leslieBrakeBtn.setComponentID("bat");
-    leslieBrakeBtn.setRadioGroupId(2001);
-    leslieBrakeBtn.onClick = [this] { proc.setLeslieMode(1); };
+    leslieBrakeBtn.setTooltip("Stop Leslie rotors (Brake)");
+    leslieBrakeBtn.onClick = [this] {
+      if (leslieBrakeBtn.getToggleState())
+        proc.setLeslieMode(1);
+      else
+        proc.setLeslieMode(leslieSpeedRocker.getToggleState() ? 2 : 0);
+      syncLeslieButtons();
+    const bool armed = proc.presetKeyStoreArmed.load(std::memory_order_relaxed);
+    if (storePresetKeyBtn.getToggleState() != armed)
+      storePresetKeyBtn.setToggleState(armed, juce::dontSendNotification);
+    };
     addAndMakeVisible(leslieBrakeBtn);
 
-    leslieFastBtn.setButtonText("Fast");
-    leslieFastBtn.setComponentID("bat");
-    leslieFastBtn.setRadioGroupId(2001);
-    leslieFastBtn.onClick = [this] { proc.setLeslieMode(2); };
-    addAndMakeVisible(leslieFastBtn);
+    leslieModelBox.addItem("122", 1);
+    leslieModelBox.addItem("147", 2);
+    leslieModelBox.addItem("760", 3);
+    leslieModelBox.setTooltip("Leslie cabinet model: 122 (warm tube), 147 (punchy rock/gospel), 760 (solid-state stage)");
+    leslieModelBox.onChange = [this] {
+      const int id = leslieModelBox.getSelectedId();
+      if (id >= 1 && id <= 3) {
+        proc.setLeslieModel(id - 1);
+        repaint();
+      }
+    };
+    addAndMakeVisible(leslieModelBox);
+
+    leslieOpenToggle.setButtonText("CLOSED");
+    leslieOpenToggle.setComponentID("rocker");
+    leslieOpenToggle.setTooltip("Cabinet back panel: CLOSED (internal wood standing-wave resonance) vs OPEN (vented back-wave & room air)");
+    leslieOpenToggle.onClick = [this] {
+      const bool open = leslieOpenToggle.getToggleState();
+      leslieOpenToggle.setButtonText(open ? "OPEN" : "CLOSED");
+      proc.setLeslieOpen(open);
+      repaint();
+    };
+    addAndMakeVisible(leslieOpenToggle);
 
     leslieBypassToggle.setButtonText("Byp");
-    leslieBypassToggle.setTooltip("Bypass Dual Leslie 122 rotary cabinets");
+    leslieBypassToggle.setTooltip("Bypass Dual Leslie rotary cabinets");
     leslieBypassToggle.onClick = [this] {
       proc.setLeslieBypass(leslieBypassToggle.getToggleState());
     };
     addAndMakeVisible(leslieBypassToggle);
 
-    cc64LeslieToggle.setButtonText("CC64->FAST");
+    cc64LeslieToggle.setButtonText("CC64");
     cc64LeslieToggle.setTooltip("When ON, Sustain Pedal (CC64) switches Leslie Slow/Fast instead of sustaining notes");
     cc64LeslieToggle.onClick = [this] {
       proc.setSustainControlsLeslie(cc64LeslieToggle.getToggleState());
     };
     addAndMakeVisible(cc64LeslieToggle);
-
-    // Leslie cabinet is fixed (147 Closed voicing); no cabinet selector.
 
     roomMixLabel.setText("ROOM", juce::dontSendNotification);
     roomMixLabel.setFont(BoutiqueLookAndFeel::condensedFont(11.0f, 0.04f));
@@ -2126,7 +2284,7 @@ public:
           "AO-28 TUBE PREAMP  &  SWELL EXPRESSION");
       FanfareB3::Ui::drawBrushedBronzePanel(
           bg, leslieCardRect.toFloat(),
-          "LESLIE 122 ROTARY SPEAKER");
+          "LESLIE ROTARY SPEAKER");
       FanfareB3::Ui::drawBrushedBronzePanel(
           bg, studioCardRect.toFloat(),
           "ONBOARD STUDIO FX");
@@ -2188,10 +2346,12 @@ public:
     minBtn.setBounds(header.removeFromRight(28).reduced(2, 3));
     opacityBtn.setBounds(header.removeFromRight(42).reduced(2, 3));
     meterRect = header.removeFromRight(36).reduced(3, 4);
-    keysToggle.setBounds(header.removeFromRight(52).reduced(2, 3));
-    midiBtn.setBounds(header.removeFromRight(52).reduced(2, 2));
-    invertToggle.setBounds(header.removeFromRight(66).reduced(2, 3));
-    octaveUpToggle.setBounds(header.removeFromRight(42).reduced(2, 3));
+    keysToggle.setBounds(header.removeFromRight(48).reduced(2, 3));
+    storePresetKeyBtn.setBounds(header.removeFromRight(34).reduced(1, 3));
+    presetKeysToggle.setBounds(header.removeFromRight(58).reduced(2, 3));
+    midiBtn.setBounds(header.removeFromRight(48).reduced(2, 2));
+    invertToggle.setBounds(header.removeFromRight(62).reduced(2, 3));
+    octaveUpToggle.setBounds(header.removeFromRight(40).reduced(2, 3));
     ccProfileBox.setBounds(header.removeFromRight(juce::jmin(146, juce::jmax(90, header.getWidth() - 4))).reduced(2, 2));
 
     area.removeFromTop(6);
@@ -2314,15 +2474,22 @@ public:
       leslieDisplay.setBounds(rotors.reduced(2));
       c.removeFromLeft(6);
 
-      auto row1Sw = c.removeFromTop(23);
-      const int mw = row1Sw.getWidth() / 3;
-      leslieSlowBtn.setBounds(row1Sw.removeFromLeft(mw).reduced(1, 1));
-      leslieBrakeBtn.setBounds(row1Sw.removeFromLeft(mw).reduced(1, 1));
-      leslieFastBtn.setBounds(row1Sw.reduced(1, 1));
+      auto row1Sw = c.removeFromTop(25);
+      const int rockerW = (row1Sw.getWidth() * 64) / 100;
+      leslieSpeedRocker.setBounds(row1Sw.removeFromLeft(rockerW).reduced(1, 1));
+      row1Sw.removeFromLeft(4);
+      leslieBrakeBtn.setBounds(row1Sw.reduced(1, 1));
 
-      c.removeFromTop(2);
-      auto row2Sw = c.removeFromTop(20);
-      leslieBypassToggle.setBounds(row2Sw.removeFromLeft(mw).reduced(1, 0));
+      c.removeFromTop(3);
+      auto row2Sw = c.removeFromTop(21);
+      const int modW = 54;
+      const int openW = 62;
+      const int bypW = 44;
+      leslieModelBox.setBounds(row2Sw.removeFromLeft(modW).reduced(1, 0));
+      row2Sw.removeFromLeft(2);
+      leslieOpenToggle.setBounds(row2Sw.removeFromLeft(openW).reduced(1, 0));
+      row2Sw.removeFromLeft(3);
+      leslieBypassToggle.setBounds(row2Sw.removeFromLeft(bypW).reduced(1, 0));
       cc64LeslieToggle.setBounds(row2Sw.reduced(1, 0));
 
       auto row2 = c.removeFromBottom(20);
@@ -2358,7 +2525,8 @@ private:
   bool minimized = false;
   int opacityStep = 0;
   juce::ComboBox presetBox, ccProfileBox;
-  juce::ToggleButton invertToggle, octaveUpToggle, keysToggle;
+  juce::ToggleButton invertToggle, octaveUpToggle, presetKeysToggle, keysToggle;
+  juce::TextButton storePresetKeyBtn;
 
   FanfareB3::Ui::B3VintageLookAndFeel vintageLaf;
   FanfareB3::Ui::HammondDrawbarStrip drawbarStrip;
@@ -2377,7 +2545,8 @@ private:
   juce::Slider driveKnob, toneKnob, clickKnob, leakKnob, volKnob, swellSlider;
   juce::Label driveLabel, toneLabel, clickLabel, leakLabel, volLabel, swellLabel;
 
-  juce::ToggleButton leslieSlowBtn, leslieBrakeBtn, leslieFastBtn;
+  juce::ToggleButton leslieSpeedRocker, leslieBrakeBtn, leslieOpenToggle;
+  juce::ComboBox leslieModelBox;
   juce::ComboBox leslieCabBox;
   juce::ToggleButton leslieBypassToggle, cc64LeslieToggle;
   juce::Slider roomMixSlider, micSpreadSlider, leslieChorusSlider, leslieWarmthSlider;
@@ -2467,9 +2636,15 @@ private:
 
   void syncLeslieButtons() {
     const int lm = proc.leslieMode.load(std::memory_order_relaxed);
-    leslieSlowBtn.setToggleState(lm == 0, juce::dontSendNotification);
     leslieBrakeBtn.setToggleState(lm == 1, juce::dontSendNotification);
-    leslieFastBtn.setToggleState(lm == 2, juce::dontSendNotification);
+    if (lm == 0)
+      leslieSpeedRocker.setToggleState(false, juce::dontSendNotification);
+    else if (lm == 2)
+      leslieSpeedRocker.setToggleState(true, juce::dontSendNotification);
+    leslieModelBox.setSelectedId(proc.getLeslieModel() + 1, juce::dontSendNotification);
+    const bool open = proc.isLeslieOpen();
+    leslieOpenToggle.setToggleState(open, juce::dontSendNotification);
+    leslieOpenToggle.setButtonText(open ? "OPEN" : "CLOSED");
   }
 
   void changeListenerCallback(juce::ChangeBroadcaster *source) override {
@@ -2545,6 +2720,11 @@ private:
                                 juce::dontSendNotification);
     octaveUpToggle.setToggleState(proc.octaveUp.load(std::memory_order_relaxed),
                                   juce::dontSendNotification);
+    const bool pkOn = proc.presetKeysEnabled.load(std::memory_order_relaxed);
+    presetKeysToggle.setToggleState(pkOn, juce::dontSendNotification);
+    storePresetKeyBtn.setEnabled(pkOn);
+    storePresetKeyBtn.setToggleState(proc.presetKeyStoreArmed.load(std::memory_order_relaxed),
+                                     juce::dontSendNotification);
     cc64LeslieToggle.setToggleState(
         proc.sustainControlsLeslie.load(std::memory_order_relaxed),
         juce::dontSendNotification);
@@ -2568,6 +2748,9 @@ private:
     swellSlider.setValue(proc.swell.load(), juce::dontSendNotification);
 
     syncLeslieButtons();
+    const bool armed = proc.presetKeyStoreArmed.load(std::memory_order_relaxed);
+    if (storePresetKeyBtn.getToggleState() != armed)
+      storePresetKeyBtn.setToggleState(armed, juce::dontSendNotification);
     leslieBypassToggle.setToggleState(proc.leslieBypass.load(), juce::dontSendNotification);
     roomMixSlider.setValue(valueToCentered(proc.roomMix.load(), kRoomC, 1.0), juce::dontSendNotification);
     leslieChorusSlider.setValue(valueToCentered(proc.leslieChorus.load(), kChorusC, 1.0), juce::dontSendNotification);
@@ -2603,6 +2786,9 @@ private:
     }
 
     syncLeslieButtons();
+    const bool armed = proc.presetKeyStoreArmed.load(std::memory_order_relaxed);
+    if (storePresetKeyBtn.getToggleState() != armed)
+      storePresetKeyBtn.setToggleState(armed, juce::dontSendNotification);
     if (!drawbarStrip.isUserDragging())
       drawbarStrip.repaint();
     leslieDisplay.repaint();

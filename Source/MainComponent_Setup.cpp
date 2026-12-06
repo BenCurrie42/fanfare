@@ -546,7 +546,8 @@ void MainComponent::setupSlotComponents() {
         if (ok && editor != nullptr) {
           auto *w =
               new PluginWindow(slot->getPluginName(chainIndex), editor, plugin,
-                               safeThis.getComponent());
+                               safeThis.getComponent(), slot, chainIndex,
+                               slot->getPluginName(chainIndex));
           juce::Component::SafePointer<PluginWindow> safeW(w);
           w->onWindowClosed = [safeThis, safeW] {
             if (safeThis != nullptr && safeW != nullptr &&
@@ -1320,7 +1321,8 @@ void MainComponent::setupSlotComponents() {
         if (ok && editor != nullptr) {
           auto *w =
               new PluginWindow(slot->getPluginName(chainIndex), editor, plugin,
-                               safeThis.getComponent());
+                               safeThis.getComponent(), slot, chainIndex,
+                               slot->getPluginName(chainIndex));
           juce::Component::SafePointer<PluginWindow> safeW(w);
           w->onWindowClosed = [safeThis, safeW] {
             if (safeThis != nullptr && safeW != nullptr &&

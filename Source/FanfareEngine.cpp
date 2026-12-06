@@ -1490,7 +1490,7 @@ void FanfareEngine::applyRig(const juce::var &rig)
         s->setAllowProgramChange((bool)v.getProperty("allowProgramChange", true));
         s->setNoteRange(v.getProperty("lowNote", 0), v.getProperty("highNote", 127));
 
-        juce::String ccList = v.getProperty("allowedCCs", "64").toString();
+        juce::String ccList = v.getProperty("allowedCCs", "1,64").toString();
         juce::StringArray ccs;
         ccs.addTokens(ccList, ",", "");
         std::set<int> allowed;
@@ -3049,27 +3049,42 @@ void FanfareEngine::configureStereoLayout(juce::AudioProcessor *processor)
       return;
     }
 
-    // HALion 7 / HALion Sonic: its main OUTPUT bus ships INACTIVE in JUCE's
-    // view (desc reports outCh=0), which makes the wrapper build process
-    // calls with no output buffers — no sound, and an AV on the first block
-    // (Oct 8). Negotiate: activate main stereo out, disable aux outs — but
-    // NEVER on a background thread (the Aug 31 crash was exactly that).
-    // HALion only builds on the message thread now (requiresMessageThread),
-    // so by the time we get here it's safe to negotiate.
+    // HALion 7 / HALion Sonic contract (proven in halion-lab, 2026-12-06 —
+    // Y:\Antigravity\halion-lab\docs\FINDINGS.md, experiment E2d): HALion
+    // access-violates on its FIRST processBlock if any output bus reaches it
+    // with numChannels = 0 + null channel backing — which is exactly how JUCE
+    // represents a DISABLED bus (HostBufferMapper hands disabled buses nullptr
+    // + silenceFlags = ~0). The earlier fix here (main out stereo, aux buses
+    // disabled) therefore still crashed: the 32 disabled aux buses arrived
+    // null-backed. HALion ACCEPTS all of its output buses enabled as stereo
+    // (33 buses = 66 outs), and RackSlot's scratch buffer is already sized to
+    // max(in, out) channels with only the stereo master pair summed into the
+    // strip, so every bus gets real memory. HALion keeps building on the
+    // message thread (requiresMessageThread), so it is safe to negotiate here.
     if (processor->getName().containsIgnoreCase("HALion")) {
       auto layout = processor->getBusesLayout();
-      if (layout.outputBuses.size() > 0)
-        layout.outputBuses.getReference(0) = juce::AudioChannelSet::stereo();
-      for (int i = 1; i < layout.outputBuses.size(); ++i)
-        layout.outputBuses.getReference(i) = juce::AudioChannelSet::disabled();
+      for (int i = 0; i < layout.outputBuses.size(); ++i)
+        layout.outputBuses.getReference(i) = juce::AudioChannelSet::stereo();
       if (layout.inputBuses.size() > 0)
         layout.inputBuses.getReference(0) = juce::AudioChannelSet::stereo();
       for (int i = 1; i < layout.inputBuses.size(); ++i)
         layout.inputBuses.getReference(i) = juce::AudioChannelSet::disabled();
       bool ok = processor->setBusesLayout(layout);
+      if (!ok) {
+        logToFile("HALion enable-all-output layout REFUSED — falling back to main-out-only layout");
+        layout = processor->getBusesLayout();
+        if (layout.outputBuses.size() > 0)
+          layout.outputBuses.getReference(0) = juce::AudioChannelSet::stereo();
+        for (int i = 1; i < layout.outputBuses.size(); ++i)
+          layout.outputBuses.getReference(i) = juce::AudioChannelSet::disabled();
+        ok = processor->setBusesLayout(layout);
+        if (!ok)
+          logToFile("HALion fallback layout also REFUSED — leaving the bus layout as the plugin reported it");
+      }
       logToFile("HALion layout negotiation: " +
                 juce::String(ok ? "ACCEPTED" : "REFUSED") + " — outs now " +
-                juce::String(processor->getTotalNumOutputChannels()) + ", ins " +
+                juce::String(processor->getTotalNumOutputChannels()) + " across " +
+                juce::String(layout.outputBuses.size()) + " buses, ins " +
                 juce::String(processor->getTotalNumInputChannels()));
       return; // deliberately no setPlayConfigDetails for HALion
     }
@@ -3411,6 +3426,51 @@ void FanfareEngine::runDspWorkerLoop(int workerIdx)
   // path has been proving this all along). On timeout the build is abandoned:
   // the half-built instance lives on the detached worker thread and the
   // caller gets null — the rig survives.
+void FanfareEngine::loadPluginDescCacheFromDiskLocked() {
+  if (pluginDescCacheLoaded)
+    return;
+  pluginDescCacheLoaded = true;
+
+  auto file = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                  .getChildFile("Fanfare")
+                  .getChildFile("plugin_desc_cache.xml");
+  if (!file.existsAsFile())
+    return;
+
+  if (auto root = juce::XmlDocument::parse(file)) {
+    for (auto *child : root->getChildWithTagNameIterator("ENTRY")) {
+      const juce::String key = child->getStringAttribute("key");
+      if (key.isEmpty())
+        continue;
+      if (auto *plugXml = child->getChildByName("PLUGIN")) {
+        juce::PluginDescription desc;
+        if (desc.loadFromXml(*plugXml))
+          pluginDescCache[key] = desc;
+      }
+    }
+  }
+}
+
+void FanfareEngine::savePluginDescCacheToDiskLocked() {
+  auto file = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                  .getChildFile("Fanfare")
+                  .getChildFile("plugin_desc_cache.xml");
+  if (!file.getParentDirectory().exists())
+    file.getParentDirectory().createDirectory();
+
+  juce::XmlElement root("PLUGIN_DESC_CACHE");
+  for (const auto &kv : pluginDescCache) {
+    auto *entry = root.createNewChildElement("ENTRY");
+    entry->setAttribute("key", kv.first);
+    if (auto plugXml = kv.second.createXml())
+      entry->addChildElement(plugXml.release());
+  }
+
+  juce::File tmp = file.withFileExtension("tmp");
+  if (root.writeTo(tmp))
+    tmp.moveFileTo(file);
+}
+
 bool FanfareEngine::findPrimaryPluginDescription(const juce::String &rawPath,
                                                  juce::PluginDescription &outDesc,
                                                  juce::String &outError) 
@@ -3419,6 +3479,7 @@ bool FanfareEngine::findPrimaryPluginDescription(const juce::String &rawPath,
     const juce::String normKey = normalizePath(path);
     {
       juce::ScopedLock cacheSl(pluginDescCacheLock);
+      loadPluginDescCacheFromDiskLocked();
       auto it = pluginDescCache.find(normKey);
       if (it != pluginDescCache.end()) {
         outDesc = it->second;
@@ -3460,6 +3521,7 @@ bool FanfareEngine::findPrimaryPluginDescription(const juce::String &rawPath,
     {
       juce::ScopedLock cacheSl(pluginDescCacheLock);
       pluginDescCache[normKey] = outDesc;
+      savePluginDescCacheToDiskLocked();
     }
     return true;
   }

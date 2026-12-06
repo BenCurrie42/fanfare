@@ -1826,12 +1826,21 @@ public:
     for (int i = 0; i < 128; ++i)
       allowedCCs[i].store(true);
   }
+  void setPassAllCCsDirect(bool enabled) {
+    passAllCCsDirect.store(enabled, std::memory_order_relaxed);
+    if (enabled)
+      allowAllCCs();
+  }
+  bool isPassAllCCsDirect() const noexcept {
+    return passAllCCsDirect.load(std::memory_order_relaxed);
+  }
   void blockAllCCs() {
     for (int i = 0; i < 128; ++i)
       allowedCCs[i].store(false);
   }
   void setDefaultCCs() {
     blockAllCCs();
+    allowedCCs[1].store(true);  // Mod Wheel
     allowedCCs[64].store(true); // Sustain
   }
 
@@ -2188,6 +2197,9 @@ public:
   // applyCCPassthrough.
   void stripMixerCCs(juce::MidiBuffer &midiMessages,
                      const bool (&consumedParamCCs)[128]) {
+    if (passAllCCsDirect.load(std::memory_order_relaxed))
+      return;
+
     const int foh = fohCC.load();
     const int iem = iemCC.load();
     const int mute = muteCC.load();
@@ -2530,6 +2542,7 @@ private:
   // Using atomic array for thread-safe access (no heap allocation/locks on
   // audio thread)
   std::atomic<bool> allowedCCs[128];
+  std::atomic<bool> passAllCCsDirect{false};
 
   // CC to parameter mappings
   std::map<int, CCMapping> ccParameterMappings;

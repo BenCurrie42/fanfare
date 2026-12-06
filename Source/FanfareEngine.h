@@ -33,9 +33,11 @@
 #define OPENRIG_PINDLL_DEFINED
 inline void pinDllInMemory(const juce::String &path) {
 #if JUCE_WINDOWS
-  if (path.isNotEmpty()) {
-    ::LoadLibraryW(path.toWideCharPointer());
-  }
+  if (path.isEmpty())
+    return;
+  if (path.containsIgnoreCase("Steinberg") || path.containsIgnoreCase("HALion"))
+    return;
+  ::LoadLibraryW(path.toWideCharPointer());
 #endif
 }
 #endif
@@ -1548,6 +1550,9 @@ mutable juce::CriticalSection lock;
   mutable std::timed_mutex formatManagerMutex;
   mutable juce::CriticalSection pluginDescCacheLock;
   std::unordered_map<juce::String, juce::PluginDescription> pluginDescCache;
+  bool pluginDescCacheLoaded = false;
+  void loadPluginDescCacheFromDiskLocked();
+  void savePluginDescCacheToDiskLocked();
 // Opened MIDI output devices for chain-slot MIDI OUT routing. Devices are
   // created on the message thread and appended (never destroyed while running);
   // the audio thread reads midiOutputs[idx] under a try-lock so an opening

@@ -46,14 +46,14 @@ public:
     revDampCoef = 1.0f - std::exp(-kTwoPi * std::min(4200.0f, srF * 0.40f) / srF);
     revHpCoef = 1.0f - std::exp(-kTwoPi * 160.0f / srF);
 
-    // 10-Band Strip Voicing EQ (restored low-end warmth + airy high-drawbar shine)
+    // 10-Band Strip Voicing EQ (balanced Hammond low-end chest + controlled upper-drawbar rolloff)
     static constexpr double kVoiceFreqs[10] = {31.25, 62.5, 125.0, 250.0, 500.0,
                                                1000.0, 2000.0, 4000.0, 8000.0, 16000.0};
-    static constexpr double kVoiceGainsDb[10] = {0.2, 1.4, 2.0, 1.4, 1.4,
-                                                 4.4, 4.7, 6.4, 7.2, 7.6};
+    static constexpr double kVoiceGainsDb[10] = {2.2, 2.8, 2.6, 1.8, 1.4,
+                                                 3.2, 3.4, 3.0, 2.4, 1.5};
     for (int i = 0; i < 10; ++i)
       setPeaking(voiceEq[(size_t)i], kVoiceFreqs[i], 1.414, kVoiceGainsDb[i]);
-    voiceTrimGain = std::pow(10.0f, -6.8f / 20.0f);
+    voiceTrimGain = std::pow(10.0f, -3.8f / 20.0f);
 
     // Ping-Pong Delay (301 ms, 26% feedback, 600 Hz LPF)
     delaySamples = std::max(8, (int)std::lround(0.301 * sr));

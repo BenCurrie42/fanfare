@@ -30,6 +30,10 @@ public:
         std::function<void(int cc)> onBind;
 
         int minimumValue = 0;
+
+        // When true, handleMidiCC captures the CC for learn UI without
+        // swallowing it from downstream VSTs (enables pass-through learn).
+        bool passThrough = false;
     };
 
     struct Capture {
@@ -119,6 +123,7 @@ public:
                     currentTarget.label };
         auto bindCopy = currentTarget.onBind;
         auto legacyCopy = legacyCallback;
+        const bool shouldPassThrough = currentTarget.passThrough;
         disarmInternal();
 
         if (bindCopy) {
@@ -130,7 +135,7 @@ public:
                 legacyCopy(ccNum, channel);
             });
         }
-        return true;
+        return !shouldPassThrough;
     }
 
 private:
