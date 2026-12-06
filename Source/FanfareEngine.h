@@ -4,6 +4,7 @@
 #include "PluginBuildGate.h"
 #include "RackSlot.h"
 #include "Scene.h"
+#include "OnLoadMidiAction.h"
 #include "RigModel.h"
 #include "Version.h"
 #include "RigSerializer.h"
@@ -173,6 +174,28 @@ juce::uint32 getSceneColor(int index) const {
   }
 void setSceneColor(int index, juce::uint32 argb);
 void createNewScene(const juce::String &name);
+
+std::vector<Fanfare::OnLoadMidiAction> getSongOnLoadMidi() const {
+  juce::ScopedLock sl(scenesLock);
+  return songOnLoadMidi;
+}
+void setSongOnLoadMidi(std::vector<Fanfare::OnLoadMidiAction> actions) {
+  juce::ScopedLock sl(scenesLock);
+  songOnLoadMidi = std::move(actions);
+}
+std::vector<Fanfare::OnLoadMidiAction> getSceneOnLoadMidi(int index) const {
+  juce::ScopedLock sl(scenesLock);
+  if (index >= 0 && index < (int)scenes.size())
+    return scenes[(size_t)index].onLoadMidi;
+  return {};
+}
+void setSceneOnLoadMidi(int index, std::vector<Fanfare::OnLoadMidiAction> actions) {
+  juce::ScopedLock sl(scenesLock);
+  if (index >= 0 && index < (int)scenes.size())
+    scenes[(size_t)index].onLoadMidi = std::move(actions);
+}
+void fireOnLoadMidiActions(const std::vector<Fanfare::OnLoadMidiAction> &actions);
+void fireSongOnLoadMidi();
 void deleteScene(int index);
 // Lock-free, zero-allocation slot DSP execution used by both Sequential and
   // Parallel Work-Sharing paths (eliminates juce::ThreadPool job->pool reuse races).
@@ -1490,6 +1513,7 @@ void savePendingIncomingNoteOffsForRecovery(const juce::MidiBuffer &incomingMidi
 }
 mutable juce::CriticalSection scenesLock;
 std::vector<Scene> scenes;
+std::vector<Fanfare::OnLoadMidiAction> songOnLoadMidi;
 int currentSceneIndex = 0;
 juce::AudioPluginFormatManager formatManager;
 juce::KnownPluginList knownPluginList;

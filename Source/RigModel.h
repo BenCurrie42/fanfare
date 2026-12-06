@@ -3,6 +3,7 @@
 #include "FanfareConstants.h"
 #include "Scene.h"
 #include "StripState.h"
+#include "OnLoadMidiAction.h"
 #include <JuceHeader.h>
 #include <vector>
 #include <set>
@@ -208,6 +209,7 @@ struct Song {
     std::vector<Scene> scenes;
     int currentSceneIndex = 0;
     std::vector<NoteTab> notes;
+    std::vector<OnLoadMidiAction> onLoadMidi;
     int activeNoteTabIndex = 0;
     float noteFontSize = 20.0f;
     bool noteIsMonospace = true;

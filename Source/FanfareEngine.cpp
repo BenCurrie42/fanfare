@@ -280,6 +280,8 @@ void FanfareEngine::loadScene(int index)
       // Sampler
       slot->getSampler().enabled.store(st.samplerEnabled);
     }
+
+    fireOnLoadMidiActions(sceneCopy.onLoadMidi);
   }
 
   
@@ -1326,12 +1328,16 @@ void FanfareEngine::loadPluginList()
 
     // Scenes (Presets)
     std::vector<Scene> scenesSnapshot;
+    std::vector<Fanfare::OnLoadMidiAction> songMidiSnapshot;
     int sceneIdxSnapshot = 0;
     {
       juce::ScopedLock sl(scenesLock);
       scenesSnapshot = scenes;
+      songMidiSnapshot = songOnLoadMidi;
       sceneIdxSnapshot = currentSceneIndex;
     }
+    if (!songMidiSnapshot.empty())
+      rig->setProperty("onLoadMidi", Fanfare::writeOnLoadMidiArray(songMidiSnapshot));
     juce::Array<juce::var> sceneNodes;
     for (const auto &scene : scenesSnapshot) {
       auto *sceneObj = new juce::DynamicObject();
@@ -1339,6 +1345,8 @@ void FanfareEngine::loadPluginList()
       sceneObj->setProperty("midiProgramChange", scene.midiProgramChange);
       sceneObj->setProperty("midiChannel", scene.midiChannel);
       sceneObj->setProperty("colorArgb", (juce::int64)scene.colorArgb);
+      if (!scene.onLoadMidi.empty())
+        sceneObj->setProperty("onLoadMidi", Fanfare::writeOnLoadMidiArray(scene.onLoadMidi));
 
       juce::Array<juce::var> states;
       for (const auto &st : scene.slotStates) {
@@ -1894,6 +1902,7 @@ void FanfareEngine::applyRig(const juce::var &rig)
     // Scenes (Presets)
     {
       juce::ScopedLock sl(scenesLock);
+      songOnLoadMidi = Fanfare::readOnLoadMidiArray(rig.getProperty("onLoadMidi", juce::var()));
       if (auto *sceneArr = rig.getProperty("scenes", juce::var()).getArray()) {
         scenes.clear();
         for (int i = 0; i < sceneArr->size(); ++i) {
@@ -1902,6 +1911,7 @@ void FanfareEngine::applyRig(const juce::var &rig)
           newScene.midiProgramChange = sv.getProperty("midiProgramChange", -1);
           newScene.midiChannel = sv.getProperty("midiChannel", 0);
           newScene.colorArgb = static_cast<juce::uint32>((juce::int64)sv.getProperty("colorArgb", 0));
+          newScene.onLoadMidi = Fanfare::readOnLoadMidiArray(sv.getProperty("onLoadMidi", juce::var()));
 
           if (auto *stateArr = sv.getProperty("states", juce::var()).getArray()) {
             for (int s = 0; s < stateArr->size(); ++s) {
@@ -2098,6 +2108,7 @@ Fanfare::Song FanfareEngine::getSongRepresentation(const juce::String& songName 
     {
         juce::ScopedLock scLock(scenesLock);
         song.scenes = scenes;
+        song.onLoadMidi = songOnLoadMidi;
         song.currentSceneIndex = currentSceneIndex;
     }
     {
@@ -3294,6 +3305,52 @@ void FanfareEngine::clearSlotChain(int slotIdx) {
       out.add({d.name, d.identifier});
     return out;
   }
+
+void FanfareEngine::fireOnLoadMidiActions(const std::vector<Fanfare::OnLoadMidiAction> &actions) {
+  if (actions.empty())
+    return;
+  const auto avail = juce::MidiOutput::getAvailableDevices();
+  for (const auto &act : actions) {
+    bool valid = false;
+    const auto msg = act.toMidiMessage(valid);
+    if (!valid)
+      continue;
+
+    juce::String targetId;
+    for (const auto &d : avail) {
+      if (act.deviceId.isNotEmpty() && d.identifier == act.deviceId) {
+        targetId = d.identifier;
+        break;
+      }
+    }
+    if (targetId.isEmpty() && act.deviceName.isNotEmpty()) {
+      for (const auto &d : avail) {
+        if (d.name.equalsIgnoreCase(act.deviceName)) {
+          targetId = d.identifier;
+          break;
+        }
+      }
+    }
+    if (targetId.isEmpty())
+      continue;
+
+    const int idx = getOrCreateMidiOutput(targetId);
+    if (idx >= 0) {
+      juce::SpinLock::ScopedLockType sl(midiOutputLock);
+      if (idx < (int)midiOutputs.size() && midiOutputs[(size_t)idx] != nullptr)
+        midiOutputs[(size_t)idx]->sendMessageNow(msg);
+    }
+  }
+}
+
+void FanfareEngine::fireSongOnLoadMidi() {
+  std::vector<Fanfare::OnLoadMidiAction> copy;
+  {
+    juce::ScopedLock sl(scenesLock);
+    copy = songOnLoadMidi;
+  }
+  fireOnLoadMidiActions(copy);
+}
 
   
 

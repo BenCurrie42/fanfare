@@ -14,6 +14,7 @@ bool isKnownSongKey(const juce::Identifier& id) {
         "iemFx",           "channels",            "scenes",
         "currentSceneIndex", "notes",             "activeNoteTabIndex",
         "noteFontSize",    "noteIsMonospace",     "freshBuild",
+        "onLoadMidi",
     };
     for (const auto& k : known)
         if (id == k)
@@ -349,6 +350,9 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
         }
     }
 
+    if (rig.hasProperty("onLoadMidi"))
+        out.onLoadMidi = readOnLoadMidiArray(rig.getProperty("onLoadMidi", juce::var()));
+
     if (auto* scs = rig.getProperty("scenes", juce::var()).getArray()) {
         for (int i = 0; i < scs->size(); ++i) {
             const auto& sv = scs->getReference(i);
@@ -358,6 +362,7 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
             sc.midiProgramChange = sv.getProperty("midiProgramChange", -1);
             sc.midiChannel = sv.getProperty("midiChannel", 0);
             sc.colorArgb = static_cast<juce::uint32>((juce::int64)sv.getProperty("colorArgb", 0));
+            sc.onLoadMidi = readOnLoadMidiArray(sv.getProperty("onLoadMidi", juce::var()));
             if (auto* sts = sv.getProperty("states", juce::var()).getArray()) {
                 for (int s = 0; s < sts->size(); ++s) {
                     const auto& stv = sts->getReference(s);
@@ -620,6 +625,8 @@ juce::var RigSerializer::songToVar(const Song& song) {
         so->setProperty("name", scene.name);
         so->setProperty("midiProgramChange", scene.midiProgramChange);
         so->setProperty("midiChannel", scene.midiChannel);
+        if (!scene.onLoadMidi.empty())
+            so->setProperty("onLoadMidi", writeOnLoadMidiArray(scene.onLoadMidi));
         so->setProperty("colorArgb", (juce::int64)scene.colorArgb);
         juce::Array<juce::var> states;
         for (const auto& ss : scene.slotStates) {
@@ -658,6 +665,8 @@ juce::var RigSerializer::songToVar(const Song& song) {
         sceneNodes.add(juce::var(so));
     }
     rig->setProperty("scenes", sceneNodes);
+    if (!song.onLoadMidi.empty())
+        rig->setProperty("onLoadMidi", writeOnLoadMidiArray(song.onLoadMidi));
     rig->setProperty("currentSceneIndex", song.currentSceneIndex);
 
     juce::Array<juce::var> noteNodes;

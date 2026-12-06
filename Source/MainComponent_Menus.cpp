@@ -13,6 +13,7 @@
 #include <limits>
 
 #include "AppSettings.h"
+#include "OnLoadMidiModal.h"
 #include "CCMappingComponent.h"
 #include "FanfareLogoData.h"
 #include "HelpLauncher.h"
@@ -662,6 +663,7 @@ enum MenuIds {
   miEngine,
   miControllerProfile,
   miMidiFeedback,
+  miOnLoadMidiOut,
   miChecklist,
   miPluginManager,
   miScan,
@@ -837,6 +839,7 @@ juce::PopupMenu MainComponent::getMenuForIndex(int topLevelMenuIndex,
     m.addItem(menuItem(miControllerProfile, "Controller profile..."));
     m.addItem(menuItem(miMidiFeedback, "MIDI controller feedback...", {},
                        engine.isMidiFeedbackEnabled()));
+    m.addItem(menuItem(miOnLoadMidiOut, "On-Load MIDI out (song)..."));
     m.addItem(menuItem(miEngine, "Engine & CPU tuning..."));
     m.addSeparator();
     m.addItem(menuItem(miPluginManager, "Plugin manager..."));
@@ -1008,6 +1011,9 @@ void MainComponent::menuItemSelected(int id, int) {
     break;
   case miMidiFeedback:
     showMidiFeedbackDialog();
+    break;
+  case miOnLoadMidiOut:
+    Fanfare::showOnLoadMidiDialog(this, engine, -1);
     break;
   case miEngine:
     showEngineTuningModal();
