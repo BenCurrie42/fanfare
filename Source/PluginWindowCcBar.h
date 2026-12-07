@@ -42,7 +42,8 @@ public:
     passAllToggle.setTooltip(
         "Fanfare deliberately filters out CCs by default (except CC 1 Mod Wheel and CC 64 Sustain) "
         "to prevent accidental changes. Toggle Pass All CC on so this VST can see incoming CCs "
-        "for its own MIDI Learn; it automatically turns back off when you close this window.");
+        "for its own MIDI Learn; when you turn it off or close this window, Pass All CC switches "
+        "back off while automatically keeping any CCs you moved allowed on this strip.");
     passAllToggle.setToggleState(false, juce::dontSendNotification);
     passAllToggle.onClick = [this] {
       setPassAllEnabled(passAllToggle.getToggleState());
@@ -170,18 +171,20 @@ private:
         for (int cc = 0; cc < 128; ++cc)
           savedAllowedCCs[(size_t)cc] = slot->isCCAllowed(cc);
         hasSavedAllowedCCs = true;
+        touchedDuringPassAll.fill(false);
+        lastSeenRxTs = MidiLearnBus::getInstance().lastCapture().timestamp;
       }
       passAllActive = true;
       slot->setPassAllCCsDirect(true);
-      setStatus("Pass All CC ON — VST sees all CCs (auto-off on close)", true);
-      startTimerHz(15);
+      setStatus("Pass All CC ON — CCs you move will stay allowed when closed", true);
+      startTimerHz(20);
     } else {
       passAllActive = false;
       stopTimer();
       slot->setPassAllCCsDirect(false);
       if (hasSavedAllowedCCs) {
         for (int cc = 0; cc < 128; ++cc) {
-          if (savedAllowedCCs[(size_t)cc])
+          if (savedAllowedCCs[(size_t)cc] || touchedDuringPassAll[(size_t)cc])
             slot->allowCC(cc);
           else
             slot->blockCC(cc);
@@ -189,11 +192,23 @@ private:
         hasSavedAllowedCCs = false;
       } else {
         slot->setDefaultCCs();
+        for (int cc = 0; cc < 128; ++cc) {
+          if (touchedDuringPassAll[(size_t)cc])
+            slot->allowCC(cc);
+        }
       }
       for (const auto &kv : slot->getCCMappings())
         slot->allowCC(kv.first);
+      int keptCount = 0;
+      for (int cc = 0; cc < 128; ++cc)
+        if (touchedDuringPassAll[(size_t)cc])
+          ++keptCount;
+      touchedDuringPassAll.fill(false);
       passAllToggle.setToggleState(false, juce::dontSendNotification);
-      setStatus("CC filter restored (CC 1, CC 64 + mapped CCs)", false);
+      setStatus(keptCount > 0
+                    ? ("CC filter restored (kept " + juce::String(keptCount) + " moved CC(s) allowed)")
+                    : "CC filter restored (CC 1, CC 64 + mapped CCs)",
+                false);
     }
     repaint();
   }
@@ -210,10 +225,11 @@ private:
     if (!passAllActive)
       return;
     auto cap = MidiLearnBus::getInstance().lastCapture();
-    if (cap.ccNum >= 0 && cap.timestamp != lastSeenRxTs) {
+    if (cap.ccNum >= 0 && cap.ccNum < 128 && cap.timestamp != lastSeenRxTs) {
       lastSeenRxTs = cap.timestamp;
+      touchedDuringPassAll[(size_t)cap.ccNum] = true;
       setStatus("Pass All CC ON  |  RX CC " + juce::String(cap.ccNum) +
-                    " = " + juce::String(cap.ccValue),
+                    " = " + juce::String(cap.ccValue) + " (will stay allowed)",
                 true);
     }
   }
@@ -228,6 +244,7 @@ private:
   bool passAllActive = false;
   bool hasSavedAllowedCCs = false;
   std::array<bool, 128> savedAllowedCCs{};
+  std::array<bool, 128> touchedDuringPassAll{};
   juce::int64 lastSeenRxTs = 0;
 
   juce::TextButton collapseBtn, ccMapBtn;

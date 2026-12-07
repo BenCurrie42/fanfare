@@ -187,10 +187,14 @@ void MainComponent::openExternalPluginEditor(juce::AudioPluginInstance *plugin,
       }
     }
 
+    showLoadingOverlay("OPENING EDITOR",
+                       "Opening " + (name.isNotEmpty() ? name : plugin->getName()) +
+                           " editor... (heavy plugins may take a moment)");
     juce::AudioProcessorEditor *editor = nullptr;
     bool ok = FanfareLog::safeExecutePluginCall(
         [&]() { editor = plugin->createEditor(); },
         "createEditor (" + plugin->getName() + ")");
+    hideLoadingOverlay();
     if (ok && editor != nullptr) {
       auto *w = new PluginWindow(name, editor, plugin, this);
       juce::Component::SafePointer<MainComponent> safeThis(this);

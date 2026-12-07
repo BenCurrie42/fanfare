@@ -427,27 +427,16 @@ void processAudio(const float *const *inputData, int numInputs,
         }
       };
 
-      // Pass 1: merged "All MIDI Inputs" stream -> slots with kAllMidiDevicesMask
-      // (plus NoteOff recovery for any active note so device switches never stick).
+      // Pass 1: merged "All MIDI Inputs" stream -> slots with kAllMidiDevicesMask.
+      // Device-filtered slots are handled exclusively in Pass 2 so a NoteOff on
+      // Keyboard B never cuts off a held note on Keyboard A (nor duplicates NoteOffs).
       for (const auto metadata : midi) {
         const auto msg = metadata.getMessage();
         const int pos = metadata.samplePosition;
         const int msgChannel = msg.getChannel();
-        const bool isNoteOffMsg = msg.isNoteOff() || (msg.isNoteOn() && msg.getVelocity() == 0);
         for (size_t i = 0; i < slots.size(); ++i) {
-          const uint32_t mask = slots[i]->getMidiInputDeviceMask();
-          if (mask == RackSlot::kAllMidiDevicesMask) {
+          if (slots[i]->getMidiInputDeviceMask() == RackSlot::kAllMidiDevicesMask) {
             routeMsgToSlot(i, msg, pos, msgChannel, true);
-          } else if (isNoteOffMsg && isSlotNoteActive((int)i, msg.getNoteNumber())) {
-            setSlotNoteActive((int)i, msg.getNoteNumber(), false);
-            int transposeSemis = juce::jlimit(-48, 48, slots[i]->getTransposeSemis());
-            if (transposeSemis != 0) {
-              int transposed = juce::jlimit(0, 127, msg.getNoteNumber() + transposeSemis);
-              slotMidiBuffers[i].addEvent(
-                  juce::MidiMessage::noteOff(msg.getChannel(), transposed, msg.getVelocity()), pos);
-            } else {
-              slotMidiBuffers[i].addEvent(msg, pos);
-            }
           }
         }
       }

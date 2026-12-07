@@ -679,6 +679,17 @@ public:
 
 private:
   void applyCcParam(const juce::String &id, float norm) {
+    if (id.startsWith("drawbar") && id.length() == 8) {
+      const int idx = id[7] - '0';
+      if (idx >= 0 && idx < 9) {
+        const float dbNorm =
+            invertDrawbars.load(std::memory_order_relaxed) ? (1.0f - norm) : norm;
+        drawbar[(size_t)idx].store(dbNorm, std::memory_order_relaxed);
+        wheels.setDrawbar(idx, dbNorm);
+        presetDirty.store(true, std::memory_order_relaxed);
+        return;
+      }
+    }
     if (id == "volume")             volume.store(norm, std::memory_order_relaxed);
     else if (id == "swell")         { swell.store(norm, std::memory_order_relaxed); preamp.setSwell(norm); }
     else if (id == "drive")         drive.store(norm, std::memory_order_relaxed);
@@ -699,6 +710,7 @@ private:
     else if (id == "leslieMode")    { const int m = norm >= 0.5f ? B3::Leslie122::Fast : B3::Leslie122::Slow; leslieMode.store(m, std::memory_order_relaxed); leslie.setMode(m); }
     else if (id == "leslieBypass")  leslieBypass.store(norm >= 0.5f, std::memory_order_relaxed);
     else if (id == "percOn")        percOn.store(norm >= 0.5f, std::memory_order_relaxed);
+    paramsDirty.store(true, std::memory_order_relaxed);
   }
 
 private:
@@ -949,7 +961,21 @@ private:
           if (dbIdx < 0)
             dbIdx = mapCCToDrawbarIndex(cc, prof);
         }
-        if (dbIdx >= 0) {
+        // Explicit per-control right-click MIDI Learn takes priority over default drawbar profiles
+        bool handledByLearn = false;
+        {
+          const juce::SpinLock::ScopedTryLockType sl(ccMapLock);
+          if (sl.isLocked()) {
+            for (const auto &kv : ccMap_) {
+              if (kv.second == cc) {
+                applyCcParam(kv.first, norm);
+                handledByLearn = true;
+                break;
+              }
+            }
+          }
+        }
+        if (!handledByLearn && dbIdx >= 0) {
           const float dbNorm =
               invertDrawbars.load(std::memory_order_relaxed)
                   ? juce::jlimit(0.0f, 1.0f, (float)(127 - val) / 127.0f)
@@ -957,16 +983,6 @@ private:
           drawbar[(size_t)dbIdx].store(dbNorm, std::memory_order_relaxed);
           wheels.setDrawbar(dbIdx, dbNorm);
           presetDirty.store(true, std::memory_order_relaxed);
-        } else {
-          juce::String mappedId;
-          {
-            const juce::SpinLock::ScopedLockType sl(ccMapLock);
-            for (const auto &kv : ccMap_) {
-              if (kv.second == cc) { mappedId = kv.first; break; }
-            }
-          }
-          if (mappedId.isNotEmpty())
-            applyCcParam(mappedId, norm);
         }
       }
     } else if (msg.isAllNotesOff() || msg.isAllSoundOff()) {
@@ -1205,13 +1221,15 @@ inline void B3OrganProcessor::applyState(const juce::var &v,
     ccProfile.store(juce::jlimit(0, (int)CcCustom, (int)obj->getProperty("ccProfile")));
   if (obj->hasProperty("customCcMapName"))
     customCcMapName = obj->getProperty("customCcMapName").toString();
-  if (auto *ccObj = obj->getProperty("ccLearn").getDynamicObject()) {
+  {
     const juce::SpinLock::ScopedLockType sl(ccMapLock);
     ccMap_.clear();
-    for (const auto &prop : ccObj->getProperties()) {
-      const int ccVal = (int)prop.value;
-      if (ccVal >= 0 && ccVal <= 127)
-        ccMap_[prop.name.toString()] = ccVal;
+    if (auto *ccObj = obj->getProperty("ccLearn").getDynamicObject()) {
+      for (const auto &prop : ccObj->getProperties()) {
+        const int ccVal = (int)prop.value;
+        if (ccVal >= 0 && ccVal <= 127)
+          ccMap_[prop.name.toString()] = ccVal;
+      }
     }
   }
   // Resolve CcCustom unconditionally: a state with ccProfile=CcCustom but a

@@ -21,7 +21,7 @@ struct OnLoadMidiAction {
     juce::String cleaned;
     for (int i = 0; i < hexStr.length(); ++i) {
       const juce::juce_wchar c = hexStr[i];
-      if (juce::CharacterFunctions::isHexDigit(c))
+      if (juce::CharacterFunctions::getHexDigitValue(c) >= 0)
         cleaned << c;
     }
     for (int i = 0; i + 1 < cleaned.length(); i += 2) {
@@ -86,7 +86,7 @@ struct OnLoadMidiAction {
       a.type = (Type)juce::jlimit(0, 2, (int)o->getProperty("type"));
       a.deviceName = o->getProperty("deviceName").toString();
       a.deviceId = o->getProperty("deviceId").toString();
-      a.channel = juce::jlimit(1, 16, (int)(o->hasProperty("channel") ? o->getProperty("channel") : 1));
+      a.channel = juce::jlimit(1, 16, o->hasProperty("channel") ? (int)o->getProperty("channel") : 1);
       a.data1 = juce::jlimit(0, 127, (int)o->getProperty("data1"));
       a.data2 = juce::jlimit(0, 127, (int)o->getProperty("data2"));
       a.sysexHex = o->getProperty("sysexHex").toString();

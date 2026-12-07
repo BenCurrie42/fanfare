@@ -374,11 +374,19 @@ void MainComponent::showLoadingOverlay(const juce::String &title,
   loadingOverlay->setBounds(getLocalBounds());
   addAndMakeVisible(loadingOverlay.get());
   loadingOverlay->toFront(true);
+  loadingOverlay->repaint();
+  repaint();
+  if (auto *peer = getPeer())
+    peer->performAnyPendingRepaintsNow();
 }
 
 void MainComponent::setLoadingMessage(const juce::String &message) {
-  if (loadingOverlay)
+  if (loadingOverlay) {
     loadingOverlay->setMessage(message);
+    loadingOverlay->repaint();
+    if (auto *peer = getPeer())
+      peer->performAnyPendingRepaintsNow();
+  }
 }
 
 void MainComponent::showMissingPluginsWarning(

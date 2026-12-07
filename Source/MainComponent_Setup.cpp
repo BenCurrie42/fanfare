@@ -225,6 +225,7 @@ void MainComponent::setupSlotComponents() {
           }, "unloaded plugin releaseResources/reset");
         }
       }
+      slot->refreshAutoNameIfSoleInstrument("Slot " + juce::String(i + 1));
       comp->repaint();
     };
 
@@ -274,6 +275,7 @@ void MainComponent::setupSlotComponents() {
 
         if (result == -4) {
           slot->setChainSlotSynth(chainIndex, true);
+          slot->refreshAutoNameIfSoleInstrument();
           ensureExpanded();
           safeThis->synthOverlay.reset(new FanfareSynthComponent(
               *slot,
@@ -288,6 +290,7 @@ void MainComponent::setupSlotComponents() {
           safeThis->synthOverlay->updateForHostBounds(safeThis->getLocalBounds());
         } else if (result == -5) {
           slot->setChainSlotFm(chainIndex, true);
+          slot->refreshAutoNameIfSoleInstrument();
           ensureExpanded();
           safeThis->fmOverlay.reset(new FmSynthComponent(
               *slot,
@@ -302,6 +305,7 @@ void MainComponent::setupSlotComponents() {
           safeThis->fmOverlay->updateForHostBounds(safeThis->getLocalBounds());
         } else if (result == -6) {
           slot->setChainSlotB3(chainIndex, true);
+          slot->refreshAutoNameIfSoleInstrument();
           ensureExpanded();
           safeThis->b3Overlay.reset(new B3OrganComponent(
               *slot,
@@ -340,6 +344,7 @@ void MainComponent::setupSlotComponents() {
           safeThis->b3Overlay->updateForHostBounds(safeThis->getLocalBounds());
         } else if (result == -7) {
           slot->setChainSlotEp(chainIndex, true);
+          slot->refreshAutoNameIfSoleInstrument();
           ensureExpanded();
           safeThis->epOverlay.reset(new EpPianoComponent(
               *slot,
@@ -354,6 +359,7 @@ void MainComponent::setupSlotComponents() {
           safeThis->epOverlay->updateForHostBounds(safeThis->getLocalBounds());
         } else if (result == -8) {
           slot->setChainSlotPedalboard(chainIndex, true);
+          slot->refreshAutoNameIfSoleInstrument();
           ensureExpanded();
           safeThis->openPedalboardOverlay(i, chainIndex);
         }
@@ -371,9 +377,11 @@ void MainComponent::setupSlotComponents() {
           if (auto *oldInstance = slot->getPluginInstance(chainIndex))
             safeThis->closePluginWindowForInstance(oldInstance);
         }
-        safeThis->loadingOverlay.reset(new LoadingOverlay());
-        safeThis->addAndMakeVisible(safeThis->loadingOverlay.get());
-        safeThis->loadingOverlay->setBounds(safeThis->getLocalBounds());
+        const juce::String pName = safeThis->engine.getAvailablePluginName(pluginIdx);
+        safeThis->showLoadingOverlay(
+            "LOADING PLUGIN",
+            "Initializing " + (pName.isNotEmpty() ? pName : juce::String("plugin")) +
+                "... (heavy VSTs may take a few seconds)");
 
         safeThis->engine.loadPluginIntoSlot(
             i, chainIndex, pluginIdx,
@@ -517,7 +525,8 @@ void MainComponent::setupSlotComponents() {
         }
       }
       showLoadingOverlay("OPENING EDITOR",
-                         "Creating editor... (heavy plugins may take a while)");
+                         "Opening " + plugin->getName() +
+                             " editor... (heavy plugins may take a moment)");
       juce::Component::SafePointer<MainComponent> safeThis(this);
       juce::MessageManager::callAsync([safeThis, slot, chainIndex]() {
         if (safeThis == nullptr)
@@ -686,12 +695,14 @@ void MainComponent::setupSlotComponents() {
           comp->setCollapsed(false);
           resized();
         }
-        comp->repaint();
+        slot->refreshAutoNameIfSoleInstrument("Slot " + juce::String(i + 1));
+      comp->repaint();
       } else if (!slot->isChainSlotSynth(targetChain) &&
                  !slot->getPluginInstance(targetChain) &&
                  !slot->isChainSlotMidiOut(targetChain)) {
         slot->setChainSlotSynth(targetChain, true);
-        comp->repaint();
+        slot->refreshAutoNameIfSoleInstrument("Slot " + juce::String(i + 1));
+      comp->repaint();
       }
       synthOverlay.reset(new FanfareSynthComponent(
           *slot,
@@ -749,7 +760,8 @@ void MainComponent::setupSlotComponents() {
           comp->setCollapsed(false);
           resized();
         }
-        comp->repaint();
+        slot->refreshAutoNameIfSoleInstrument("Slot " + juce::String(i + 1));
+      comp->repaint();
       }
       fmOverlay.reset(new FmSynthComponent(
           *slot,
@@ -807,7 +819,8 @@ void MainComponent::setupSlotComponents() {
           comp->setCollapsed(false);
           resized();
         }
-        comp->repaint();
+        slot->refreshAutoNameIfSoleInstrument("Slot " + juce::String(i + 1));
+      comp->repaint();
       }
       b3Overlay.reset(new B3OrganComponent(
           *slot,
@@ -866,7 +879,8 @@ void MainComponent::setupSlotComponents() {
           comp->setCollapsed(false);
           resized();
         }
-        comp->repaint();
+        slot->refreshAutoNameIfSoleInstrument("Slot " + juce::String(i + 1));
+      comp->repaint();
       }
       epOverlay.reset(new EpPianoComponent(
           *slot,
@@ -1146,7 +1160,8 @@ void MainComponent::setupSlotComponents() {
             if (i >= 0 && i < safeThis->rackSlotComponents.size()) {
               auto *comp = safeThis->rackSlotComponents[i];
               if (comp != nullptr)
-                comp->repaint();
+                slot->refreshAutoNameIfSoleInstrument("Slot " + juce::String(i + 1));
+      comp->repaint();
             }
             safeThis->resized();
             safeThis->repaint();
@@ -1245,9 +1260,11 @@ void MainComponent::setupSlotComponents() {
             safeThis->closePluginWindowForInstance(oldInstance);
         }
         if (result > 0) {
-          safeThis->loadingOverlay.reset(new LoadingOverlay());
-          safeThis->addAndMakeVisible(safeThis->loadingOverlay.get());
-          safeThis->loadingOverlay->setBounds(safeThis->getLocalBounds());
+          const juce::String pName = safeThis->engine.getAvailablePluginName(result - 1);
+          safeThis->showLoadingOverlay(
+              "LOADING PLUGIN",
+              "Initializing " + (pName.isNotEmpty() ? pName : juce::String("plugin")) +
+                  "... (heavy VSTs may take a few seconds)");
           safeThis->engine.loadPluginIntoSlot(
               (100 + i), chainIndex, result - 1,
               [safeThis, safeComp](bool s, const juce::String &e) {
@@ -1296,7 +1313,8 @@ void MainComponent::setupSlotComponents() {
         }
       }
       showLoadingOverlay("OPENING EDITOR",
-                         "Creating editor... (heavy plugins may take a while)");
+                         "Opening " + plugin->getName() +
+                             " editor... (heavy plugins may take a moment)");
       juce::Component::SafePointer<MainComponent> safeThis(this);
       juce::MessageManager::callAsync([safeThis, slot, chainIndex]() {
         if (safeThis == nullptr)

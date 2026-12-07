@@ -1091,6 +1091,7 @@ void FanfareEngine::loadPluginList()
       auto s = slots[i].get();
       auto *st = new juce::DynamicObject();
       st->setProperty("name", s->getName());
+      st->setProperty("nameIsAuto", s->isNameAuto());
       st->setProperty("iconIndex", s->getIconIndex());
       st->setProperty("channelColor", s->getChannelColor().toString());
       st->setProperty("level", (double)s->getChannelLevel());
@@ -1503,7 +1504,16 @@ void FanfareEngine::applyRig(const juce::var &rig)
         auto s = slots[i].get();
         auto v = chanArr->getReference(i);
 
-        s->setName(v.getProperty("name", "Slot").toString());
+        const juce::String loadedName = v.getProperty("name", "Slot").toString();
+        s->setName(loadedName);
+        if (v.hasProperty("nameIsAuto")) {
+          s->setNameAuto((bool)v.getProperty("nameIsAuto"));
+        } else {
+          const bool looksDefault = loadedName.startsWith("Slot ") || loadedName == "Slot" ||
+                                    loadedName.startsWith("Aux ") ||
+                                    loadedName == s->getChainLayerShortName(0);
+          s->setNameAuto(looksDefault);
+        }
         s->setIconIndex(v.getProperty("iconIndex", 0));
         s->setChannelColor(juce::Colour::fromString(
             v.getProperty("channelColor", "#2a2a2a").toString()));
@@ -1820,6 +1830,7 @@ void FanfareEngine::applyRig(const juce::var &rig)
       for (int i = numToLoad; i < numSlots; ++i) {
         auto s = slots[i].get();
         s->setName("Slot " + juce::String(i + 1));
+        s->setNameAuto(true);
         s->setIconIndex(0);
         s->setChannelColor(juce::Colour::fromString("#2a2a2a"));
         s->setChannelLevel(0.0f);
@@ -1837,6 +1848,7 @@ void FanfareEngine::applyRig(const juce::var &rig)
       for (int i = 0; i < (int)slots.size(); ++i) {
         auto s = slots[i].get();
         s->setName("Slot " + juce::String(i + 1));
+        s->setNameAuto(true);
         s->setIconIndex(0);
         s->setChannelColor(juce::Colour::fromString("#2a2a2a"));
         s->setChannelLevel(0.0f);
@@ -3336,9 +3348,14 @@ void FanfareEngine::fireOnLoadMidiActions(const std::vector<Fanfare::OnLoadMidiA
 
     const int idx = getOrCreateMidiOutput(targetId);
     if (idx >= 0) {
-      juce::SpinLock::ScopedLockType sl(midiOutputLock);
-      if (idx < (int)midiOutputs.size() && midiOutputs[(size_t)idx] != nullptr)
-        midiOutputs[(size_t)idx]->sendMessageNow(msg);
+      juce::MidiOutput *outDev = nullptr;
+      {
+        juce::SpinLock::ScopedLockType sl(midiOutputLock);
+        if (idx < (int)midiOutputs.size())
+          outDev = midiOutputs[(size_t)idx].get();
+      }
+      if (outDev != nullptr)
+        outDev->sendMessageNow(msg);
     }
   }
 }
@@ -3869,8 +3886,7 @@ bool FanfareEngine::findPrimaryPluginDescription(const juce::String &rawPath,
         slotVec[realIdx]->clearChainSlotB3(chainIndex);
         slotVec[realIdx]->clearChainSlotEp(chainIndex);
         slotVec[realIdx]->setPluginInChain(chainIndex, std::move(instance), &displaced);
-        if (chainIndex == 0)
-          slotVec[realIdx]->setName(slotVec[realIdx]->getPluginName(0));
+        slotVec[realIdx]->refreshAutoNameIfSoleInstrument();
       }
       for (auto &oldPlug : displaced) {
         if (oldPlug) {

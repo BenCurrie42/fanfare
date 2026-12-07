@@ -292,7 +292,7 @@ public:
     titleLbl.setColour(juce::Label::textColourId, t.textDim);
     addAndMakeVisible(titleLbl);
 
-    sourceLbl.setText("SOURCE", juce::dontSendNotification);
+    sourceLbl.setText("AUDIO IN", juce::dontSendNotification);
     sourceLbl.setFont(BoutiqueLookAndFeel::condensedFont(10.0f, 0.08f));
     sourceLbl.setColour(juce::Label::textColourId, t.textFaint);
     addAndMakeVisible(sourceLbl);
@@ -306,7 +306,7 @@ public:
     };
     addAndMakeVisible(sourceCombo);
 
-    midiInLbl.setText("MIDI INPUT", juce::dontSendNotification);
+    midiInLbl.setText("MIDI IN", juce::dontSendNotification);
     midiInLbl.setFont(BoutiqueLookAndFeel::condensedFont(10.0f, 0.08f));
     midiInLbl.setColour(juce::Label::textColourId, t.textFaint);
     addAndMakeVisible(midiInLbl);
@@ -317,7 +317,7 @@ public:
     refreshMidiInButtonText();
 
     if (!isReturn) {
-      outputLbl.setText("OUTPUT TARGET", juce::dontSendNotification);
+      outputLbl.setText("AUDIO OUT", juce::dontSendNotification);
       outputLbl.setFont(BoutiqueLookAndFeel::condensedFont(10.0f, 0.08f));
       outputLbl.setColour(juce::Label::textColourId, t.textFaint);
       addAndMakeVisible(outputLbl);
@@ -448,15 +448,15 @@ public:
     sourceCombo.setBounds(b.removeFromTop(24));
     b.removeFromTop(6);
 
-    midiInLbl.setBounds(b.removeFromTop(14));
-    midiInBtn.setBounds(b.removeFromTop(24));
-    b.removeFromTop(6);
-
     if (!isReturn) {
       outputLbl.setBounds(b.removeFromTop(14));
       outputCombo.setBounds(b.removeFromTop(24));
-      b.removeFromTop(8);
+      b.removeFromTop(6);
     }
+
+    midiInLbl.setBounds(b.removeFromTop(14));
+    midiInBtn.setBounds(b.removeFromTop(24));
+    b.removeFromTop(8);
 
     layersLbl.setBounds(b.removeFromTop(14));
     b.removeFromTop(4);
@@ -2649,7 +2649,9 @@ void RackSlotComponent::showRenameDialog() {
       juce::ModalCallbackFunction::create([safe, alertWindow](int result) {
         if (safe != nullptr && result == 1) {
           auto newName = alertWindow->getTextEditorContents("name");
-          safe->slot.setName(newName);
+          safe->slot.setNameManual(newName);
+          if (newName.trim().isEmpty())
+            safe->slot.refreshAutoNameIfSoleInstrument();
           if (safe->onRename) {
             safe->onRename();
           }

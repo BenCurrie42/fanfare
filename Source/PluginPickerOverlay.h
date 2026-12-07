@@ -59,7 +59,7 @@ public:
         searchBox.setTextToShowWhenEmpty("Type to search instruments, effects, or manufacturer...",
                                          ThemeManager::getInstance().active().textFaint);
         searchBox.onTextChange = [this] { rebuildRows(); };
-        searchBox.onReturnKey = [this] { activateRow(juce::jmax(0, listBox.getSelectedRow())); };
+        searchBox.onReturnKey = [this] { activateRow(selectedItemIndex); };
         searchBox.onEscapeKey = [this] { dismiss(); };
         addAndMakeVisible(searchBox);
 
@@ -215,46 +215,72 @@ private:
         int pluginIndex = -1;
     };
 
-    int getNumRows() override { return (int)rows.size(); }
+    static constexpr int kColGap = 10;
 
-    void paintListBoxItem(int row, juce::Graphics& g, int w, int h, bool selected) override {
-        if (row < 0 || row >= (int)rows.size()) return;
+    int getNumRows() override { return ((int)rows.size() + 1) / 2; }
+
+    void paintListBoxItem(int row, juce::Graphics& g, int w, int h, bool) override {
+        const int total = (int)rows.size();
+        const int leftPos = row * 2;
+        if (leftPos < 0 || leftPos >= total) return;
+
+        const int colW = (w - kColGap) / 2;
+        paintPickerCell(g, 0, colW, h, leftPos);
+
+        const int rightPos = leftPos + 1;
+        if (rightPos < total) {
+            const auto& t = ThemeManager::getInstance().active();
+            g.setColour(t.hairline.withAlpha(0.35f));
+            g.drawVerticalLine(colW + kColGap / 2, 3.0f, (float)(h - 3));
+            paintPickerCell(g, colW + kColGap, w - (colW + kColGap), h, rightPos);
+        }
+    }
+
+    void paintPickerCell(juce::Graphics& g, int cellX, int cellW, int h, int pos) {
         const auto& t = ThemeManager::getInstance().active();
-        const auto& r = rows[(size_t)row];
+        const auto& r = rows[(size_t)pos];
+        const bool isSel = (pos == selectedItemIndex);
 
-        if (selected) {
+        if (isSel) {
             g.setColour(t.accent.withAlpha(0.16f));
-            g.fillRect(0, 0, w, h);
+            g.fillRect(cellX, 0, cellW, h);
             g.setColour(t.accent);
-            g.fillRect(0, 3, 2, h - 6);
+            g.fillRect(cellX, 3, 2, h - 6);
         }
 
-        const int tagW = 56;
-        const juce::Rectangle<int> tagRect(w - tagW - 8, (h - 16) / 2, tagW, 16);
+        const int tagW = 54;
+        const juce::Rectangle<int> tagRect(cellX + cellW - tagW - 6, (h - 16) / 2, tagW, 16);
         g.setColour(r.isBuiltIn ? t.accent.withAlpha(0.18f) : t.panelAlt);
         g.fillRoundedRectangle(tagRect.toFloat(), 3.0f);
         g.setColour(r.isBuiltIn ? t.accent : t.textDim);
-        g.setFont(BoutiqueLookAndFeel::monoFont(9.5f, r.isBuiltIn));
+        g.setFont(BoutiqueLookAndFeel::monoFont(9.0f, r.isBuiltIn));
         g.drawText(r.tag, tagRect, juce::Justification::centred, false);
 
-        const int subW = juce::jmin(140, w / 4);
-        const juce::Rectangle<int> subRect(tagRect.getX() - subW - 8, 0, subW, h);
+        const int subW = juce::jmin(110, cellW / 4);
+        const juce::Rectangle<int> subRect(tagRect.getX() - subW - 6, 0, subW, h);
         g.setColour(t.textDim);
-        g.setFont(BoutiqueLookAndFeel::uiFont(11.0f, false));
+        g.setFont(BoutiqueLookAndFeel::uiFont(10.5f, false));
         g.drawFittedText(r.subtitle, subRect, juce::Justification::centredRight, 1, 0.85f);
 
-        const int titleX = 10;
-        const int titleW = juce::jmax(40, subRect.getX() - titleX - 8);
+        const int titleX = cellX + 8;
+        const int titleW = juce::jmax(40, subRect.getX() - titleX - 6);
         g.setColour(t.text);
-        g.setFont(BoutiqueLookAndFeel::uiFont(12.5f, r.isBuiltIn));
+        g.setFont(BoutiqueLookAndFeel::uiFont(12.0f, r.isBuiltIn));
         g.drawFittedText(r.title, titleX, 0, titleW, h, juce::Justification::centredLeft, 1, 0.85f);
 
         g.setColour(t.hairline.withAlpha(0.45f));
-        g.drawHorizontalLine(h - 1, 6.0f, (float)(w - 6));
+        g.drawHorizontalLine(h - 1, (float)(cellX + 6), (float)(cellX + cellW - 6));
     }
 
-    void listBoxItemClicked(int row, const juce::MouseEvent&) override {
-        activateRow(row);
+    void listBoxItemClicked(int row, const juce::MouseEvent& e) override {
+        const int total = (int)rows.size();
+        const int contentW = juce::jmax(1, listBox.getVisibleContentWidth());
+        const int colW = (contentW - kColGap) / 2;
+        const int col = (e.x >= colW + kColGap / 2) ? 1 : 0;
+        const int pos = row * 2 + col;
+        if (pos < 0 || pos >= total) return;
+        selectedItemIndex = pos;
+        activateRow(pos);
     }
 
     void activateRow(int row) {
@@ -347,6 +373,7 @@ private:
             }
         }
 
+        selectedItemIndex = rows.empty() ? -1 : 0;
         listBox.updateContent();
         if (!rows.empty())
             listBox.selectRow(0);
@@ -377,8 +404,8 @@ private:
     }
 
     juce::Rectangle<int> cardBounds() const {
-        const int w = juce::jmin(620, juce::jmax(440, getWidth() - 48));
-        const int h = juce::jmin(540, juce::jmax(340, getHeight() - 48));
+        const int w = juce::jmin(880, juce::jmax(460, getWidth() - 48));
+        const int h = juce::jmin(580, juce::jmax(340, getHeight() - 48));
         return getLocalBounds().withSizeKeepingCentre(w, h);
     }
 
@@ -402,6 +429,7 @@ private:
 
     Tab activeTab = Tab::All;
     std::vector<RowItem> rows;
+    int selectedItemIndex = 0;
 
     juce::TextButton closeBtn, clearSlotBtn;
     juce::TextEditor searchBox;

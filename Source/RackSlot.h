@@ -1550,6 +1550,51 @@ public:
     juce::SpinLock::ScopedLockType sl(nameLock);
     slotName = newName;
   }
+  void setNameManual(const juce::String &newName) {
+    const juce::String trimmed = newName.trim();
+    {
+      juce::SpinLock::ScopedLockType sl(nameLock);
+      slotName = trimmed;
+    }
+    nameIsAuto.store(trimmed.isEmpty(), std::memory_order_relaxed);
+  }
+  void setNameAuto(bool v) noexcept { nameIsAuto.store(v, std::memory_order_relaxed); }
+  bool isNameAuto() const noexcept { return nameIsAuto.load(std::memory_order_relaxed); }
+
+  juce::String getChainLayerShortName(int chainIndex) const {
+    if (chainIndex >= 0 && chainIndex < 3) {
+      if (chainIsSynth[chainIndex].load()) return "Hairspray";
+      if (chainIsFm[chainIndex].load())    return "Poloshirt FM";
+      if (chainIsB3[chainIndex].load())    return "Doo-B Organ";
+      if (chainIsEp[chainIndex].load())    return "HotelBar EP";
+    }
+    if (chainIndex >= 0 && chainIndex < kMaxChainSlots && chainIsPedalboard[chainIndex].load())
+      return "Pedalboard";
+    juce::SpinLock::ScopedLockType pcl(pluginLock);
+    if (chainIndex >= 0 && chainIndex < (int)pluginChain.size()) {
+      if (const auto *p = pluginChain[chainIndex].get())
+        return p->getName();
+    }
+    return {};
+  }
+
+  void refreshAutoNameIfSoleInstrument(const juce::String &fallbackSlotName = {}) {
+    if (!nameIsAuto.load(std::memory_order_relaxed))
+      return;
+    int activeCount = 0;
+    juce::String soleName;
+    for (int c = 0; c < kMaxChainSlots; ++c) {
+      const juce::String n = getChainLayerShortName(c);
+      if (n.isNotEmpty()) {
+        ++activeCount;
+        soleName = n;
+      }
+    }
+    if (activeCount == 1)
+      setName(soleName);
+    else if (activeCount == 0 && fallbackSlotName.isNotEmpty())
+      setName(fallbackSlotName);
+  }
 
   // Channel icon type (for visual identification)
   void setIconIndex(int index) { iconIndex = index; }
@@ -2524,6 +2569,7 @@ public:
 private:
   mutable juce::SpinLock nameLock;
   juce::String slotName;
+  std::atomic<bool> nameIsAuto{true};
   int iconIndex = 0; // ChannelIcon cast to int for persistence
   juce::Colour channelColor{0xff2a2a2a}; // Default zebra color (even slots)
   std::vector<std::unique_ptr<juce::AudioPluginInstance>> pluginChain;
