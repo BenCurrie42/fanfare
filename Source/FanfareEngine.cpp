@@ -1506,8 +1506,9 @@ void FanfareEngine::applyRig(const juce::var &rig)
 
         const juce::String loadedName = v.getProperty("name", "Slot").toString();
         s->setName(loadedName);
-        if (v.hasProperty("nameIsAuto")) {
-          s->setNameAuto((bool)v.getProperty("nameIsAuto"));
+        auto *vObj = v.getDynamicObject();
+        if (vObj != nullptr && vObj->hasProperty("nameIsAuto")) {
+          s->setNameAuto((bool)vObj->getProperty("nameIsAuto"));
         } else {
           const bool looksDefault = loadedName.startsWith("Slot ") || loadedName == "Slot" ||
                                     loadedName.startsWith("Aux ") ||

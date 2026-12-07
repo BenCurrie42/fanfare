@@ -695,14 +695,12 @@ void MainComponent::setupSlotComponents() {
           comp->setCollapsed(false);
           resized();
         }
-        slot->refreshAutoNameIfSoleInstrument("Slot " + juce::String(i + 1));
-      comp->repaint();
+        comp->repaint();
       } else if (!slot->isChainSlotSynth(targetChain) &&
                  !slot->getPluginInstance(targetChain) &&
                  !slot->isChainSlotMidiOut(targetChain)) {
         slot->setChainSlotSynth(targetChain, true);
-        slot->refreshAutoNameIfSoleInstrument("Slot " + juce::String(i + 1));
-      comp->repaint();
+        comp->repaint();
       }
       synthOverlay.reset(new FanfareSynthComponent(
           *slot,
@@ -760,8 +758,7 @@ void MainComponent::setupSlotComponents() {
           comp->setCollapsed(false);
           resized();
         }
-        slot->refreshAutoNameIfSoleInstrument("Slot " + juce::String(i + 1));
-      comp->repaint();
+        comp->repaint();
       }
       fmOverlay.reset(new FmSynthComponent(
           *slot,
@@ -819,8 +816,7 @@ void MainComponent::setupSlotComponents() {
           comp->setCollapsed(false);
           resized();
         }
-        slot->refreshAutoNameIfSoleInstrument("Slot " + juce::String(i + 1));
-      comp->repaint();
+        comp->repaint();
       }
       b3Overlay.reset(new B3OrganComponent(
           *slot,
@@ -879,8 +875,7 @@ void MainComponent::setupSlotComponents() {
           comp->setCollapsed(false);
           resized();
         }
-        slot->refreshAutoNameIfSoleInstrument("Slot " + juce::String(i + 1));
-      comp->repaint();
+        comp->repaint();
       }
       epOverlay.reset(new EpPianoComponent(
           *slot,
@@ -1160,8 +1155,7 @@ void MainComponent::setupSlotComponents() {
             if (i >= 0 && i < safeThis->rackSlotComponents.size()) {
               auto *comp = safeThis->rackSlotComponents[i];
               if (comp != nullptr)
-                slot->refreshAutoNameIfSoleInstrument("Slot " + juce::String(i + 1));
-      comp->repaint();
+                comp->repaint();
             }
             safeThis->resized();
             safeThis->repaint();
