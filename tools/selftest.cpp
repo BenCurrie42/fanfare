@@ -206,14 +206,17 @@ void runDefectRegressionTests(CheckFn&& check) {
 
     {
         using Action = SetupMidiTriggers::BackingAction;
-        const auto playKey = SetupMidiTriggers::backingTriggerKey(3, Action::playPause);
-        const auto stopKey = SetupMidiTriggers::backingTriggerKey(3, Action::fadeStop);
+        const auto playKey = SetupMidiTriggers::backingTriggerKey(1, Action::playPause);
+        const auto stopKey = SetupMidiTriggers::backingTriggerKey(1, Action::fadeStop);
         const auto play = SetupMidiTriggers::parseBackingTrigger(playKey);
         const auto stop = SetupMidiTriggers::parseBackingTrigger(stopKey);
-        check(play && stop && play->slotIndex == 3 && stop->slotIndex == 3 &&
+        check(play && stop && play->slotIndex == 1 && stop->slotIndex == 1 &&
                   play->action == Action::playPause && stop->action == Action::fadeStop &&
                   !SetupMidiTriggers::parseBackingTrigger(playKey + ".json"),
-              "Backing Track MIDI: Play/Pause and Fade Stop target the same strip independently");
+              "Backing Track MIDI: Strip 1 supports independent Play/Pause and Fade Stop bindings");
+        check(!SetupMidiTriggers::parseBackingTrigger(
+                  SetupMidiTriggers::backingTriggerKey(0, Action::playPause)),
+              "Backing Track MIDI: the Monitor In slot is excluded");
     }
 
     // Defect 4: MP3 ListenerList supports auto-unbypass and external listeners simultaneously

@@ -45,6 +45,7 @@ public:
                 continue;
             const auto suffix = key.substring(prefix.length());
             const auto slotIndex = suffix.getIntValue();
+            // Slot 0 is reserved for Monitor In. Strip 1 starts at slot 1.
             if (suffix.containsOnly("0123456789") && slotIndex > 0 &&
                 slotIndex < FanfareConstants::kNumSlots)
                 return BackingTrigger{slotIndex, action};
