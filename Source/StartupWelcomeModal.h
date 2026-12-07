@@ -500,6 +500,8 @@ private:
     void paintWhatsNew(juce::Graphics& g, juce::Rectangle<int> area, const Theme& t) const {
         struct Bullet { const char* title; const char* detail; };
         static constexpr Bullet kItems[] = {
+            {"Per-Strip MIDI Routing, Built-In Synth Learn & On-Load MIDI Out (v1.88)",
+             "Per-strip multi-select MIDI input device routing (for multi-keyboard rigs), right-click MIDI Learn across all 4 built-in synths (incl. B3 drawbars, saved per preset/strip/song, with live UI knob sync), On-Load outgoing MIDI (PC/CC/SysEx) per song & scene, 2-column Plugin Manager & Instrument/FX Picker, smarter sole-instrument strip auto-naming, AUDIO IN/OUT/MIDI IN Channel Setup order, instant-paint loading overlays, and Pass All CC auto-retaining moved CCs on close."},
             {"HALion 7 Fix, B3 Leslie 122/147/760 & VST Pass-All CC Bar (v1.86)",
              "HALion 7 now loads & runs reliably (enable-all-outputs bus contract, persistent plugin_desc_cache.xml, Steinberg pinDll skip); B3 upgrades (big black Fast/Slow rocker, Leslie 122/147/760 + Open/Closed internal cabinet resonance, opt-in programmable inverted C1-B1 registration keys saved per preset, retuned vibe coda); slim collapsible VST window Pass All CC bar (CC 1 & 64 pass by default, auto-off on close); plus macOS Click MIDI Learn + Follow CC (#8), Analog Lab V message-thread (#7), and macOS Bluetooth MIDI (#5) — thanks to scottanious!"},
             {"Backing Track Engine, MIDI Clock/Feedback, PDF Charts & Onboarding (v1.85)",
@@ -508,8 +510,6 @@ private:
              "Fixed wedge-recovery & Web API timeout UAF, Plugin Mirror restart, off-lock NAM/Cab IR loading, sample-accurate Poly/FM timing, LushReverb NaN guard, save-history order, and security/docs updates."},
             {"MIDI Learn Overhaul, Live Mode & Stage Polish (v1.83)",
              "Modeless CC Assignment window, Learn Ch filter, LAST CC, lock-free fader/mute/swap CC, Live Mode (Ctrl+L), single-instance focus, Stage Companion WS push & Click FOH fallback (thanks to arinaitwedavi-art)."},
-            {"Plugin Manager, Searchable Picker, LV2 & Synth Polish (v1.82)",
-             "Custom VST3/LV2 scan folders, enable/disable plugins, searchable picker with manufacturer filter, native LV2 hosting, built-in synth Minimize & Opacity, and 32-voice Poloshirt FM (ideas by maarthome)."},
         };
 
         int y = area.getY();
