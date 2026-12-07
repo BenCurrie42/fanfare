@@ -2209,6 +2209,14 @@ public:
     }
     PlayerMode getPlayerMode() const { return playerMode.load(std::memory_order_relaxed); }
 
+    bool hasBackingTrackForMidi() const {
+        return getPlayerMode() == PlayerMode::BackingTrack && isDeckLoaded(0);
+    }
+
+    bool isBackingTrackFadePending() const {
+        return isFadingOutToPause() || pauseFadeCompletePending.load(std::memory_order_acquire);
+    }
+
     void setSplitRouting(SplitRouting r) {
         splitRouting.store(r, std::memory_order_relaxed);
         notifyTrackChanged();

@@ -1456,7 +1456,7 @@ void MainComponent::showClickPopover() {
         Fanfare::MidiLearnBus::Target target;
         target.label = "IEM Click Start/Stop";
         target.targetId = SetupMidiTriggers::kClickToggleKey;
-        target.minimumValue = SetupMidiTriggers::kClickPressValue;
+        target.minimumValue = SetupMidiTriggers::kCcPressValue;
         Fanfare::MidiLearnBus::getInstance().arm(
             std::move(target), this, [safeThis, attempt](int cc, int channel) {
               if (safeThis == nullptr || !safeThis->learningMidi ||

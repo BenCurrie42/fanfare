@@ -204,6 +204,21 @@ void runDefectRegressionTests(CheckFn&& check) {
               "D3: arpeggiator defaults match FanfareConstants::kDefaultArp* everywhere");
     }
 
+    {
+        using Action = SetupMidiTriggers::BackingAction;
+        const auto playKey = SetupMidiTriggers::backingTriggerKey(1, Action::playPause);
+        const auto stopKey = SetupMidiTriggers::backingTriggerKey(1, Action::fadeStop);
+        const auto play = SetupMidiTriggers::parseBackingTrigger(playKey);
+        const auto stop = SetupMidiTriggers::parseBackingTrigger(stopKey);
+        check(play && stop && play->slotIndex == 1 && stop->slotIndex == 1 &&
+                  play->action == Action::playPause && stop->action == Action::fadeStop &&
+                  !SetupMidiTriggers::parseBackingTrigger(playKey + ".json"),
+              "Backing Track MIDI: Strip 1 supports independent Play/Pause and Fade Stop bindings");
+        check(!SetupMidiTriggers::parseBackingTrigger(
+                  SetupMidiTriggers::backingTriggerKey(0, Action::playPause)),
+              "Backing Track MIDI: the Monitor In slot is excluded");
+    }
+
     // Defect 4: MP3 ListenerList supports auto-unbypass and external listeners simultaneously
     {
         struct CountingMp3Listener : Mp3PlayerProcessor::Listener {
@@ -1052,19 +1067,19 @@ int runSelftestBody(int argc, char** argv, std::atomic<bool>& run) {
 
     if (juce::String(argv[1]) == "--unit") {
         auto& triggers = SetupMidiTriggers::getInstance();
-        using ClickCcEdge = SetupMidiTriggers::ClickCcEdge;
-        check(triggers.trackClickCcEdge(104, 0, 3) == ClickCcEdge::none &&
-                  triggers.trackClickCcEdge(104, 64, 3) == ClickCcEdge::press,
+        using CcEdge = SetupMidiTriggers::CcEdge;
+        check(triggers.trackCcEdge(104, 0, 3) == CcEdge::none &&
+                  triggers.trackCcEdge(104, 64, 3) == CcEdge::press,
               "Click MIDI: a CC press is detected at the activation threshold");
-        check(triggers.trackClickCcEdge(104, 127, 3) == ClickCcEdge::none &&
-                  triggers.trackClickCcEdge(104, 63, 3) == ClickCcEdge::none &&
-                  triggers.trackClickCcEdge(104, 65, 3) == ClickCcEdge::none,
+        check(triggers.trackCcEdge(104, 127, 3) == CcEdge::none &&
+                  triggers.trackCcEdge(104, 63, 3) == CcEdge::none &&
+                  triggers.trackCcEdge(104, 65, 3) == CcEdge::none,
               "Click MIDI: a held slider and jitter around the threshold don't retrigger");
-        check(triggers.trackClickCcEdge(104, 0, 4) == ClickCcEdge::none &&
-                  triggers.trackClickCcEdge(104, 127, 3) == ClickCcEdge::none &&
-                  triggers.trackClickCcEdge(104, 48, 3) == ClickCcEdge::release &&
-                  triggers.trackClickCcEdge(104, 0, 3) == ClickCcEdge::none &&
-                  triggers.trackClickCcEdge(104, 127, 3) == ClickCcEdge::press,
+        check(triggers.trackCcEdge(104, 0, 4) == CcEdge::none &&
+                  triggers.trackCcEdge(104, 127, 3) == CcEdge::none &&
+                  triggers.trackCcEdge(104, 48, 3) == CcEdge::release &&
+                  triggers.trackCcEdge(104, 0, 3) == CcEdge::none &&
+                  triggers.trackCcEdge(104, 127, 3) == CcEdge::press,
               "Click MIDI: only releasing the same CC on the same channel rearms it");
         runDefectRegressionTests(check);
         runOfflineRenderTest(check);

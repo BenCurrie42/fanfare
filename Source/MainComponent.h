@@ -628,9 +628,9 @@ private:
       midiMonitorPanel->addMidiMessage(msg);
     }
 
-    auto clickCcEdge = SetupMidiTriggers::ClickCcEdge::none;
+    auto ccEdge = SetupMidiTriggers::CcEdge::none;
     if (msg.isController())
-      clickCcEdge = SetupMidiTriggers::getInstance().trackClickCcEdge(
+      ccEdge = SetupMidiTriggers::getInstance().trackCcEdge(
           msg.getControllerNumber(), msg.getControllerValue(), msg.getChannel());
 
     // Intercept for Library MIDI Trigger Learning
@@ -759,8 +759,8 @@ private:
       auto clickTrigger = triggers.getTrigger(SetupMidiTriggers::kClickToggleKey);
       if (!clickTrigger.isProgramChange && clickTrigger.number == ccNum &&
           (clickTrigger.channel == 0 || clickTrigger.channel == channel)) {
-        const bool isPress = clickCcEdge == SetupMidiTriggers::ClickCcEdge::press;
-        const bool isRelease = clickCcEdge == SetupMidiTriggers::ClickCcEdge::release;
+        const bool isPress = ccEdge == SetupMidiTriggers::CcEdge::press;
+        const bool isRelease = ccEdge == SetupMidiTriggers::CcEdge::release;
         const bool follow = clickTrigger.followCcValue;
         if (isPress || (follow && isRelease)) {
           juce::Component::SafePointer<MainComponent> safeThis(this);
@@ -773,12 +773,31 @@ private:
               safeThis->toggleIemClickTrack();
           });
         }
-        if (follow || value >= SetupMidiTriggers::kClickPressValue)
+        if (follow || value >= SetupMidiTriggers::kCcPressValue)
           return;
       }
-      auto setupFile = value > 64 ? triggers.findSetupForTrigger(false, ccNum, channel)
-                                  : juce::String{};
-      if (setupFile.isNotEmpty() && setupFile != SetupMidiTriggers::kClickToggleKey) {
+      const auto setupFile = triggers.findSetupForTrigger(false, ccNum, channel);
+      if (auto binding = SetupMidiTriggers::parseBackingTrigger(setupFile)) {
+        if (binding->slotIndex < engine.getNumSlots() &&
+            engine.getSlot(binding->slotIndex)->getMp3Player().hasBackingTrackForMidi()) {
+          if (ccEdge == SetupMidiTriggers::CcEdge::press) {
+            juce::Component::SafePointer<MainComponent> safeThis(this);
+            juce::MessageManager::callAsync([safeThis, binding = *binding]() {
+              if (safeThis == nullptr)
+                return;
+              auto &player = safeThis->engine.getSlot(binding.slotIndex)->getMp3Player();
+              if (!player.hasBackingTrackForMidi() || player.isBackingTrackFadePending())
+                return;
+              if (binding.action == SetupMidiTriggers::BackingAction::fadeStop)
+                player.stopWithFadeOut();
+              else
+                player.togglePlayPause();
+            });
+          }
+          return;
+        }
+      } else if (value > 64 && setupFile.isNotEmpty() &&
+                 setupFile != SetupMidiTriggers::kClickToggleKey) {
         juce::Component::SafePointer<MainComponent> safeThis(this);
         if (setupFile == SetupMidiTriggers::kPdfNextPageKey) {
           juce::MessageManager::callAsync([safeThis]() {

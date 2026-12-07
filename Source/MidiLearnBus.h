@@ -82,6 +82,11 @@ public:
         return isArmedFlag.load();
     }
 
+    bool isArmedForOwner(const juce::Component* owner) const {
+        juce::SpinLock::ScopedLockType lock(learnLock);
+        return isArmedFlag.load() && currentOwner == owner;
+    }
+
     juce::String armedLabel() const {
         juce::SpinLock::ScopedLockType lock(learnLock);
         if (!isArmedFlag.load())
