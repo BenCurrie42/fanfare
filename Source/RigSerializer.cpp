@@ -15,6 +15,7 @@ bool isKnownSongKey(const juce::Identifier& id) {
         "currentSceneIndex", "notes",             "activeNoteTabIndex",
         "noteFontSize",    "noteIsMonospace",     "freshBuild",
         "onLoadMidi",
+        "clickBpm",        "clickBeatsPerBar",
     };
     for (const auto& k : known)
         if (id == k)
@@ -158,6 +159,34 @@ juce::String RigSerializer::serializeSong(const Song& song) {
     return juce::JSON::toString(songToVar(song));
 }
 
+SongClickSettings RigSerializer::readSongClickSettings(const juce::var& rig) {
+    SongClickSettings click;
+    const auto isNumeric = [](const juce::var& value) {
+        return value.isInt() || value.isInt64() || value.isDouble();
+    };
+    const auto tempo = rig.getProperty("clickBpm", {});
+    if (isNumeric(tempo)) {
+        const double bpm = tempo;
+        if (bpm >= 30.0 && bpm <= 260.0)
+            click.bpm = bpm;
+    }
+    const auto signature = rig.getProperty("clickBeatsPerBar", {});
+    if (isNumeric(signature)) {
+        const double beats = signature;
+        if (beats == 2 || beats == 3 || beats == 4 || beats == 6)
+            click.beatsPerBar = static_cast<int>(beats);
+    }
+    return click;
+}
+
+void RigSerializer::writeSongClickSettings(juce::DynamicObject& rig,
+                                           const SongClickSettings& click) {
+    if (click.bpm)
+        rig.setProperty("clickBpm", *click.bpm);
+    if (click.beatsPerBar)
+        rig.setProperty("clickBeatsPerBar", *click.beatsPerBar);
+}
+
 bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
     if (!rig.isObject())
         return false;
@@ -182,6 +211,7 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
                                           FanfareConstants::kDefaultIemOutputOffset);
     out.defaultMidiChannel = rig.getProperty("defaultMidiChannel",
                                              FanfareConstants::kDefaultMidiChannel);
+    out.click = readSongClickSettings(rig);
 
     auto readPluginState = [](const juce::var& v) {
         PluginState ps;
@@ -448,6 +478,7 @@ juce::var RigSerializer::songToVar(const Song& song) {
     rig->setProperty("fohOutputOffset", song.fohOutputOffset);
     rig->setProperty("iemOutputOffset", song.iemOutputOffset);
     rig->setProperty("defaultMidiChannel", song.defaultMidiChannel);
+    writeSongClickSettings(*rig, song.click);
 
     auto writePluginState = [](const PluginState& ps) {
         auto* o = new juce::DynamicObject();

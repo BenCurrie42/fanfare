@@ -1360,12 +1360,13 @@ void MainComponent::showClickPopover() {
 
       bpmLbl.setFont(BoutiqueLookAndFeel::condensedFont(11.0f, 0.04f));
       addAndMakeVisible(bpmLbl);
-      bpmSlider.setRange(40.0, 240.0, 1.0);
-      bpmSlider.setValue(clk.getBpm(), juce::dontSendNotification);
+      bpmSlider.setRange(30.0, 260.0, 1.0);
+      bpmSlider.setValue(eng.getSongClickBpm(), juce::dontSendNotification);
+      bpmSlider.setTooltip("Song tempo. External MIDI clock can override the live tempo.");
       bpmSlider.setSliderStyle(juce::Slider::LinearHorizontal);
       bpmSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 48, 22);
       bpmSlider.onValueChange = [this] {
-        eng.setMasterBpm(bpmSlider.getValue());
+        eng.setSongClickBpm(bpmSlider.getValue());
       };
       addAndMakeVisible(bpmSlider);
 
@@ -1532,7 +1533,12 @@ void MainComponent::showClickPopover() {
       Fanfare::MidiLearnBus::getInstance().disarmIfOwner(this);
     }
 
-    void timerCallback() override { syncButton(); }
+    void timerCallback() override {
+      syncButton();
+      if (!bpmSlider.isMouseButtonDown())
+        bpmSlider.setValue(eng.getSongClickBpm(), juce::dontSendNotification);
+      sigCombo.setSelectedId(clk.getBeatsPerBar(), juce::dontSendNotification);
+    }
 
     void syncMidiBinding() {
       const auto t = SetupMidiTriggers::getInstance().getTrigger(

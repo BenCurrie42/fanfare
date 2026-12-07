@@ -1862,7 +1862,7 @@ void MainComponent::resized() {
   sh.removeFromRight(20); // keep-clear gap around PANIC
   clockLabel.setBounds(sh.removeFromRight(92).reduced(0, 7));
   sh.removeFromRight(6);
-  clickBtn.setBounds(sh.removeFromRight(68).reduced(0, 7));
+  clickBtn.setBounds(sh.removeFromRight(84).reduced(0, 7));
   if (updateBadgeBtn.isVisible()) {
     sh.removeFromRight(6);
     updateBadgeBtn.setBounds(sh.removeFromRight(104).reduced(0, 7));
@@ -2387,6 +2387,20 @@ void MainComponent::reportAudioJitter() {
            " (worst callback " + juce::String(maxDuration, 2) + " ms)");
 }
 
+void MainComponent::syncClickButton() {
+  const auto &click = engine.getClickTrack();
+  const bool on = click.isEnabled();
+  const auto bpm = juce::roundToInt(on ? click.getBpm() : engine.getSongClickBpm());
+  const auto text = "CLICK (" + juce::String(bpm) + ")";
+  if (clickBtn.getButtonText() != text)
+    clickBtn.setButtonText(text);
+  if (clickBtn.getToggleState() != on) {
+    clickBtn.setToggleState(on, juce::dontSendNotification);
+    Fanfare::setButtonRole(clickBtn, on ? Fanfare::ButtonRole::Iem
+                                        : Fanfare::ButtonRole::Standard);
+  }
+}
+
 void MainComponent::timerCallback() {
 #ifdef _WIN32
   if (const int mmcssCode =
@@ -2581,17 +2595,7 @@ void MainComponent::timerCallback() {
   engine.syncMidiFeedback();
 
   // Sync IEM Click button state (auto-clears when a Count-In finishes)
-  const bool clkOn = engine.getClickTrack().isEnabled();
-  const juce::String clkText =
-      clkOn ? ("CLK " + juce::String(juce::roundToInt(engine.getClickTrack().getBpm())))
-            : "CLICK";
-  if (clickBtn.getButtonText() != clkText)
-    clickBtn.setButtonText(clkText);
-  if (clickBtn.getToggleState() != clkOn) {
-    clickBtn.setToggleState(clkOn, juce::dontSendNotification);
-    Fanfare::setButtonRole(clickBtn, clkOn ? Fanfare::ButtonRole::Iem
-                                           : Fanfare::ButtonRole::Standard);
-  }
+  syncClickButton();
 
   // Sync Master FX buttons
   for (int i = 0; i < 3; ++i) {

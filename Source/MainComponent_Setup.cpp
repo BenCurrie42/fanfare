@@ -1545,7 +1545,7 @@ void MainComponent::setupHeaderButtons() {
   // IEM-only Click / Count-In button in header
   Fanfare::BackupKeyboardMap::getInstance().load();
   addAndMakeVisible(clickBtn);
-  Fanfare::setButtonRole(clickBtn, Fanfare::ButtonRole::Standard);
+  syncClickButton();
   clickBtn.setTooltip(
       "IEM-Only Click / Count-In (never sent to FOH). Left-click: Start/Stop | Right-click or Shift-click: Settings & MIDI Learn");
   clickBtn.onClick = [this] { toggleIemClickTrack(); };
