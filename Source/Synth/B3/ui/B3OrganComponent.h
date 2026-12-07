@@ -584,6 +584,7 @@ public:
   }
 
   std::function<void()> onAnyChanged;
+  std::function<void(int)> onRightClickDrawbar;
   bool isUserDragging() const noexcept { return activeCol >= 0; }
 
   void paint(juce::Graphics &g) override {
@@ -784,7 +785,13 @@ public:
   }
 
   void mouseDown(const juce::MouseEvent &e) override {
-    activeCol = colFromX(e.position.x);
+    const int col = colFromX(e.position.x);
+    if (e.mods.isPopupMenu()) {
+      if (col >= 0 && col < 9 && onRightClickDrawbar)
+        onRightClickDrawbar(col);
+      return;
+    }
+    activeCol = col;
     applyDragAt(e.position, e.mods.isShiftDown());
   }
 
@@ -1866,6 +1873,44 @@ public:
 
     // ---- Drawbars ----
     drawbarStrip.onAnyChanged = [this] { refreshRegistrationBadge(); };
+    drawbarStrip.onRightClickDrawbar = [this](int col) {
+      static constexpr const char *kFootages[9] = {
+          "16'", "5 1/3'", "8'", "4'", "2 2/3'", "2'", "1 3/5'", "1 1/3'", "1'"};
+      if (col < 0 || col >= 9)
+        return;
+      const juce::String pid = "drawbar" + juce::String(col);
+      const juce::String lbl = juce::String("Drawbar ") + kFootages[col];
+      const int curCc = proc.getCCForParam(pid);
+      const bool armedHere =
+          Fanfare::MidiLearnBus::getInstance().isArmed() &&
+          learnHelper.getArmedParamId() == pid;
+
+      juce::PopupMenu menu;
+      menu.addItem(1, armedHere
+                          ? "Cancel MIDI Learn"
+                          : (curCc >= 0 ? ("Re-learn MIDI CC (CC " + juce::String(curCc) + ")...")
+                                        : ("MIDI Learn: " + lbl + "...")));
+      menu.addItem(2, "Clear MIDI CC" + (curCc >= 0 ? (" (CC " + juce::String(curCc) + ")") : ""),
+                   curCc >= 0);
+      menu.addSeparator();
+      menu.addItem(99, "Saved with synth preset, strip & song", false);
+
+      juce::Component::SafePointer<B3OrganComponent> safeThis(this);
+      menu.showMenuAsync(
+          juce::PopupMenu::Options().withTargetComponent(&drawbarStrip),
+          [safeThis, pid, lbl, armedHere](int res) {
+            if (safeThis == nullptr)
+              return;
+            if (res == 1) {
+              if (armedHere)
+                Fanfare::MidiLearnBus::getInstance().disarmIfOwner(safeThis.getComponent());
+              else
+                safeThis->learnHelper.armControl(pid, lbl);
+            } else if (res == 2) {
+              safeThis->proc.setCCForParam(pid, -1);
+            }
+          });
+    };
     addAndMakeVisible(drawbarStrip);
 
     // ---- Percussion & Scanner ----
@@ -2810,17 +2855,37 @@ private:
   void timerCallback() override {
     refreshRegistrationBadge();
 
-    // Sync hardware MIDI CCs (drawbars, swell, volume, mod wheel -> Leslie) to UI
-    if (!swellSlider.isMouseButtonDown()) {
-      const float sw = proc.swell.load(std::memory_order_relaxed);
-      if (std::abs((float)swellSlider.getValue() - sw) > 0.005f)
-        swellSlider.setValue(sw, juce::dontSendNotification);
-    }
-    if (!volKnob.isMouseButtonDown()) {
-      const float vo = (float)valueToCentered(proc.volume.load(std::memory_order_relaxed), kVolC, 1.0);
-      if (std::abs((float)volKnob.getValue() - vo) > 0.005f)
-        volKnob.setValue(vo, juce::dontSendNotification);
-    }
+    // Sync hardware MIDI CCs (drawbars, swell, volume, mod wheel -> Leslie,
+    // and all MIDI-learned knobs/sliders/toggles) to the UI without fighting
+    // whichever control the user is actively dragging.
+    auto syncSlider = [](juce::Slider &s, double target) {
+      if (!s.isMouseButtonDown() && std::abs(s.getValue() - target) > 0.004)
+        s.setValue(target, juce::dontSendNotification);
+    };
+    syncSlider(swellSlider, proc.swell.load(std::memory_order_relaxed));
+    syncSlider(volKnob, valueToCentered(proc.volume.load(std::memory_order_relaxed), kVolC, 1.0));
+    syncSlider(driveKnob, valueToCentered(proc.drive.load(std::memory_order_relaxed), kDriveC, kDriveMax));
+    syncSlider(toneKnob, valueToCentered(proc.tone.load(std::memory_order_relaxed), kToneC, 1.0));
+    syncSlider(clickKnob, valueToCentered(proc.clickDepth.load(std::memory_order_relaxed), kClickC, 1.0));
+    syncSlider(leakKnob, valueToCentered(proc.leakage.load(std::memory_order_relaxed), kLeakC, kLeakMax));
+    syncSlider(scannerDepthSlider, proc.scannerDepth.load(std::memory_order_relaxed));
+    syncSlider(roomMixSlider, valueToCentered(proc.roomMix.load(std::memory_order_relaxed), kRoomC, 1.0));
+    syncSlider(micSpreadSlider, valueToCentered(proc.micSpread.load(std::memory_order_relaxed), kSpreadC, 1.0));
+    syncSlider(leslieChorusSlider, valueToCentered(proc.leslieChorus.load(std::memory_order_relaxed), kChorusC, 1.0));
+    syncSlider(leslieWarmthSlider, valueToCentered(proc.leslieWarmth.load(std::memory_order_relaxed), kWarmC, 1.0));
+    syncSlider(eqLowKnob, proc.eqLowDb.load(std::memory_order_relaxed));
+    syncSlider(eqMidKnob, proc.eqMidDb.load(std::memory_order_relaxed));
+    syncSlider(eqHighKnob, proc.eqHighDb.load(std::memory_order_relaxed));
+    syncSlider(compKnob, proc.compAmount.load(std::memory_order_relaxed));
+    syncSlider(revKnob, proc.reverbMix.load(std::memory_order_relaxed));
+    syncSlider(delayKnob, valueToCentered(proc.delayMix.load(std::memory_order_relaxed), kDelayC, kDelayMax));
+
+    const bool byp = proc.leslieBypass.load(std::memory_order_relaxed);
+    if (leslieBypassToggle.getToggleState() != byp)
+      leslieBypassToggle.setToggleState(byp, juce::dontSendNotification);
+    const bool pOn = proc.percOn.load(std::memory_order_relaxed);
+    if (percOnToggle.getToggleState() != pOn)
+      percOnToggle.setToggleState(pOn, juce::dontSendNotification);
 
     syncLeslieButtons();
     const bool armed = proc.presetKeyStoreArmed.load(std::memory_order_relaxed);

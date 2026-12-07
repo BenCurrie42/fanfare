@@ -86,8 +86,7 @@ struct OnLoadMidiAction {
       a.type = (Type)juce::jlimit(0, 2, (int)o->getProperty("type"));
       a.deviceName = o->getProperty("deviceName").toString();
       a.deviceId = o->getProperty("deviceId").toString();
-      const int storedChannel = o->hasProperty("channel") ? (int)o->getProperty("channel") : 1;
-      a.channel = juce::jlimit(1, 16, storedChannel);
+      a.channel = juce::jlimit(1, 16, o->hasProperty("channel") ? (int)o->getProperty("channel") : 1);
       a.data1 = juce::jlimit(0, 127, (int)o->getProperty("data1"));
       a.data2 = juce::jlimit(0, 127, (int)o->getProperty("data2"));
       a.sysexHex = o->getProperty("sysexHex").toString();

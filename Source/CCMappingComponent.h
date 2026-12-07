@@ -1579,4 +1579,11 @@ inline void showCCMappingWindow(juce::Component * /*parent*/, RackSlot &slot,
                                  : juce::String("CC Assignment"));
   d->setVisible(true);
   d->toFront(true);
+  juce::Component::SafePointer<CCMappingDialogWindow> safeD(d);
+  juce::Timer::callAfterDelay(60, [safeD]() {
+    if (safeD != nullptr) {
+      safeD->toFront(true);
+      safeD->grabKeyboardFocus();
+    }
+  });
 }

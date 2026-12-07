@@ -77,7 +77,7 @@ public:
       armedParamId.clear();
       learnMode = false;
       if (onStatus)
-        onStatus("Bound CC " + juce::String(cc) + " -> " + label);
+        onStatus("Bound CC " + juce::String(cc) + " -> " + label + " (saved with preset, strip & song)");
     };
     armedParamId = paramId;
     MidiLearnBus::getInstance().arm(std::move(t), &owner);
@@ -123,6 +123,8 @@ private:
     menu.addItem(1, learnText);
     menu.addItem(2, "Clear MIDI CC" + (curCc >= 0 ? (" (CC " + juce::String(curCc) + ")") : ""),
                  curCc >= 0);
+    menu.addSeparator();
+    menu.addItem(99, "Saved with synth preset, strip & song", false);
 
     const juce::String pid = hit->paramId;
     const juce::String lbl = hit->label;
