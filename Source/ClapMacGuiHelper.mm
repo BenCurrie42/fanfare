@@ -8,13 +8,16 @@
   ==============================================================================
 */
 
+#if defined(__APPLE__)
+ #import <Cocoa/Cocoa.h>
+ #import <objc/runtime.h>
+#endif
+
 #define JUCE_CORE_INCLUDE_OBJC_HELPERS 1
 #include "ClapMacGuiHelper.h"
 
 #if FANFARE_CLAP_HOSTING && JUCE_MAC
 
-#import <Cocoa/Cocoa.h>
-#import <objc/runtime.h>
 #include <juce_audio_processors/utilities/juce_NSViewComponentWithParent.h>
 
 namespace FanfareClap
