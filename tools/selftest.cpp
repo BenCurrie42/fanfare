@@ -412,20 +412,20 @@ void runDefectRegressionTests(CheckFn&& check) {
             }
         }
 
-        RackSlot mp3Slot("TestMp3");
-        mp3Slot.setBypass(true);
-        mp3Slot.getMp3Player().prepare(44100.0, 512);
+        auto mp3Slot = std::make_unique<RackSlot>("TestMp3");
+        mp3Slot->setBypass(true);
+        mp3Slot->getMp3Player().prepare(44100.0, 512);
         CountingMp3Listener listener;
-        mp3Slot.getMp3Player().addListener(&listener);
+        mp3Slot->getMp3Player().addListener(&listener);
 
-        const bool loaded = wavWritten && mp3Slot.getMp3Player().loadFileToDeck(0, tempWav, false);
-        mp3Slot.getMp3Player().play();
+        const bool loaded = wavWritten && mp3Slot->getMp3Player().loadFileToDeck(0, tempWav, false);
+        mp3Slot->getMp3Player().play();
 
-        check(loaded && !mp3Slot.isBypassed() && listener.playStartedCount >= 1,
+        check(loaded && !mp3Slot->isBypassed() && listener.playStartedCount >= 1,
               "D4: MP3 play notifies both RackSlot auto-unbypass and external listener");
 
-        mp3Slot.getMp3Player().stop();
-        mp3Slot.getMp3Player().removeListener(&listener);
+        mp3Slot->getMp3Player().stop();
+        mp3Slot->getMp3Player().removeListener(&listener);
         tempWav.deleteFile();
     }
 
@@ -582,9 +582,15 @@ void runPatchRemainTests(CheckFn&& check) {
                          outBuf.getWritePointer(2), outBuf.getWritePointer(3)};
 
     auto render = [&](juce::MidiBuffer& midi) {
-        outBuf.clear();
+        for (int ch = 0; ch < 4; ++ch)
+            juce::FloatVectorOperations::clear(outPtrs[ch], kBlockSize);
         engine.processAudio(inPtrs, 2, outPtrs, 4, kBlockSize, midi);
-        return outBuf.getMagnitude(0, kBlockSize);
+        float peak = 0.0f;
+        for (int ch = 0; ch < 4; ++ch) {
+            for (int n = 0; n < kBlockSize; ++n)
+                peak = juce::jmax(peak, std::abs(outPtrs[ch][n]));
+        }
+        return peak;
     };
     auto renderSilent = [&]() {
         juce::MidiBuffer empty;
@@ -1809,7 +1815,6 @@ void runEvaluationRegressionTests(CheckFn&& check) {
             slot->setChainSlotEp(3, true);
             const bool layer4EpOk = slot->isChainSlotEp(3) &&
                                     (&slot->getEpPiano(3) != &slot->getEpPiano(2));
-            slot->setChainSlotEp(3, false);
             check(layer4SynthOk && layer4EpOk,
                   "FourLayerParity: built-in synth and EP engines instantiate distinct slot-4 processors");
 
@@ -1824,6 +1829,7 @@ void runEvaluationRegressionTests(CheckFn&& check) {
             check(slot->getLowNote() == 72 && slot->getHighNote() == 96 &&
                       slot->isNoteInRange(84) && !slot->isNoteInRange(60),
                   "FourLayerParity: layer 4 note range syncs strip envelope and gates incoming MIDI");
+            slot->setChainSlotEp(3, false);
 
             nr.setActiveSocket(3, true);
             if (nr.onActiveSocketChanged)

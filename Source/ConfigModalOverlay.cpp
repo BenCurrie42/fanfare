@@ -187,7 +187,7 @@ ConfigModalOverlay::ConfigModalOverlay(Actions a) : actions(std::move(a)) {
 
   reopenLastSongToggle.setTooltip(
       "ON (default): Fanfare opens the song you had loaded last time it ran, so you are "
-      "gig-ready straight away.\\n\\n"
+      "gig-ready straight away.\n\n"
       "OFF: Fanfare starts with an empty rig. Useful when you rebuild your strips between "
       "shows, or when the last song is a heavy one you do not want loading on startup.");
   reopenLastSongToggle.setToggleState(
