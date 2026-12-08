@@ -351,14 +351,14 @@ public:
       addAndMakeVisible(outputCombo);
     }
 
-    layersLbl.setText("LAYERS · MIDI CHANNEL (DEFAULT \"STRIP\")",
+    layersLbl.setText(juce::String::fromUTF8("LAYERS \xc2\xb7 MIDI CHANNEL (DEFAULT \"STRIP\")"),
                       juce::dontSendNotification);
     layersLbl.setFont(BoutiqueLookAndFeel::condensedFont(10.0f, 0.08f));
     layersLbl.setColour(juce::Label::textColourId, t.textFaint);
     addAndMakeVisible(layersLbl);
 
-    const juce::Colour layerCols[3] = { t.catKeyboard, t.accent, t.foh };
-    for (int i = 0; i < 3; ++i) {
+    const juce::Colour layerCols[kNumLayers] = { t.catKeyboard, t.accent, t.foh, t.iem };
+    for (int i = 0; i < kNumLayers; ++i) {
       auto &r = rows[i];
       auto &cs = slot.getChainSlotSettings(i);
       juce::String nm = slot.getPluginName(i);
@@ -439,13 +439,13 @@ public:
     };
     addAndMakeVisible(doneBtn);
 
-    setSize(336, isReturn ? 340 : 390);
+    setSize(336, (isReturn ? 340 : 390) + (kNumLayers - 3) * 32);
   }
 
   void paint(juce::Graphics &g) override {
     const auto &t = ThemeManager::getInstance().active();
     g.fillAll(t.raised);
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kNumLayers; ++i) {
       if (!rowBounds[i].isEmpty()) {
         g.setColour(t.panelAlt);
         g.fillRoundedRectangle(rowBounds[i].toFloat(), 3.0f);
@@ -492,7 +492,7 @@ public:
     }
     b.removeFromBottom(8);
 
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kNumLayers; ++i) {
       auto row = b.removeFromTop(28);
       rowBounds[i] = row;
       auto inner = row.reduced(4, 3);
@@ -585,14 +585,16 @@ private:
             safeThis->changedCb();
         });
   }
+  static constexpr int kNumLayers = RackSlot::kMaxChainSlots;
+
   struct LayerRow {
     juce::Colour color;
     juce::Label nameLbl, rangeLbl;
     juce::Slider lvlSlider;
     juce::ComboBox chCombo;
     juce::TextButton enableBtn;
-  } rows[3];
-  juce::Rectangle<int> rowBounds[3];
+  } rows[kNumLayers];
+  juce::Rectangle<int> rowBounds[kNumLayers];
   juce::TextButton dynBtn, doneBtn;
 };
 } // namespace
