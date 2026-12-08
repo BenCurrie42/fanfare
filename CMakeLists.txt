@@ -21,7 +21,7 @@ FetchContent_Declare(
     nam_core
     GIT_REPOSITORY https://github.com/sdatkinson/NeuralAmpModelerCore.git
     GIT_TAG        d3189ed482ded880c128bf312941266c4fa5ceec
-    GIT_SHALLOW    TRUE
+    GIT_SHALLOW    FALSE
     GIT_SUBMODULES "Dependencies/eigen"
 )
 FetchContent_GetProperties(nam_core)
