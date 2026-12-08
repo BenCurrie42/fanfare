@@ -332,6 +332,7 @@ public:
             if (!pathChanged) {
                 configs[slotIdx] = config;
                 applyParamsToSound(sounds[slotIdx].get(), config);
+                rebuildActivePadNoteMaskLocked();
                 return;
             }
         }
@@ -371,7 +372,16 @@ public:
             sounds[slotIdx] = nextSound;
             if (nextSound != nullptr)
                 synth.addSound(nextSound.get());
+            rebuildActivePadNoteMaskLocked();
         }
+    }
+
+    bool hasActivePadForNote(int noteNum) const noexcept {
+        if (noteNum < 0 || noteNum >= 128)
+            return false;
+        if (noteNum < 64)
+            return (activePadNotesLo.load(std::memory_order_acquire) & (uint64_t{1} << noteNum)) != 0;
+        return (activePadNotesHi.load(std::memory_order_acquire) & (uint64_t{1} << (noteNum - 64))) != 0;
     }
     
     SlotConfig getSlotConfig(int slotIdx) const {
@@ -407,7 +417,28 @@ private:
         sound->midiNotesRange = buildKeysMask(config.keyLow, config.keyHigh);
     }
 
+    void rebuildActivePadNoteMaskLocked() noexcept {
+        uint64_t lo = 0;
+        uint64_t hi = 0;
+        for (int i = 0; i < 8; ++i) {
+            if (configs[i].wavPath.isEmpty())
+                continue;
+            const int low = juce::jlimit(0, 127, juce::jmin(configs[i].keyLow, configs[i].keyHigh));
+            const int high = juce::jlimit(0, 127, juce::jmax(configs[i].keyLow, configs[i].keyHigh));
+            for (int n = low; n <= high; ++n) {
+                if (n < 64)
+                    lo |= (uint64_t{1} << n);
+                else
+                    hi |= (uint64_t{1} << (n - 64));
+            }
+        }
+        activePadNotesLo.store(lo, std::memory_order_release);
+        activePadNotesHi.store(hi, std::memory_order_release);
+    }
+
     std::atomic<bool> wasEnabled{false};
+    std::atomic<uint64_t> activePadNotesLo{0};
+    std::atomic<uint64_t> activePadNotesHi{0};
     juce::Synthesiser synth;
     juce::AudioFormatManager formatManager;
     double currentSampleRate = 44100.0;

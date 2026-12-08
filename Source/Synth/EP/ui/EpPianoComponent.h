@@ -29,7 +29,7 @@ public:
   EpPianoComponent(RackSlot &slot, std::function<void()> onClose, int chainIdx = 0)
       : slotRef(slot), chainIndex(juce::jlimit(0, 2, chainIdx)),
         proc(slot.getEpPiano(chainIndex)), closeCallback(std::move(onClose)),
-        roomKeyFob(proc), keyboard(proc),
+        roomKeyFob(proc),
         learnHelper(
             *this, slotRef, "HotelBar",
             [this](const juce::String &id) { return proc.getCCForParam(id); },
@@ -197,14 +197,6 @@ public:
     };
     addAndMakeVisible(learnBtn);
 
-    addAndMakeVisible(keyboard);
-    octDownBtn.setButtonText("OCT -");
-    octDownBtn.onClick = [this] { keyboard.shiftOctave(-12); };
-    addAndMakeVisible(octDownBtn);
-    octUpBtn.setButtonText("OCT +");
-    octUpBtn.onClick = [this] { keyboard.shiftOctave(12); };
-    addAndMakeVisible(octUpBtn);
-
     startTimerHz(20);
   }
 
@@ -223,7 +215,7 @@ public:
       return;
     }
     const int w = juce::jmin(800, juce::jmax(360, host.getWidth() - 16));
-    const int h = juce::jmin(520, juce::jmax(320, host.getHeight() - 16));
+    const int h = juce::jmin(340, juce::jmax(290, host.getHeight() - 16));
     if (overlayDragger.userMoved) {
       setBounds(getX(), getY(), w, h);
       Fanfare::OverlayDragger::clampToParent(*this);
@@ -349,9 +341,6 @@ public:
 
     const bool showBody = !minimized;
     roomKeyFob.setVisible(showBody);
-    keyboard.setVisible(showBody);
-    octUpBtn.setVisible(showBody);
-    octDownBtn.setVisible(showBody);
     for (int i = 0; i < 14; ++i) {
       knobs[(size_t)i].setVisible(showBody);
       knobLabels[(size_t)i].setVisible(showBody);
@@ -372,23 +361,6 @@ public:
       knobs[(size_t)i].setBounds(cell.withSizeKeepingCentre(58, kh - 18));
       knobLabels[(size_t)i].setBounds(cell.removeFromBottom(15));
     }
-
-    b.removeFromBottom(6); // meter clearance
-    auto kbRow = b.removeFromBottom(120);
-    auto octCol = kbRow.removeFromLeft(58);
-    octUpBtn.setBounds(octCol.removeFromTop(kbRow.getHeight() / 2).reduced(2));
-    octDownBtn.setBounds(octCol.reduced(2));
-    keyboard.setBounds(kbRow.reduced(2));
-  }
-
-  bool keyPressed(const juce::KeyPress &key) override {
-    return keyboard.handleKeyPressed(key);
-  }
-
-  bool keyStateChanged(bool isKeyDown) override {
-    if (!isKeyDown)
-      return keyboard.syncReleasedKeys();
-    return false;
   }
 
 private:
@@ -609,155 +581,6 @@ private:
         }));
   }
 
-  // ---- Mini two-octave ivory/ebony keyboard; strike velocity = mouse height ----
-  class EpMiniKeyboard : public juce::Component {
-  public:
-    explicit EpMiniKeyboard(EpPianoProcessor &p) : proc(p) {
-      setWantsKeyboardFocus(true);
-      const char *rows[2] = {"zsxdcvgbhnjm,q", "2w3er5t6y7uio"};
-      int off = 0;
-      for (const char *row : rows) {
-        for (int i = 0; row[i] != 0 && row[i] != ','; ++i)
-          keyMap[(int)row[i]] = off + i;
-        off += 12;
-      }
-    }
-
-    void shiftOctave(int semis) {
-      releaseAll();
-      baseNote = juce::jlimit(24, 96, baseNote + semis);
-      repaint();
-    }
-
-    void releaseAll() {
-      for (int n : activeNotes)
-        proc.injectNote(n, false);
-      activeNotes.clear();
-      lastNote = -1;
-      repaint();
-    }
-
-    bool handleKeyPressed(const juce::KeyPress &key) {
-      const int ch = (int)std::tolower((unsigned char)key.getTextCharacter());
-      auto it = keyMap.find(ch);
-      if (it == keyMap.end())
-        return false;
-      const int note = baseNote + it->second;
-      if (activeNotes.insert(note).second) {
-        proc.injectNote(note, true, 0.85f);
-        repaint();
-      }
-      return true;
-    }
-
-    bool syncReleasedKeys() {
-      bool changed = false;
-      for (const auto &kv : keyMap) {
-        const int note = baseNote + kv.second;
-        if (activeNotes.count(note) > 0 &&
-            !juce::KeyPress::isKeyCurrentlyDown(kv.first) &&
-            !juce::KeyPress::isKeyCurrentlyDown(std::toupper(kv.first))) {
-          activeNotes.erase(note);
-          proc.injectNote(note, false);
-          changed = true;
-        }
-      }
-      if (changed)
-        repaint();
-      return changed;
-    }
-
-    void paint(juce::Graphics &g) override {
-      auto b = getLocalBounds();
-      g.fillAll(juce::Colour(0xFF12100E));
-      const int numWhite = 14; // two octaves from C
-      const float ww = (float)b.getWidth() / (float)numWhite;
-      const float wh = (float)b.getHeight();
-      const bool isBlack[12] = {false, true, false, true, false, false, true,
-                                false, true, false, true, false};
-      for (int i = 0; i < numWhite; ++i) {
-        const float x = (float)b.getX() + i * ww;
-        const bool active = isNoteActive(whiteNoteAt(i));
-        g.setColour(active ? juce::Colour(0xFFE4B45C) : juce::Colour(0xFFEDE4D2));
-        g.fillRoundedRectangle(x + 1.0f, (float)b.getY(), ww - 2.0f, wh - 1.0f, 2.5f);
-      }
-      const float bh = wh * 0.62f;
-      for (int i = 0; i < 24; ++i) {
-        if (!isBlack[i % 12])
-          continue;
-        int whitesBefore = 0;
-        for (int j = 0; j < i; ++j)
-          if (!isBlack[j % 12])
-            ++whitesBefore;
-        const float x = (float)b.getX() + (float)whitesBefore * ww - ww * 0.32f;
-        const bool active = activeNotes.count(baseNote + i) > 0;
-        g.setColour(active ? juce::Colour(0xFFC48830) : juce::Colour(0xFF1A1816));
-        g.fillRoundedRectangle(x, (float)b.getY(), ww * 0.64f, bh, 2.0f);
-      }
-      g.setColour(juce::Colour(0xFF6B5836));
-      g.drawRect(b.toFloat(), 1.0f);
-    }
-
-    void mouseDown(const juce::MouseEvent &e) override {
-      grabKeyboardFocus();
-      pressAt(e.position, true);
-    }
-    void mouseDrag(const juce::MouseEvent &e) override { pressAt(e.position, false); }
-    void mouseUp(const juce::MouseEvent &) override { releaseAll(); }
-
-  private:
-    int whiteNoteAt(int whiteIdx) const {
-      static const int semi[7] = {0, 2, 4, 5, 7, 9, 11};
-      const int oct = whiteIdx / 7;
-      return baseNote + oct * 12 + semi[whiteIdx % 7];
-    }
-
-    int noteAt(juce::Point<float> pos) const {
-      auto b = getLocalBounds().toFloat();
-      const float ww = b.getWidth() / 14.0f;
-      const float bh = b.getHeight() * 0.62f;
-      const bool isBlack[12] = {false, true, false, true, false, false, true,
-                                false, true, false, true, false};
-      for (int i = 0; i < 24; ++i) {
-        if (!isBlack[i % 12])
-          continue;
-        int whitesBefore = 0;
-        for (int j = 0; j < i; ++j)
-          if (!isBlack[j % 12])
-            ++whitesBefore;
-        const float x = b.getX() + (float)whitesBefore * ww - ww * 0.32f;
-        if (pos.x >= x && pos.x <= x + ww * 0.64f && pos.y <= b.getY() + bh)
-          return baseNote + i;
-      }
-      const int wi = juce::jlimit(0, 13, (int)((pos.x - b.getX()) / ww));
-      return whiteNoteAt(wi);
-    }
-
-    bool isNoteActive(int note) const { return activeNotes.count(note) > 0; }
-
-    void pressAt(juce::Point<float> pos, bool isDown) {
-      const int note = noteAt(pos);
-      // Velocity from mouse height: top of the key = fortissimo (more bark).
-      const float hFrac = juce::jlimit(0.0f, 1.0f,
-          1.0f - (pos.y - (float)getLocalBounds().getY()) / (float)juce::jmax(1, getHeight()));
-      const float vel = 0.25f + 0.75f * hFrac;
-      if (isDown || note != lastNote) {
-        if (lastNote >= 0 && activeNotes.erase(lastNote) > 0 && note != lastNote)
-          proc.injectNote(lastNote, false);
-        if (activeNotes.insert(note).second)
-          proc.injectNote(note, true, vel);
-        lastNote = note;
-        repaint();
-      }
-    }
-
-    EpPianoProcessor &proc;
-    int baseNote = 48; // C3
-    int lastNote = -1;
-    std::map<int, int> keyMap;
-    std::set<int> activeNotes;
-  };
-
   RackSlot &slotRef;
   int chainIndex;
   EpPianoProcessor &proc;
@@ -766,7 +589,7 @@ private:
   HotelBarKnobLnf knobLnf;
   juce::Label titleLbl;
   juce::ToggleButton powerBtn;
-  juce::TextButton prevBtn, nextBtn, saveBtn, panicBtn, learnBtn, opacityBtn, minBtn, closeBtn, octDownBtn, octUpBtn;
+  juce::TextButton prevBtn, nextBtn, saveBtn, panicBtn, learnBtn, opacityBtn, minBtn, closeBtn;
   Fanfare::SynthMidiLearnHelper learnHelper;
   bool minimized = false;
   int opacityStep = 0;
@@ -775,6 +598,5 @@ private:
   RoomKeyFob roomKeyFob;
   std::array<juce::Slider, 14> knobs;
   std::array<juce::Label, 14> knobLabels;
-  EpMiniKeyboard keyboard;
   Fanfare::OverlayDragger overlayDragger;
 };

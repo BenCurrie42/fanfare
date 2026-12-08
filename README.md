@@ -2,13 +2,13 @@
 
 # Fanfare
 
-### A Windows & macOS VST3 / AU host for live performance
+### A Windows & macOS VST3 / VST2 / CLAP / AU / LV2 host for live performance
 
 [![Latest Release](https://img.shields.io/github/v/release/openrig-host/fanfare?sort=date&cacheSeconds=900&color=ed786a&label=Latest%20Release)](https://github.com/openrig-host/fanfare/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20Universal-blue.svg)](https://github.com/openrig-host/fanfare/releases)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
 
-A mixer-based Windows & macOS VST3 / AudioUnit host and MIDI router for playing live. **Always free, and worth every penny.**
+A mixer-based Windows & macOS VST3 / VST2 / CLAP / AudioUnit / LV2 host and MIDI router for playing live. **Always free, and worth every penny.**
 
 [Download](#download) · [Audio Demos](#hear-the-built-in-synths-b3-rhodes-and-wurli) · [Getting Started](GETTING_STARTED.md) · [Features](#features) · [How It Works](#how-it-works) · [VST3 Plugins](#vst3-plugins) · [Make It Yours](#make-it-yours)
 
@@ -50,7 +50,7 @@ Have a listen! Zero external VSTs in these recordings. Every clip below was reco
 
 ## What is Fanfare?
 
-Fanfare is a native **Windows & macOS** live-performance host built around a real mixer console (**strips, buses, and mains**) rather than blank patch-cable canvases. Load your VST3, AudioUnit (macOS), or LV2 instruments alongside Fanfare's onboard synths, shape them with per-strip audio and MIDI processors, and send independent mixes to Front of House and your In-Ears.
+Fanfare is a native **Windows & macOS** live-performance host built around a real mixer console (**strips, buses, and mains**) rather than blank patch-cable canvases. Load your VST3, VST2, CLAP, AudioUnit (macOS), or LV2 instruments alongside Fanfare's onboard synths, shape them with per-strip audio and MIDI processors, and send independent mixes to Front of House and your In-Ears.
 
 ### Mixer Architecture: Strips, Buses & Mains
 
@@ -87,10 +87,19 @@ Fanfare is a native **Windows & macOS** live-performance host built around a rea
      - **First-launch Gatekeeper note:** Because the GitHub release isn't Apple-notarized, macOS may say *"Fanfare cannot be opened because Apple cannot check it for malicious software."* To allow it: **Right-click (or Control-click) `Fanfare.app` → Open → Open**, or open **System Settings → Privacy & Security → Open Anyway**.
      - **macOS Microphone Authorization:** macOS requires explicit Microphone permission before any audio app can receive audio from your USB audio interface (for `Monitor In` or full-duplex CoreAudio). Click **Allow** when macOS prompts *"Fanfare would like to access the microphone."* If you clicked Don't Allow or never saw the prompt, go to **System Settings → Privacy & Security → Microphone** and toggle **Fanfare** ON, then relaunch.
 2. **Set up audio, MIDI & your keyboard CC map.** From the Startup Welcome screen or **`Rig → Audio & MIDI settings...`**, pick your **ASIO** driver (Windows) or **CoreAudio** interface (macOS) and enable your MIDI controller. Then click **`Keyboard CC maps...`** (or **`Rig → Controller profile...`**) to pick from **75+ built-in keyboard & controller templates** (Yamaha CK/YC/Montage/Reface, Roland RD-2000/A-88MKII, Korg Nautilus/nanoKONTROL, Kurzweil K2700/Forte, Arturia KeyLab, Nektar, Nord, Novation, Behringer, and more): every knob and fader is named automatically, and keyboards with a 9-drawbar row immediately control the **Doo-B Organ**.
-3. **Load a song or fill a slot.** Pick a recent song on the Welcome screen, double-click a song in the left **Songs** sidebar, or click **`+`** on any channel strip slot to load a VST3 / AU plugin or any of Fanfare's 4 built-in instruments (**Doo-B Organ**, **HotelBar Electric Piano**, **Hairspray**, **Poloshirt FM**).
+3. **Load a song or fill a slot.** Pick a recent song on the Welcome screen, double-click a song in the left **Songs** sidebar, or click **`+`** on any channel strip slot to load a VST3 / VST2 / CLAP / AU plugin or any of Fanfare's 4 built-in instruments (**Doo-B Organ**, **HotelBar Electric Piano**, **Hairspray**, **Poloshirt FM**).
 4. **Set key ranges and MIDI mappings.** Open the strip **`...`** menu for **Note range & transpose**, or click **`CC`** to open the CC Assignment Manager and apply your global **Controller Profile**.
 
-> The full walkthrough is in **[GETTING_STARTED.md](GETTING_STARTED.md)** and the **[Stage Survival Manual](https://openrig-host.github.io/fanfare/manual.html)**.
+> The full walkthrough is in **[GETTING_STARTED.md](GETTING_STARTED.md)** and the **[Stage Survival Manual](https://openrig-host.github.io/fanfare/manual.html)**. See **[ROADMAP.md](ROADMAP.md)** for what is shipping next.
+
+---
+
+## What's New in v1.86: Native VST2 & CLAP Hosting
+
+- **VST 2.4 Hosting, Clean-Room:** Fanfare now hosts `.vst` / `.dll` VST2 plug-ins through JUCE's mature VST2 host, compiled against Fanfare's **own clean-room interface headers** (`Source/Vst2SDK/`) — no Steinberg SDK file is needed, bundled, or redistributed (see `NOTICE.md`). Scans `HKLM\Software\VST\VSTPluginsPath`, `Program Files\Steinberg\VstPlugins`, `Program Files\VstPlugins`, `Common Files\VST2`, `VST_PATH` and your custom folders; shell plug-ins (Waves and friends) are split into their individual plug-ins; transport sync works through `audioMasterGetTime`.
+- **Native CLAP Hosting:** `.clap` plug-ins (CLAP 1.2, MIT headers) are hosted as a first-class format: multi-plug-in binaries, audio ports and buses, note ports (MIDI and CLAP dialects, including MPE), parameters exposed to **MIDI Learn / parameter mapping**, state saved into songs, embedded editors on Windows and macOS, and the strict CLAP main-thread/audio-thread contract honoured.
+- **One picker, one plug-in manager, one rig format:** VST3, VST2, CLAP, LV2 and AU all appear in the same searchable picker with `(VST3)` / `(VST2)` / `(CLAP)` / `(LV2)` / `(AU)` badges, share the custom scan folders in `Rig → Plugin manager...`, and round-trip through existing song files.
+- **Docs:** see [docs/VST2_AND_CLAP_HOSTING.md](docs/VST2_AND_CLAP_HOSTING.md) for how both back-ends are wired in, the identifier scheme, and the known gaps.
 
 ---
 
@@ -443,7 +452,7 @@ Fanfare was built with AI coding tools: [Antigravity](https://antigravity.dev) a
 3. **Open the folder in Antigravity**, or any AI coding agent that can work with C++ and JUCE.
 4. **Ask for what you want.** For example:
    - *"Add a new VST to the plugin registry in FanfareEngine.h."*
-   - *"Add VST2 hosting alongside VST3."*
+   - *"Add a chord-detection panel that reads the held notes."*
    - *"Add a transpose knob to the channel strip."*
    - *"Port this to JUCE 9 when it comes out."*
    - *"Add support for my controller."*

@@ -5,42 +5,54 @@
 #include "BoutiqueLookAndFeel.h"
 #include "ButtonRoles.h"
 #include "HelpLauncher.h"
+#include "LiveMidiMonitorState.h"
+#include "PianoKeyGeometry.h"
 #include "ThemeManager.h"
 #include "IMidiNoteLearner.h"
 
 /**
- * NoteRangeComponent: Displays 3 independent note ranges, one for each instrument
- * rack socket (Socket 1, Socket 2, Socket 3).
+ * NoteRangeComponent: Displays 4 independent note ranges, one for each instrument
+ * rack socket (Socket 1..4).
  *
  * Each socket features:
  *  - Instrument name and enable/mute toggle
- *  - High-precision 128-key piano keyboard with octave guide markers
+ *  - Contiguous 128-key (C-1..G9) piano keyboard with octave guide markers
  *  - Draggable range handles with color-coded active highlights
  *  - Individual MIDI Note Learn with arming and reset controls
  *  - Automatic synchronization of the overarching strip note filter
  *
  * A strip-wide TRANSPOSE bar (same setting as the MIDI FX dialog transpose)
- * sits under the three sockets.
+ * sits under the four sockets.
  */
 class NoteRangeComponent : public juce::Component,
                            public juce::Timer,
                            public IMidiNoteLearner {
 public:
-  explicit NoteRangeComponent(RackSlot &s) : slot(s) {
-    // Determine default active socket for learn (prefer first occupied socket)
-    activeSocket = 0;
-    for (int i = 0; i < 3; ++i) {
-      if (slot.isChainSlotSynth(i) || slot.isChainSlotFm(i) ||
-          slot.isChainSlotB3(i) || slot.isChainSlotEp(i) ||
-          slot.isChainSlotMidiOut(i) ||
-          (slot.getPluginInstance(i) != nullptr)) {
-        activeSocket = i;
-        break;
+  static constexpr int kNumSockets = RackSlot::kMaxChainSlots;
+
+  explicit NoteRangeComponent(RackSlot &s,
+                              std::function<void()> closeCb = {},
+                              const Fanfare::LiveMidiMonitorState *liveMon = nullptr,
+                              int initialSocket = -1)
+      : slot(s),
+        onClose(std::move(closeCb)),
+        liveMonitor(liveMon) {
+    // Determine default active socket for learn (caller override, else first occupied socket)
+    activeSocket = (initialSocket >= 0 && initialSocket < kNumSockets) ? initialSocket : 0;
+    if (initialSocket < 0 || initialSocket >= kNumSockets) {
+      for (int i = 0; i < kNumSockets; ++i) {
+        if (slot.isChainSlotSynth(i) || slot.isChainSlotFm(i) ||
+            slot.isChainSlotB3(i) || slot.isChainSlotEp(i) ||
+            slot.isChainSlotMidiOut(i) ||
+            (slot.getPluginInstance(i) != nullptr)) {
+          activeSocket = i;
+          break;
+        }
       }
     }
 
     // Read initial socket ranges and setup per-socket controls
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kNumSockets; ++i) {
       const auto &cs = slot.getChainSlotSettings(i);
       lowNote[i] = juce::jlimit(0, 127, cs.lowNote.load());
       highNote[i] = juce::jlimit(0, 127, cs.highNote.load());
@@ -76,6 +88,10 @@ public:
           learnedLow = -1;
           learnedHigh = -1;
         }
+        if (onRequestArmLearner)
+          onRequestArmLearner(learning ? this : nullptr);
+        if (onActiveSocketChanged)
+          onActiveSocketChanged(activeSocket);
         updateLearnButtons();
         repaint();
       };
@@ -103,24 +119,38 @@ public:
 
     updateLearnButtons();
 
-    // Global Done button (dismisses CallOutBox)
-    doneButton.setButtonText("DONE");
-    Fanfare::setButtonRole(doneButton, Fanfare::ButtonRole::Primary);
-    doneButton.onClick = [this] {
+    auto closeSelf = [this] {
       learning = false;
+      if (onRequestArmLearner)
+        onRequestArmLearner(nullptr);
+      if (onClose) {
+        onClose();
+        return;
+      }
       if (auto *co = findParentComponentOfClass<juce::CallOutBox>())
         co->dismiss();
     };
+
+    // Global Done & top-right X buttons
+    doneButton.setButtonText("DONE");
+    Fanfare::setButtonRole(doneButton, Fanfare::ButtonRole::Primary);
+    doneButton.onClick = closeSelf;
     addAndMakeVisible(doneButton);
+
+    closeButton.setWantsKeyboardFocus(false);
+    Fanfare::setButtonRole(closeButton, Fanfare::ButtonRole::Subtle);
+    closeButton.setTooltip("Close Note Ranges dialog");
+    closeButton.onClick = closeSelf;
+    addAndMakeVisible(closeButton);
 
     // Global Reset All button
     resetAllButton.setButtonText("RESET ALL");
     Fanfare::setButtonRole(resetAllButton, Fanfare::ButtonRole::Danger);
-    resetAllButton.setTooltip("Reset all 3 sockets to full keyboard range (C-1 - G9)");
+    resetAllButton.setTooltip("Reset all 4 sockets to full keyboard range (C-1 - G9)");
     resetAllButton.onClick = [this] {
       learnedLow = -1;
       learnedHigh = -1;
-      for (int i = 0; i < 3; ++i) {
+      for (int i = 0; i < kNumSockets; ++i) {
         lowNote[i] = 0;
         highNote[i] = 127;
         slot.getChainSlotSettings(i).lowNote.store(0);
@@ -169,16 +199,52 @@ public:
     }
 
     startTimerHz(25);
-    setSize(860, 358);
+    setSize(860, 436);
   }
 
   ~NoteRangeComponent() override { stopTimer(); }
+
+  std::function<void()> onClose;
+  std::function<void(int)> onActiveSocketChanged;
+  std::function<void(juce::Component *)> onRequestArmLearner;
+
+  int getActiveSocket() const noexcept { return activeSocket; }
+
+  void setActiveSocket(int socketIdx, bool armLearn = false) {
+    activeSocket = juce::jlimit(0, kNumSockets - 1, socketIdx);
+    learnedLow = -1;
+    learnedHigh = -1;
+    learning = armLearn;
+    updateLearnButtons();
+    repaint();
+  }
+
+  void disarmLearn() {
+    if (!learning)
+      return;
+    learning = false;
+    learnedLow = -1;
+    learnedHigh = -1;
+    updateLearnButtons();
+    repaint();
+  }
+
+  void updateForHostBounds(juce::Rectangle<int> hostArea) {
+    const int w = juce::jmin(860, juce::jmax(520, hostArea.getWidth() - 28));
+    const int h = juce::jmin(436, juce::jmax(300, hostArea.getHeight() - 16));
+    if (overlayDragger.userMoved) {
+      setBounds(getBounds().withSize(w, h).constrainedWithin(hostArea.reduced(6)));
+    } else {
+      setBounds(hostArea.withSizeKeepingCentre(w, h));
+    }
+  }
 
   void resized() override {
     auto r = getLocalBounds().reduced(10, 6);
 
     // Header area reserved at top (26px)
     headerArea = r.removeFromTop(26);
+    closeButton.setBounds(headerArea.removeFromRight(26).reduced(1, 2));
     r.removeFromTop(4);
 
     // Bottom action bar (28px)
@@ -204,17 +270,17 @@ public:
       transposeSlider.setBounds(trspRow.reduced(2, 6));
     }
 
-    // 3 Socket lanes
+    // 4 Socket lanes
     const int totalAvailable = r.getHeight();
-    const int gap = 6;
-    const int laneH = (totalAvailable - (gap * 2)) / 3;
+    const int gap = 5;
+    const int laneH = (totalAvailable - (gap * (kNumSockets - 1))) / kNumSockets;
 
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kNumSockets; ++i) {
       auto lane = r.removeFromTop(laneH);
-      if (i < 2)
+      if (i < kNumSockets - 1)
         r.removeFromTop(gap);
 
-      auto headerRow = lane.removeFromTop(22);
+      auto headerRow = lane.removeFromTop(21);
       socketHeaderAreas[i] = headerRow;
 
       // Socket enable/mute button on left
@@ -259,15 +325,15 @@ public:
     // Subtitle instruction
     g.setColour(ThemeManager::get(Theme::Role::textDim));
     g.setFont(BoutiqueLookAndFeel::uiFont(11.0f, false));
-    g.drawText("Click/drag handles or play MIDI keys to set ranges",
-               getWidth() - 320, 5, 306, 20, juce::Justification::centredRight);
+    g.drawText("Click/drag handles, play MIDI, or click Stage Keyboard below",
+               getWidth() - 376, 5, 336, 20, juce::Justification::centredRight);
 
     // Frame border
     g.setColour(ThemeManager::get(Theme::Role::borderStrong));
     g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(0.5f), 4.0f, 1.0f);
 
-    // Paint each of the 3 socket rows
-    for (int i = 0; i < 3; ++i) {
+    // Paint each of the 4 socket rows
+    for (int i = 0; i < kNumSockets; ++i) {
       paintSocketRow(g, i);
     }
 
@@ -292,21 +358,26 @@ public:
 
   void mouseDown(const juce::MouseEvent &e) override {
     dragSocket = -1;
+    if (e.y < 32) {
+      overlayDragger.beginDrag(*this, e, 32);
+      return;
+    }
     const auto p = e.position;
 
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kNumSockets; ++i) {
       if (keyboardAreas[i].contains(p)) {
+        const bool socketChanged = (activeSocket != i);
         activeSocket = i;
         learnedLow = -1;
         learnedHigh = -1;
         dragSocket = i;
 
-        const float noteW = keyboardAreas[i].getWidth() / 128.0f;
-        const float norm = (p.getX() - keyboardAreas[i].getX()) / keyboardAreas[i].getWidth();
-        const int note = juce::jlimit(0, 127, (int)(norm * 128.0f));
+        const auto area = keyboardAreas[i];
+        const int note = Fanfare::PianoKeyGeometry::hitTestPianoKey(area, p, 0.60f);
 
-        const float lowX = keyboardAreas[i].getX() + lowNote[i] * noteW;
-        const float highX = keyboardAreas[i].getX() + (highNote[i] + 1) * noteW;
+        float lowX = area.getX(), dummy = 0.0f, highX = area.getRight();
+        Fanfare::PianoKeyGeometry::computeNoteXSpan(area, lowNote[i], lowX, dummy);
+        Fanfare::PianoKeyGeometry::computeNoteXSpan(area, highNote[i], dummy, highX);
 
         if (std::abs(p.getX() - lowX) <= std::abs(p.getX() - highX)) {
           dragIsLow = true;
@@ -320,6 +391,8 @@ public:
         slot.getChainSlotSettings(i).highNote.store(highNote[i]);
         syncOverallSlotRange();
         updateLearnButtons();
+        if (socketChanged && onActiveSocketChanged)
+          onActiveSocketChanged(activeSocket);
         repaint();
         break;
       }
@@ -327,10 +400,22 @@ public:
   }
 
   void mouseDrag(const juce::MouseEvent &e) override {
-    if (dragSocket >= 0 && dragSocket < 3) {
+    if (overlayDragger.dragging) {
+      overlayDragger.continueDrag(*this, e);
+      return;
+    }
+    if (dragSocket >= 0 && dragSocket < kNumSockets) {
       const int i = dragSocket;
-      const float norm = (e.position.getX() - keyboardAreas[i].getX()) / keyboardAreas[i].getWidth();
-      const int note = juce::jlimit(0, 127, (int)(norm * 128.0f));
+      const auto area = keyboardAreas[i];
+      int note = 60;
+      if (e.position.x <= area.getX() + 0.5f && dragIsLow) {
+        note = 0;
+      } else if (e.position.x >= area.getRight() - 0.5f && !dragIsLow) {
+        note = 127;
+      } else {
+        const float clampedY = juce::jlimit(area.getY(), area.getBottom(), e.position.y);
+        note = Fanfare::PianoKeyGeometry::hitTestPianoKey(area, {e.position.x, clampedY}, 0.60f);
+      }
 
       if (dragIsLow) {
         lowNote[i] = juce::jmin(note, highNote[i]);
@@ -346,16 +431,18 @@ public:
   }
 
   void mouseUp(const juce::MouseEvent &) override {
+    overlayDragger.endDrag();
     dragSocket = -1;
   }
 
   void mouseMove(const juce::MouseEvent &e) override {
     bool overHandle = false;
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kNumSockets; ++i) {
       if (keyboardAreas[i].contains(e.position)) {
-        const float noteW = keyboardAreas[i].getWidth() / 128.0f;
-        const float lowX = keyboardAreas[i].getX() + lowNote[i] * noteW;
-        const float highX = keyboardAreas[i].getX() + (highNote[i] + 1) * noteW;
+        const auto area = keyboardAreas[i];
+        float lowX = area.getX(), dummy = 0.0f, highX = area.getRight();
+        Fanfare::PianoKeyGeometry::computeNoteXSpan(area, lowNote[i], lowX, dummy);
+        Fanfare::PianoKeyGeometry::computeNoteXSpan(area, highNote[i], dummy, highX);
         if (std::abs(e.position.getX() - lowX) < 6.0f || std::abs(e.position.getX() - highX) < 6.0f) {
           overHandle = true;
           break;
@@ -368,7 +455,7 @@ public:
 
   // --- IMidiNoteLearner Interface ---
   void handleMidiNote(int noteNumber) override {
-    if (!learning || activeSocket < 0 || activeSocket >= 3)
+    if (!learning || activeSocket < 0 || activeSocket >= kNumSockets)
       return;
 
     if (learnedLow < 0) {
@@ -388,6 +475,8 @@ public:
     // auditioning notes afterwards doesn't accidentally widen/overwrite the split.
     if (learnedLow != learnedHigh) {
       learning = false;
+      if (onRequestArmLearner)
+        onRequestArmLearner(nullptr);
       updateLearnButtons();
     }
 
@@ -399,9 +488,13 @@ public:
 
 private:
   RackSlot &slot;
+  const Fanfare::LiveMidiMonitorState *liveMonitor = nullptr;
+  uint64_t cachedLoMask = 0;
+  uint64_t cachedHiMask = 0;
+  Fanfare::OverlayDragger overlayDragger;
 
-  int lowNote[3] = {0, 0, 0};
-  int highNote[3] = {127, 127, 127};
+  int lowNote[kNumSockets] = {0, 0, 0, 0};
+  int highNote[kNumSockets] = {127, 127, 127, 127};
 
   int activeSocket = 0;
   bool learning = true;
@@ -412,25 +505,37 @@ private:
   bool dragIsLow = false;
 
   juce::Rectangle<int> headerArea;
-  juce::Rectangle<int> socketHeaderAreas[3];
-  juce::Rectangle<float> keyboardAreas[3];
+  juce::Rectangle<int> socketHeaderAreas[kNumSockets];
+  juce::Rectangle<float> keyboardAreas[kNumSockets];
   juce::Rectangle<int> transposeArea;
 
-  juce::TextButton enableBtns[3];
-  juce::TextButton learnBtns[3];
-  juce::TextButton resetBtns[3];
+  juce::TextButton enableBtns[kNumSockets];
+  juce::TextButton learnBtns[kNumSockets];
+  juce::TextButton resetBtns[kNumSockets];
 
   juce::TextButton doneButton;
   juce::TextButton resetAllButton;
   juce::TextButton helpButton{"Help"};
+  juce::TextButton closeButton{"X"};
 
   juce::Slider transposeSlider;
   juce::TextButton trspBtns[5];
 
   void timerCallback() override {
-    // Periodically refresh in case slot settings change externally
+    // Periodically refresh in case slot settings or live MIDI keys change externally
     bool changed = false;
-    for (int i = 0; i < 3; ++i) {
+    if (liveMonitor != nullptr) {
+      uint64_t lo = 0, hi = 0;
+      int pb = 8192, mw = 0;
+      bool sus = false;
+      liveMonitor->getSnapshot(lo, hi, pb, mw, sus);
+      if (lo != cachedLoMask || hi != cachedHiMask) {
+        cachedLoMask = lo;
+        cachedHiMask = hi;
+        changed = true;
+      }
+    }
+    for (int i = 0; i < kNumSockets; ++i) {
       const auto &cs = slot.getChainSlotSettings(i);
       const int lo = cs.lowNote.load();
       const int hi = cs.highNote.load();
@@ -456,12 +561,7 @@ private:
   }
 
   juce::Colour getSocketColor(int idx) const {
-    switch (idx) {
-      case 0: return ThemeManager::get(Theme::Role::accent);     // Cyan / Gold
-      case 1: return ThemeManager::get(Theme::Role::ok);         // Emerald Green
-      case 2: return ThemeManager::get(Theme::Role::warn);       // Amber / Orange
-      default: return ThemeManager::get(Theme::Role::accent);
-    }
+    return Fanfare::PianoKeyGeometry::layerColour(idx);
   }
 
   juce::String getSocketDisplayName(int idx) const {
@@ -494,7 +594,7 @@ private:
   }
 
   void updateLearnButtons() {
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kNumSockets; ++i) {
       if (activeSocket == i && learning) {
         learnBtns[i].setButtonText("ARMED");
         Fanfare::setButtonRole(learnBtns[i], Fanfare::ButtonRole::Primary);
@@ -508,37 +608,7 @@ private:
   }
 
   void syncOverallSlotRange() {
-    int minLow = 127;
-    int maxHigh = 0;
-    bool anyActive = false;
-
-    for (int i = 0; i < 3; ++i) {
-      const auto &cs = slot.getChainSlotSettings(i);
-      const bool hasInst = slot.isChainSlotSynth(i) || slot.isChainSlotFm(i) ||
-                           slot.isChainSlotB3(i) || slot.isChainSlotEp(i) ||
-                           slot.isChainSlotMidiOut(i) ||
-                           (slot.getPluginInstance(i) != nullptr);
-      if (hasInst && cs.enabled.load()) {
-        minLow = std::min(minLow, cs.lowNote.load());
-        maxHigh = std::max(maxHigh, cs.highNote.load());
-        anyActive = true;
-      }
-    }
-
-    if (!anyActive) {
-      for (int i = 0; i < 3; ++i) {
-        const auto &cs = slot.getChainSlotSettings(i);
-        minLow = std::min(minLow, cs.lowNote.load());
-        maxHigh = std::max(maxHigh, cs.highNote.load());
-      }
-    }
-
-    if (minLow > maxHigh) {
-      minLow = 0;
-      maxHigh = 127;
-    }
-
-    slot.setNoteRange(minLow, maxHigh);
+    slot.syncStripNoteRangeFromLayers();
   }
 
   void paintSocketRow(juce::Graphics &g, int idx) {
@@ -605,68 +675,96 @@ private:
   }
 
   void drawKeyboard(juce::Graphics &g, juce::Rectangle<float> area) {
-    const float noteWidth = area.getWidth() / 128.0f;
-    const juce::Colour ivory = ThemeManager::get(Theme::Role::vuFace);
-    const juce::Colour ebony(0xFF181B1E);
+    using namespace Fanfare::PianoKeyGeometry;
+    const float whiteW = area.getWidth() / (float)kTotalWhiteKeys;
+    const float blackW = whiteW * kBlackKeyWidthRatio;
+    const float blackH = area.getHeight() * 0.60f;
 
-    // White keys
-    for (int i = 0; i < 128; ++i) {
-      if (!isBlackKey(i)) {
-        juce::Rectangle<float> noteRect(area.getX() + i * noteWidth, area.getY(),
-                                        noteWidth, area.getHeight());
-        g.setColour(ivory);
-        g.fillRect(noteRect.reduced(0.35f, 0.0f));
+    const juce::Colour ivoryCol(0xFFEFECE4);
+    const juce::Colour extIvoryCol(0xFFDAD7CF);
+    const juce::Colour ebonyCol(0xFF171A1F);
+    const juce::Colour activeKey = ThemeManager::get(Theme::Role::accent);
 
-        // Octave C label
-        if (i % 12 == 0) {
-          g.setColour(ebony.withAlpha(0.60f));
-          g.setFont(BoutiqueLookAndFeel::condensedFont(8.5f, 0.02f));
-          g.drawText("C" + juce::String(i / 12 - 1), noteRect,
+    g.setColour(ThemeManager::get(Theme::Role::background).darker(0.35f));
+    g.fillRect(area);
+
+    // 1. Contiguous 75 white keys (C-1..G9)
+    int whiteIdx = 0;
+    for (int n = kMinNote; n <= kMaxNote; ++n) {
+      if (isBlackKey(n))
+        continue;
+      const juce::Rectangle<float> kr(area.getX() + (float)whiteIdx * whiteW,
+                                      area.getY(),
+                                      juce::jmax(1.0f, whiteW - 0.8f),
+                                      area.getHeight());
+      const bool lit = (liveMonitor != nullptr) && liveMonitor->isNoteActive(n);
+      const bool inStandard88 = (n >= 21 && n <= 108);
+      const juce::Colour col = lit ? activeKey : (inStandard88 ? ivoryCol : extIvoryCol);
+      g.setColour(col);
+      g.fillRect(kr);
+
+      g.setColour(col.darker(0.10f));
+      g.fillRect(kr.getX(), kr.getBottom() - 1.5f, kr.getWidth(), 1.5f);
+
+      if (n % 12 == 0) {
+        const int oct = n / 12 - 1;
+        if (oct >= 0 || whiteW >= 9.5f) {
+          g.setColour(ebonyCol.withAlpha(0.68f));
+          g.setFont(BoutiqueLookAndFeel::condensedFont(7.5f, 0.01f));
+          g.drawText("C" + juce::String(oct),
+                     kr.withTrimmedTop(area.getHeight() * 0.62f).withTrimmedBottom(1.5f),
                      juce::Justification::centredBottom, false);
         }
       }
+      ++whiteIdx;
     }
 
-    // Black keys
-    for (int i = 0; i < 128; ++i) {
-      if (isBlackKey(i)) {
-        juce::Rectangle<float> noteRect(area.getX() + i * noteWidth, area.getY(),
-                                        noteWidth, area.getHeight() * 0.58f);
-        g.setColour(ebony);
-        g.fillRect(noteRect);
-      }
+    // 2. Overlapping 53 black keys
+    for (int n = kMinNote; n <= kMaxNote; ++n) {
+      if (!isBlackKey(n))
+        continue;
+      const float bx = blackKeyLeftX(area.getX(), countWhiteKeysBefore(n), whiteW, n);
+      const juce::Rectangle<float> kr(bx, area.getY(), blackW, blackH);
+      const bool lit = (liveMonitor != nullptr) && liveMonitor->isNoteActive(n);
+      g.setColour(lit ? activeKey.brighter(0.18f) : ebonyCol);
+      g.fillRect(kr);
+      g.setColour(juce::Colour(0x22FFFFFF));
+      g.fillRect(kr.getX() + 0.5f, kr.getBottom() - 1.5f,
+                 juce::jmax(1.0f, kr.getWidth() - 1.0f), 0.9f);
+      g.setColour(juce::Colour(0x66000000));
+      g.drawRect(kr, 0.5f);
     }
   }
 
   void drawRangeOverlay(juce::Graphics &g, juce::Rectangle<float> area, int idx) {
-    const float noteWidth = area.getWidth() / 128.0f;
-    const float x1 = area.getX() + lowNote[idx] * noteWidth;
-    const float x2 = area.getX() + (highNote[idx] + 1) * noteWidth;
+    float x1 = area.getX(), dummy = 0.0f, x2 = area.getRight();
+    Fanfare::PianoKeyGeometry::computeNoteXSpan(area, lowNote[idx], x1, dummy);
+    Fanfare::PianoKeyGeometry::computeNoteXSpan(area, highNote[idx], dummy, x2);
     const auto sockCol = getSocketColor(idx);
 
     // Dimmed out-of-range regions
-    g.setColour(juce::Colour(0x9E111317));
+    g.setColour(juce::Colour(0xA6111317));
     if (x1 > area.getX())
       g.fillRect(area.withWidth(x1 - area.getX()));
     if (x2 < area.getRight())
       g.fillRect(area.withX(x2).withWidth(area.getRight() - x2));
 
     // Active range highlight
-    g.setColour(sockCol.withAlpha(0.30f));
-    g.fillRect(juce::Rectangle<float>(x1, area.getY(), x2 - x1, area.getHeight()));
+    g.setColour(sockCol.withAlpha(0.26f));
+    g.fillRect(juce::Rectangle<float>(x1, area.getY(), juce::jmax(2.0f, x2 - x1), area.getHeight()));
 
     // Boundary handles
     g.setColour(sockCol);
-    g.drawVerticalLine((int)x1, area.getY() - 1.0f, area.getBottom() + 1.0f);
-    g.drawVerticalLine((int)x2, area.getY() - 1.0f, area.getBottom() + 1.0f);
+    g.fillRect(x1, area.getY(), 2.0f, area.getHeight());
+    g.fillRect(juce::jmax(area.getX(), x2 - 2.0f), area.getY(), 2.0f, area.getHeight());
 
-    // Handle notches at top
+    // Handle notches at top & bottom
     juce::Path lowCap;
-    lowCap.addTriangle(x1, area.getY(), x1 + 4.0f, area.getY(), x1, area.getY() + 5.0f);
+    lowCap.addTriangle(x1, area.getY(), x1 + 5.0f, area.getY(), x1, area.getY() + 6.0f);
     g.fillPath(lowCap);
 
     juce::Path highCap;
-    highCap.addTriangle(x2, area.getY(), x2 - 4.0f, area.getY(), x2, area.getY() + 5.0f);
+    highCap.addTriangle(x2, area.getY(), x2 - 5.0f, area.getY(), x2, area.getY() + 6.0f);
     g.fillPath(highCap);
   }
 

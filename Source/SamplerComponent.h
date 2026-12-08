@@ -6,18 +6,17 @@
 #include "ButtonRoles.h"
 #include "WaveformSpliceEditor.h"
 #include "HelpLauncher.h"
+#include "SamplerDragPayloads.h"
 #include "ThemeManager.h"
 
 class SamplerSlotRow : public juce::Component,
                        public juce::FileDragAndDropTarget {
 public:
-    SamplerSlotRow(RackSlot& slot, int slotIndex)
-        : slotRef(slot), idx(slotIndex)
+    SamplerSlotRow(RackSlot& slot, int slotIndex, int ownerStripIdx = -1)
+        : slotRef(slot), idx(slotIndex), ownerStripIndex(ownerStripIdx),
+          padBadge(slotIndex, [this] { if (onRowSelected) onRowSelected(); }, [this] { startPadDrag(); })
     {
-        padLabel.setText("PAD " + juce::String(idx + 1), juce::dontSendNotification);
-        padLabel.setFont(juce::FontOptions("Barlow Condensed", 13.0f, juce::Font::bold));
-        padLabel.setColour(juce::Label::textColourId, ThemeManager::get(Theme::Role::engrave));
-        addAndMakeVisible(padLabel);
+        addAndMakeVisible(padBadge);
 
         // MIDI Learn Button (L)
         learnBtn.setButtonText("L");
@@ -30,12 +29,13 @@ public:
         };
         addAndMakeVisible(learnBtn);
 
-        dropButton.setButtonText("+ Load WAV or Drop File");
+        dropButton.setButtonText("+ Load Audio or Drop File");
         Fanfare::setButtonRole(dropButton, Fanfare::ButtonRole::PluginSlot);
         dropButton.onClick = [this] {
             if (onRowSelected) onRowSelected();
             chooseFile();
         };
+        dropButton.onStartPadDrag = [this] { startPadDrag(); };
         addAndMakeVisible(dropButton);
 
         volSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
@@ -85,20 +85,10 @@ public:
         rootSlider.setTextBoxIsEditable(true);
         addAndMakeVisible(rootSlider);
 
-        rangeSlider.setSliderStyle(juce::Slider::TwoValueHorizontal);
-        rangeSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
-        rangeSlider.setRange(0, 127, 1);
-        rangeSlider.setTooltip("Key Range (Low - High)");
-        rangeSlider.onValueChange = [this] {
-            updateConfig();
-            rangeLoEditor.setText(noteToText(rangeSlider.getMinValue()), juce::dontSendNotification);
-            rangeHiEditor.setText(noteToText(rangeSlider.getMaxValue()), juce::dontSendNotification);
-        };
-        addAndMakeVisible(rangeSlider);
-
         rangeLoEditor.setFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 11.5f, juce::Font::plain));
         rangeLoEditor.setJustification(juce::Justification::centred);
         rangeLoEditor.setInputRestrictions(4);
+        rangeLoEditor.setTooltip("Low key (type note e.g. C2, or drag pad/handles on Stage Keyboard below)");
         rangeLoEditor.onReturnKey = [this] { commitRangeEditor(true); };
         rangeLoEditor.onFocusLost = [this] { commitRangeEditor(true); };
         addAndMakeVisible(rangeLoEditor);
@@ -106,9 +96,22 @@ public:
         rangeHiEditor.setFont(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 11.5f, juce::Font::plain));
         rangeHiEditor.setJustification(juce::Justification::centred);
         rangeHiEditor.setInputRestrictions(4);
+        rangeHiEditor.setTooltip("High key (type note e.g. G3, or drag pad/handles on Stage Keyboard below)");
         rangeHiEditor.onReturnKey = [this] { commitRangeEditor(false); };
         rangeHiEditor.onFocusLost = [this] { commitRangeEditor(false); };
         addAndMakeVisible(rangeHiEditor);
+
+        fullRangeBtn.setButtonText("FULL");
+        fullRangeBtn.setTooltip("Reset pad key range to full keyboard (C-1 - G9)");
+        Fanfare::setButtonRole(fullRangeBtn, Fanfare::ButtonRole::Subtle);
+        fullRangeBtn.onClick = [this] {
+            if (onRowSelected) onRowSelected();
+            keyLowVal = 0;
+            keyHighVal = 127;
+            updateConfig();
+            updateUI();
+        };
+        addAndMakeVisible(fullRangeBtn);
 
         clearBtn.setButtonText("X");
         clearBtn.setTooltip("Clear sample");
@@ -132,31 +135,37 @@ public:
             g.setColour(accent.withAlpha(0.45f));
             g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(1.0f), 3.0f, 1.0f);
         }
+        if (!rangeDashBounds.isEmpty()) {
+            g.setColour(ThemeManager::get(Theme::Role::textDim));
+            g.setFont(BoutiqueLookAndFeel::monoFont(11.0f, true));
+            g.drawText("-", rangeDashBounds, juce::Justification::centred, false);
+        }
     }
 
     void resized() override {
         auto bounds = getLocalBounds().reduced(2);
-        padLabel.setBounds(bounds.removeFromLeft(40).reduced(2));
+        padBadge.setBounds(bounds.removeFromLeft(44).reduced(2, 3));
         learnBtn.setBounds(bounds.removeFromLeft(20).reduced(2));
         clearBtn.setBounds(bounds.removeFromRight(25).reduced(2));
 
-        int w = bounds.getWidth();
-        dropButton.setBounds(bounds.removeFromLeft((int)(w * 0.28f)).reduced(2));
-        volSlider.setBounds(bounds.removeFromLeft((int)(w * 0.10f)).reduced(2));
-        volCcBtn.setBounds(bounds.removeFromLeft(48).reduced(2));
-        loopBtn.setBounds(bounds.removeFromLeft(52).reduced(2));
-        pitchSlider.setBounds(bounds.removeFromLeft((int)(w * 0.10f)).reduced(2));
-        rootSlider.setBounds(bounds.removeFromLeft((int)(w * 0.10f)).reduced(2));
-        rangeLoEditor.setBounds(bounds.removeFromLeft(42).reduced(2));
-        rangeHiEditor.setBounds(bounds.removeFromLeft(42).reduced(2));
-        rangeSlider.setBounds(bounds.reduced(2));
+        auto rangeArea = bounds.removeFromRight(144);
+        rangeLoEditor.setBounds(rangeArea.removeFromLeft(46).reduced(1, 3));
+        rangeDashBounds = rangeArea.removeFromLeft(8);
+        rangeHiEditor.setBounds(rangeArea.removeFromLeft(46).reduced(1, 3));
+        rangeArea.removeFromLeft(2);
+        fullRangeBtn.setBounds(rangeArea.reduced(1, 3));
+
+        rootSlider.setBounds(bounds.removeFromRight(48).reduced(2));
+        pitchSlider.setBounds(bounds.removeFromRight(48).reduced(2));
+        loopBtn.setBounds(bounds.removeFromRight(54).reduced(2));
+        volCcBtn.setBounds(bounds.removeFromRight(48).reduced(2));
+        volSlider.setBounds(bounds.removeFromRight(48).reduced(2));
+        dropButton.setBounds(bounds.reduced(2));
     }
 
     bool isInterestedInFileDrag(const juce::StringArray& files) override {
-        if (files.size() > 0) {
-            juce::File f(files[0]);
-            return f.getFileExtension().equalsIgnoreCase(".wav");
-        }
+        if (files.size() > 0)
+            return Fanfare::SamplerPadDragPayload::isSupportedAudioFile(juce::File(files[0]));
         return false;
     }
 
@@ -173,9 +182,7 @@ public:
     void setSelected(bool s) {
         if (isSelected != s) {
             isSelected = s;
-            padLabel.setColour(juce::Label::textColourId,
-                               isSelected ? ThemeManager::get(Theme::Role::accent)
-                                          : ThemeManager::get(Theme::Role::engrave));
+            padBadge.setSelected(s);
             repaint();
         }
     }
@@ -189,13 +196,17 @@ public:
 
     void updateUI() {
         auto cfg = slotRef.getSampler().getSlotConfig(idx);
-        if (cfg.wavPath.isNotEmpty()) {
+        const bool hasFile = cfg.wavPath.isNotEmpty();
+        dropButton.setHasSampleLoaded(hasFile);
+        if (hasFile) {
             juce::File f(cfg.wavPath);
             dropButton.setButtonText(f.getFileName());
+            dropButton.setTooltip("Click to replace sample, or drag down onto Stage Keyboard to assign key");
             dropButton.getProperties().set("hasPlugin", true);
             dropButton.getProperties().set("slotAccent", (juce::int64)ThemeManager::get(Theme::Role::ok).getARGB());
         } else {
-            dropButton.setButtonText("+ Load WAV or Drop File");
+            dropButton.setButtonText("+ Load Audio or Drop File");
+            dropButton.setTooltip("Load an audio sample (.wav, .aif, .flac, .ogg, .mp3)");
             dropButton.getProperties().set("hasPlugin", false);
             dropButton.getProperties().remove("slotAccent");
         }
@@ -204,9 +215,11 @@ public:
         volSlider.setValue(cfg.volume, juce::dontSendNotification);
         pitchSlider.setValue(cfg.pitchOffsetSemitones, juce::dontSendNotification);
         rootSlider.setValue(cfg.rootNote, juce::dontSendNotification);
-        rangeSlider.setMinAndMaxValues(cfg.keyLow, cfg.keyHigh, juce::dontSendNotification);
-        rangeLoEditor.setText(noteToText(cfg.keyLow), juce::dontSendNotification);
-        rangeHiEditor.setText(noteToText(cfg.keyHigh), juce::dontSendNotification);
+        keyLowVal = juce::jlimit(0, 127, cfg.keyLow);
+        keyHighVal = juce::jlimit(keyLowVal, 127, cfg.keyHigh);
+        rangeLoEditor.setText(noteToText(keyLowVal), juce::dontSendNotification);
+        rangeHiEditor.setText(noteToText(keyHighVal), juce::dontSendNotification);
+        fullRangeBtn.setEnabled(!(keyLowVal == 0 && keyHighVal == 127));
 
         loopBtn.setToggleState(cfg.isLooping, juce::dontSendNotification);
         updateLoopBtnVisual();
@@ -224,11 +237,121 @@ public:
     std::function<void(bool)> onLearnToggled;
 
 private:
+    void startPadDrag() {
+        auto* container = juce::DragAndDropContainer::findParentDragContainerFor(this);
+        if (container == nullptr)
+            return;
+        const auto cfg = slotRef.getSampler().getSlotConfig(idx);
+        const juce::String sampleName =
+            cfg.wavPath.isNotEmpty() ? juce::File(cfg.wavPath).getFileName() : juce::String();
+        container->startDragging(
+            Fanfare::SamplerPadDragPayload::toVar(ownerStripIndex, idx, sampleName),
+            this, Fanfare::SamplerPadDragPayload::createDragBadge(idx, sampleName), true);
+    }
+
+    struct PadDragBadge final : public juce::Component,
+                                public juce::SettableTooltipClient {
+        PadDragBadge(int padIdxToUse, std::function<void()> onSelectCb, std::function<void()> onDragCb)
+            : padIdx(padIdxToUse), onSelect(std::move(onSelectCb)), onDrag(std::move(onDragCb)) {
+            setMouseCursor(juce::MouseCursor::DraggingHandCursor);
+            setTooltip("Drag PAD " + juce::String(padIdx + 1) +
+                       " onto Stage Keyboard to assign key (Shift+drop expands range)");
+        }
+
+        void setSelected(bool s) {
+            if (selected != s) {
+                selected = s;
+                repaint();
+            }
+        }
+
+        void paint(juce::Graphics& g) override {
+            const auto b = getLocalBounds().toFloat().reduced(0.5f);
+            g.setColour(ThemeManager::get(Theme::Role::panelAlt));
+            g.fillRoundedRectangle(b, 3.0f);
+            g.setColour(selected ? ThemeManager::get(Theme::Role::accent)
+                                 : ThemeManager::get(Theme::Role::border));
+            g.drawRoundedRectangle(b, 3.0f, 1.0f);
+
+            // Tactile 2x3 grip dots on the left
+            g.setColour(ThemeManager::get(Theme::Role::textFaint));
+            const float gx = b.getX() + 3.5f;
+            const float midY = b.getCentreY();
+            for (int row = -1; row <= 1; ++row) {
+                for (int col = 0; col < 2; ++col) {
+                    g.fillEllipse(gx + (float)col * 3.0f, midY + (float)row * 3.5f - 1.0f, 1.8f, 1.8f);
+                }
+            }
+
+            g.setColour(selected ? ThemeManager::get(Theme::Role::accent)
+                                 : ThemeManager::get(Theme::Role::engrave));
+            g.setFont(BoutiqueLookAndFeel::condensedFont(11.5f, 0.03f));
+            g.drawText("P" + juce::String(padIdx + 1),
+                       b.withTrimmedLeft(10.0f).withTrimmedRight(2.0f),
+                       juce::Justification::centred, false);
+        }
+
+        void mouseDown(const juce::MouseEvent&) override {
+            dragStarted = false;
+            if (onSelect) onSelect();
+        }
+
+        void mouseDrag(const juce::MouseEvent& e) override {
+            if (!dragStarted && e.getDistanceFromDragStart() >= 4) {
+                dragStarted = true;
+                if (onDrag) onDrag();
+            }
+        }
+
+        void mouseUp(const juce::MouseEvent&) override {
+            dragStarted = false;
+        }
+
+        int padIdx = 0;
+        bool selected = false;
+        bool dragStarted = false;
+        std::function<void()> onSelect;
+        std::function<void()> onDrag;
+    };
+
+    struct DraggableSampleSlotButton final : public juce::TextButton {
+        void setHasSampleLoaded(bool loaded) noexcept { hasSampleLoaded = loaded; }
+
+        void mouseDown(const juce::MouseEvent& e) override {
+            dragStarted = false;
+            juce::TextButton::mouseDown(e);
+        }
+
+        void mouseDrag(const juce::MouseEvent& e) override {
+            if (hasSampleLoaded && !dragStarted && e.getDistanceFromDragStart() >= 5) {
+                dragStarted = true;
+                setState(juce::Button::buttonNormal);
+                if (onStartPadDrag) onStartPadDrag();
+                return;
+            }
+            if (!dragStarted)
+                juce::TextButton::mouseDrag(e);
+        }
+
+        void mouseUp(const juce::MouseEvent& e) override {
+            if (dragStarted) {
+                dragStarted = false;
+                setState(juce::Button::buttonNormal);
+                return;
+            }
+            juce::TextButton::mouseUp(e);
+        }
+
+        std::function<void()> onStartPadDrag;
+        bool hasSampleLoaded = false;
+        bool dragStarted = false;
+    };
+
     void chooseFile() {
         fileChooser = std::make_unique<juce::FileChooser>(
-            "Select a WAV file...",
+            "Select an audio sample...",
             juce::File::getSpecialLocation(juce::File::userHomeDirectory),
-            "*.wav"
+            "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3"
         );
         juce::Component::SafePointer<SamplerSlotRow> safeThis(this);
         fileChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
@@ -262,8 +385,8 @@ private:
         cfg.volume = (float)volSlider.getValue();
         cfg.pitchOffsetSemitones = (float)pitchSlider.getValue();
         cfg.rootNote = (int)rootSlider.getValue();
-        cfg.keyLow = (int)rangeSlider.getMinValue();
-        cfg.keyHigh = (int)rangeSlider.getMaxValue();
+        cfg.keyLow = juce::jlimit(0, 127, keyLowVal);
+        cfg.keyHigh = juce::jlimit(cfg.keyLow, 127, keyHighVal);
         cfg.isLooping = loopBtn.getToggleState();
         slotRef.getSampler().setSlotConfig(idx, cfg);
     }
@@ -330,40 +453,46 @@ private:
 
     void commitRangeEditor(bool isLow) {
         auto& ed = isLow ? rangeLoEditor : rangeHiEditor;
-        int curLow = (int)rangeSlider.getMinValue();
-        int curHigh = (int)rangeSlider.getMaxValue();
-        double parsed = noteFromText(ed.getText());
+        const int curLow = keyLowVal;
+        const int curHigh = keyHighVal;
+        const double parsed = noteFromText(ed.getText());
         if (parsed < 0.0) {
             ed.setText(noteToText(isLow ? curLow : curHigh), juce::dontSendNotification);
             return;
         }
-        int v = (int)parsed;
+        const int v = (int)parsed;
         int lo = isLow ? v : curLow;
         int hi = isLow ? curHigh : v;
         if (lo > hi) {
             if (isLow) hi = lo;
             else lo = hi;
         }
-        rangeSlider.setMinAndMaxValues(lo, hi, juce::dontSendNotification);
+        keyLowVal = juce::jlimit(0, 127, lo);
+        keyHighVal = juce::jlimit(keyLowVal, 127, hi);
         updateConfig();
-        rangeLoEditor.setText(noteToText((int)rangeSlider.getMinValue()), juce::dontSendNotification);
-        rangeHiEditor.setText(noteToText((int)rangeSlider.getMaxValue()), juce::dontSendNotification);
+        rangeLoEditor.setText(noteToText(keyLowVal), juce::dontSendNotification);
+        rangeHiEditor.setText(noteToText(keyHighVal), juce::dontSendNotification);
+        fullRangeBtn.setEnabled(!(keyLowVal == 0 && keyHighVal == 127));
     }
 
     RackSlot& slotRef;
     int idx;
+    int ownerStripIndex = -1;
+    int keyLowVal = 0;
+    int keyHighVal = 127;
+    juce::Rectangle<int> rangeDashBounds;
 
-    juce::Label padLabel;
+    PadDragBadge padBadge;
     juce::TextButton learnBtn;
-    juce::TextButton dropButton;
+    DraggableSampleSlotButton dropButton;
     juce::Slider volSlider;
     juce::TextButton volCcBtn;
     juce::TextButton loopBtn;
     juce::Slider pitchSlider;
     juce::Slider rootSlider;
-    juce::Slider rangeSlider;
     juce::TextEditor rangeLoEditor;
     juce::TextEditor rangeHiEditor;
+    juce::TextButton fullRangeBtn;
     juce::TextButton clearBtn;
 
     void showCcMenu() {
@@ -402,8 +531,8 @@ private:
 
 class SamplerComponent : public juce::Component {
 public:
-    SamplerComponent(RackSlot& slot, std::function<void()> onClose)
-        : slotRef(slot), closeCallback(onClose),
+    SamplerComponent(RackSlot& slot, std::function<void()> onClose, int ownerStripIdx = -1)
+        : slotRef(slot), closeCallback(onClose), ownerStripIndex(ownerStripIdx),
           spliceEditor([this](float start, float end) {
               if (selectedRowIndex >= 0 && selectedRowIndex < 8) {
                   auto cfg = slotRef.getSampler().getSlotConfig(selectedRowIndex);
@@ -451,7 +580,7 @@ public:
         styleHeader(rangeHeader, "KEY MAP RANGE");
 
         for (int i = 0; i < 8; ++i) {
-            auto* row = new SamplerSlotRow(slotRef, i);
+            auto* row = new SamplerSlotRow(slotRef, i, ownerStripIndex);
             row->onRowSelected = [this, i] { selectRow(i); };
             row->onLearnToggled = [this, i](bool learning) {
                 if (learning) {
@@ -524,20 +653,19 @@ public:
 
         bounds.removeFromTop(8);
 
-        auto headerArea = bounds.removeFromTop(20);
-        headerArea.removeFromLeft(40);
+        auto headerArea = bounds.removeFromTop(20).reduced(2, 0);
+        headerArea.removeFromLeft(44);
         learnHeader.setBounds(headerArea.removeFromLeft(20));
-        headerArea.removeFromLeft(5);
-        headerArea.removeFromRight(27);
+        headerArea.removeFromRight(25);
 
-        int w = headerArea.getWidth();
-        fileHeader.setBounds(headerArea.removeFromLeft((int)(w * 0.28f)));
-        volHeader.setBounds(headerArea.removeFromLeft((int)(w * 0.10f)));
-        ccHeader.setBounds(headerArea.removeFromLeft(48));
-        modeHeader.setBounds(headerArea.removeFromLeft(52));
-        pitchHeader.setBounds(headerArea.removeFromLeft((int)(w * 0.10f)));
-        rootHeader.setBounds(headerArea.removeFromLeft((int)(w * 0.10f)));
-        rangeHeader.setBounds(headerArea);
+        rangeHeader.setBounds(headerArea.removeFromRight(144));
+        rootHeader.setBounds(headerArea.removeFromRight(48));
+        pitchHeader.setBounds(headerArea.removeFromRight(48));
+        modeHeader.setBounds(headerArea.removeFromRight(54));
+        ccHeader.setBounds(headerArea.removeFromRight(48));
+        volHeader.setBounds(headerArea.removeFromRight(48));
+        headerArea.removeFromLeft(4);
+        fileHeader.setBounds(headerArea);
 
         bounds.removeFromTop(2);
 
@@ -588,7 +716,11 @@ public:
         decSlider.setValue(cfg.decaySec, juce::dontSendNotification);
         susSlider.setValue(cfg.sustainLevel, juce::dontSendNotification);
         relSlider.setValue(cfg.releaseSec, juce::dontSendNotification);
+        if (onPadSelected)
+            onPadSelected(idx);
     }
+
+    std::function<void(int)> onPadSelected;
 
     void pushAdsrToSelectedPad() {
         if (selectedRowIndex < 0 || selectedRowIndex >= 8)
@@ -599,6 +731,51 @@ public:
         cfg.sustainLevel = (float)susSlider.getValue();
         cfg.releaseSec = (float)relSlider.getValue();
         slotRef.getSampler().setSlotConfig(selectedRowIndex, cfg);
+    }
+
+    void updateForHostBounds(juce::Rectangle<int> hostArea) {
+        const int targetW = juce::jmax(560, juce::jmin(hostArea.getWidth() - 28, 740));
+        const int targetH = juce::jmax(360, juce::jmin(hostArea.getHeight() - 16, 580));
+        if (!dragger.userMoved) {
+            setBounds(hostArea.withSizeKeepingCentre(targetW, targetH));
+        } else {
+            auto b = getBounds().withSize(targetW, targetH);
+            const int minX = hostArea.getX();
+            const int maxX = juce::jmax(minX, hostArea.getRight() - targetW);
+            const int minY = hostArea.getY();
+            const int maxY = juce::jmax(minY, hostArea.getBottom() - targetH);
+            setBounds(juce::jlimit(minX, maxX, b.getX()),
+                      juce::jlimit(minY, maxY, b.getY()), targetW, targetH);
+        }
+    }
+
+    void refreshFromModel(int selectPadIdx = -1) {
+        const bool on = slotRef.getSampler().enabled.load();
+        enableBtn.setToggleState(on, juce::dontSendNotification);
+        enableBtn.setButtonText(on ? "SAMPLER: ON" : "SAMPLER: OFF");
+        Fanfare::setButtonRole(enableBtn, on ? Fanfare::ButtonRole::Primary : Fanfare::ButtonRole::Standard);
+        enableBtn.repaint();
+
+        for (auto* row : rows) {
+            if (row != nullptr)
+                row->updateUI();
+        }
+        if (selectPadIdx >= 0 && selectPadIdx < 8)
+            selectRow(selectPadIdx);
+        else
+            selectRow(selectedRowIndex);
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override {
+        dragger.beginDrag(*this, e, 48);
+    }
+
+    void mouseDrag(const juce::MouseEvent& e) override {
+        dragger.continueDrag(*this, e);
+    }
+
+    void mouseUp(const juce::MouseEvent&) override {
+        dragger.endDrag();
     }
 
     void handleMidiNote(int noteNum) {
@@ -630,6 +807,8 @@ public:
 private:
     RackSlot& slotRef;
     std::function<void()> closeCallback;
+    int ownerStripIndex = -1;
+    Fanfare::OverlayDragger dragger;
 
     juce::TextButton enableBtn;
     juce::TextButton closeBtn{"CLOSE"};

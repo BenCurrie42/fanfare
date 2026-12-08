@@ -13,7 +13,6 @@
 #include "../SynthFaceplatesData.h"
 #include "../SynthConstants.h"
 #include "../SynthParams.h"
-#include "OnscreenKeyboard.h"
 #include "SynthControlCallbacks.h"
 #include "SynthHeaderBar.h"
 #include "SynthLayoutSpec.h"
@@ -78,11 +77,10 @@ public:
                         int chainIdx = 0)
       : slotRef(slot), chainIndex(juce::jlimit(0, 2, chainIdx)),
         synth(slot.getSynth(chainIndex)), closeCallback(std::move(onClose)),
-        header(synth), keyboard(synth) {
+        header(synth) {
     using namespace FanfareSynth;
 
     header.setChainSlotIndex(chainIndex);
-    setWantsKeyboardFocus(true);
     addAndMakeVisible(header);
 
     header.onPowerToggled = [this](bool) {
@@ -96,13 +94,6 @@ public:
     header.initBtn.onClick = [this] { loadInitPatch(); };
     header.saveBtn.onClick = [this] { promptSaveUserPreset(); };
     header.delBtn.onClick = [this] { promptDeleteUserPreset(); };
-    header.keysBtn.onClick = [this] {
-      showKeyboard = header.keysBtn.getToggleState();
-      keyboard.setKeyboardEnabled(showKeyboard);
-      keyboard.setVisible(showKeyboard);
-      resized();
-      repaint();
-    };
     header.onOpenMidiDialog = [this] {
       showMidiRoutingDialog();
     };
@@ -129,8 +120,6 @@ public:
     };
 
     buildSectionsFromSpec();
-    addAndMakeVisible(keyboard);
-    keyboard.setVisible(false);
 
     resizeLimits.setSizeLimits(UiMetrics::kMinOverlayWidth,
                                UiMetrics::kMinOverlayHeight,
@@ -174,25 +163,7 @@ public:
     stopTimer();
     if (compareActive && preCompareWorkingState.isObject())
       synth.applyState(preCompareWorkingState, true);
-    keyboard.releaseAllNotes();
     Fanfare::MidiLearnBus::getInstance().disarmIfOwner(this);
-  }
-
-  void visibilityChanged() override {
-    if (isVisible() && showKeyboard)
-      keyboard.grabKeyboardFocus();
-  }
-
-  bool keyPressed(const juce::KeyPress &key) override {
-    if (!showKeyboard)
-      return false;
-    return keyboard.handleKeyPressed(key);
-  }
-
-  bool keyStateChanged(bool) override {
-    if (!showKeyboard)
-      return false;
-    return keyboard.handleKeyStateChange();
   }
 
   void paint(juce::Graphics &g) override {
@@ -238,11 +209,6 @@ public:
 
     header.setBounds(area.removeFromTop(kHeaderHeight));
     area.removeFromTop(kSectionGap);
-
-    if (showKeyboard) {
-      keyboard.setBounds(area.removeFromBottom(kKeyboardStripHeight));
-      area.removeFromBottom(kSectionGap);
-    }
 
     if (controlCheekSection != nullptr) {
       const int cheekW =
@@ -839,7 +805,6 @@ private:
   std::function<void()> closeCallback;
 
   FanfareSynth::Ui::SynthHeaderBar header;
-  FanfareSynth::Ui::OnscreenKeyboard keyboard;
   juce::ComponentBoundsConstrainer resizeLimits;
   std::unique_ptr<juce::ResizableCornerComponent> resizer;
 
@@ -864,7 +829,6 @@ private:
   bool isDraggingControl = false;
   bool isFineGearActive = false;
   bool compareActive = false;
-  bool showKeyboard = false;
   bool applyingHostBounds = false;
   bool userDraggedCorner = false;
   bool minimized = false;

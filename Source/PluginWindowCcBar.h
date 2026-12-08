@@ -68,7 +68,7 @@ public:
 
     if (hostedEditor != nullptr) {
       addAndMakeVisible(hostedEditor.get());
-      setSize(juce::jmax(400, hostedEditor->getWidth()),
+      setSize(juce::jmax(220, hostedEditor->getWidth()),
               hostedEditor->getHeight() + currentBarHeight());
     } else {
       setSize(420, currentBarHeight() + 120);
@@ -133,7 +133,25 @@ public:
     }
 
     if (hostedEditor != nullptr)
+    {
+      syncingChildBounds = true;
       hostedEditor->setBounds(area);
+      syncingChildBounds = false;
+    }
+  }
+
+  void childBoundsChanged(juce::Component *child) override {
+    if (syncingChildBounds || child == nullptr || child != hostedEditor.get())
+      return;
+    const int targetW = juce::jmax(220, child->getWidth());
+    const int targetH = child->getHeight() + currentBarHeight();
+    if (targetW == getWidth() && targetH == getHeight())
+      return;
+    syncingChildBounds = true;
+    setSize(targetW, targetH);
+    if (auto *dw = findParentComponentOfClass<juce::DocumentWindow>())
+      dw->setContentComponentSize(targetW, targetH);
+    syncingChildBounds = false;
   }
 
 private:
@@ -242,6 +260,7 @@ private:
 
   bool expanded = false;
   bool passAllActive = false;
+  bool syncingChildBounds = false;
   bool hasSavedAllowedCCs = false;
   std::array<bool, 128> savedAllowedCCs{};
   std::array<bool, 128> touchedDuringPassAll{};

@@ -10,6 +10,7 @@
 #pragma once
 
 #include "Logger.h"
+#include "SlotPatchRemain.h"
 #include "ChannelStripProcessor.h"
 #include "SimpleArpeggiator.h"
 #include "OctaveHarmonizer.h"
@@ -48,7 +49,7 @@ public:
     arpeggiator.prepare(sampleRate);
     harmonizer.prepare(sampleRate);
     sampler.prepare(sampleRate);
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kMaxChainSlots; ++i) {
       chainSynths[i].prepare(sampleRate, maxBlockSize);
       chainFms[i].prepare(sampleRate, maxBlockSize);
       chainB3s[i].prepare(sampleRate, maxBlockSize);
@@ -68,7 +69,7 @@ public:
     mixerCCScratch.ensureSize(2048);
     synthMidiScratch.ensureSize(2048);
     injectedMidi.ensureSize(2048);
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < kMaxChainSlots; ++i)
       midiOutChain[i].ensureSize(1024);
     scratchBuffer.clear();
   }
@@ -79,28 +80,28 @@ public:
   SamplerProcessor& getSampler() { return sampler; }
   Mp3PlayerProcessor& getMp3Player() { return mp3Player; }
   FanfareSynthProcessor& getSynth(int chainIdx = 0) {
-    return chainSynths[juce::jlimit(0, 2, chainIdx)];
+    return chainSynths[juce::jlimit(0, kMaxChainSlots - 1, chainIdx)];
   }
   const FanfareSynthProcessor& getSynth(int chainIdx = 0) const {
-    return chainSynths[juce::jlimit(0, 2, chainIdx)];
+    return chainSynths[juce::jlimit(0, kMaxChainSlots - 1, chainIdx)];
   }
   FmSynthProcessor& getFmSynth(int chainIdx = 0) {
-    return chainFms[juce::jlimit(0, 2, chainIdx)];
+    return chainFms[juce::jlimit(0, kMaxChainSlots - 1, chainIdx)];
   }
   const FmSynthProcessor& getFmSynth(int chainIdx = 0) const {
-    return chainFms[juce::jlimit(0, 2, chainIdx)];
+    return chainFms[juce::jlimit(0, kMaxChainSlots - 1, chainIdx)];
   }
   B3OrganProcessor& getB3Organ(int chainIdx = 0) {
-    return chainB3s[juce::jlimit(0, 2, chainIdx)];
+    return chainB3s[juce::jlimit(0, kMaxChainSlots - 1, chainIdx)];
   }
   const B3OrganProcessor& getB3Organ(int chainIdx = 0) const {
-    return chainB3s[juce::jlimit(0, 2, chainIdx)];
+    return chainB3s[juce::jlimit(0, kMaxChainSlots - 1, chainIdx)];
   }
   EpPianoProcessor& getEpPiano(int chainIdx = 0) {
-    return chainEps[juce::jlimit(0, 2, chainIdx)];
+    return chainEps[juce::jlimit(0, kMaxChainSlots - 1, chainIdx)];
   }
   const EpPianoProcessor& getEpPiano(int chainIdx = 0) const {
-    return chainEps[juce::jlimit(0, 2, chainIdx)];
+    return chainEps[juce::jlimit(0, kMaxChainSlots - 1, chainIdx)];
   }
   Fanfare::PedalboardProcessor& getPedalboard(int chainIdx = 0) {
     return chainPedalboards[juce::jlimit(0, kMaxChainSlots - 1, chainIdx)];
@@ -143,20 +144,20 @@ public:
 
   // --- Chain-slot MIDI OUT configuration (message-thread setters/accessors) ---
   bool isChainSlotMidiOut(int i) const {
-    return (i >= 0 && i < 3) ? chainMidiOut[i].isMidiOut.load() : false;
+    return (i >= 0 && i < kMaxChainSlots) ? chainMidiOut[i].isMidiOut.load() : false;
   }
   int getChainSlotMidiOutDeviceIndex(int i) const {
-    return (i >= 0 && i < 3) ? chainMidiOut[i].deviceIndex.load() : -1;
+    return (i >= 0 && i < kMaxChainSlots) ? chainMidiOut[i].deviceIndex.load() : -1;
   }
   int getChainSlotMidiOutChannel(int i) const {
-    return (i >= 0 && i < 3) ? chainMidiOut[i].channel.load() : 1;
+    return (i >= 0 && i < kMaxChainSlots) ? chainMidiOut[i].channel.load() : 1;
   }
   const juce::String& getChainSlotMidiOutIdentifier(int i) const {
     static const juce::String empty;
-    return (i >= 0 && i < 3) ? chainMidiOutIdentifier[i] : empty;
+    return (i >= 0 && i < kMaxChainSlots) ? chainMidiOutIdentifier[i] : empty;
   }
   juce::String getChainSlotMidiOutName(int i) const {
-    return (i >= 0 && i < 3) ? chainMidiOutName[i] : juce::String();
+    return (i >= 0 && i < kMaxChainSlots) ? chainMidiOutName[i] : juce::String();
   }
 
   // Resolve a chain slot to a MIDI OUT destination (engine opens the device and
@@ -164,7 +165,7 @@ public:
   void setChainSlotMidiOut(int i, int deviceIndex, int channel,
                            const juce::String &deviceIdentifier,
                            const juce::String &deviceName) {
-    if (i < 0 || i >= 3)
+    if (i < 0 || i >= kMaxChainSlots)
       return;
     clearChainSlotSynth(i);
     clearChainSlotFm(i);
@@ -195,7 +196,7 @@ public:
   }
 
   void clearChainSlotMidiOut(int i) {
-    if (i < 0 || i >= 3)
+    if (i < 0 || i >= kMaxChainSlots)
       return;
     chainMidiOut[i].isMidiOut.store(false);
     chainMidiOut[i].deviceIndex.store(-1);
@@ -206,11 +207,11 @@ public:
 
   // --- Chain-slot Built-in Synth (SYN-106) configuration ---
   bool isChainSlotSynth(int i) const {
-    return (i >= 0 && i < 3) ? chainIsSynth[i].load() : false;
+    return (i >= 0 && i < kMaxChainSlots) ? chainIsSynth[i].load() : false;
   }
 
   bool hasAnySynthSlot() const {
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < kMaxChainSlots; ++i)
       if (chainIsSynth[i].load() || chainSynths[i].enabled.load() ||
           chainIsFm[i].load() || chainFms[i].enabled.load() ||
           chainIsB3[i].load() || chainB3s[i].enabled.load() ||
@@ -221,11 +222,11 @@ public:
 
   // --- Chain-slot Built-in FM synth (CoplanDX) configuration ---
   bool isChainSlotFm(int i) const {
-    return (i >= 0 && i < 3) ? chainIsFm[i].load() : false;
+    return (i >= 0 && i < kMaxChainSlots) ? chainIsFm[i].load() : false;
   }
 
   void setChainSlotFm(int i, bool active, const juce::var &state = juce::var()) {
-    if (i < 0 || i >= 3)
+    if (i < 0 || i >= kMaxChainSlots)
       return;
     invalidateCachedCCParams(i);
     if (active) {
@@ -272,11 +273,11 @@ public:
 
   // --- Chain-slot Built-in B3 organ configuration ---
   bool isChainSlotB3(int i) const {
-    return (i >= 0 && i < 3) ? chainIsB3[i].load() : false;
+    return (i >= 0 && i < kMaxChainSlots) ? chainIsB3[i].load() : false;
   }
 
   void setChainSlotB3(int i, bool active, const juce::var &state = juce::var()) {
-    if (i < 0 || i >= 3)
+    if (i < 0 || i >= kMaxChainSlots)
       return;
     invalidateCachedCCParams(i);
     if (active) {
@@ -327,11 +328,11 @@ public:
 
   // --- Chain-slot Built-in E-piano (HotelBar) configuration ---
   bool isChainSlotEp(int i) const {
-    return (i >= 0 && i < 3) ? chainIsEp[i].load() : false;
+    return (i >= 0 && i < kMaxChainSlots) ? chainIsEp[i].load() : false;
   }
 
   void setChainSlotEp(int i, bool active, const juce::var &state = juce::var()) {
-    if (i < 0 || i >= 3)
+    if (i < 0 || i >= kMaxChainSlots)
       return;
     invalidateCachedCCParams(i);
     if (active) {
@@ -387,13 +388,11 @@ public:
       return;
     invalidateCachedCCParams(i);
     if (active) {
-      if (i < 3) {
-        clearChainSlotMidiOut(i);
-        clearChainSlotSynth(i);
-        clearChainSlotFm(i);
-        clearChainSlotB3(i);
-        clearChainSlotEp(i);
-      }
+      clearChainSlotMidiOut(i);
+      clearChainSlotSynth(i);
+      clearChainSlotFm(i);
+      clearChainSlotB3(i);
+      clearChainSlotEp(i);
       clearChainSlotPedalboard(i);
       chainPedalboards[i].clearAll();
       std::unique_ptr<juce::AudioPluginInstance> oldPlugin;
@@ -422,10 +421,10 @@ public:
   void clearChainSlotPedalboard(int i) { setChainSlotPedalboard(i, false); }
 
   int getFirstSynthChainSlot() const {
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < kMaxChainSlots; ++i)
       if (chainIsSynth[i].load())
         return i;
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < kMaxChainSlots; ++i)
       if (chainSynths[i].enabled.load())
         return i;
     return -1;
@@ -433,7 +432,7 @@ public:
 
   void setChainSlotSynth(int i, bool active,
                          const juce::var &state = juce::var()) {
-    if (i < 0 || i >= 3)
+    if (i < 0 || i >= kMaxChainSlots)
       return;
     invalidateCachedCCParams(i);
     if (active) {
@@ -471,7 +470,7 @@ public:
       chainSynths[i].enabled.store(false);
       pendingChainSynthReset[i].store(true, std::memory_order_release);
       if (getPluginInstance(i) == nullptr && !chainIsFm[i].load() &&
-          !chainIsEp[i].load())
+          !chainIsB3[i].load() && !chainIsEp[i].load())
         chainIsInstrument[i].store(false);
     }
   }
@@ -479,7 +478,9 @@ public:
   void clearChainSlotSynth(int i) { setChainSlotSynth(i, false); }
 
   // Per-chain-slot outgoing MIDI buffers (filled in processBlock, drained by engine).
-  const juce::MidiBuffer& getMidiOutChainBuffer(int i) const { return midiOutChain[i]; }
+  const juce::MidiBuffer& getMidiOutChainBuffer(int i) const {
+    return midiOutChain[juce::jlimit(0, kMaxChainSlots - 1, i)];
+  }
 
 
   void processBlock(juce::AudioBuffer<float> &slotBuffer,
@@ -490,14 +491,14 @@ public:
       arpeggiator.reset();
       harmonizer.reset();
       sampler.reset();
-      for (int i = 0; i < 3; ++i) {
+      for (int i = 0; i < kMaxChainSlots; ++i) {
         chainSynths[i].reset();
         chainFms[i].reset();
         chainB3s[i].reset();
         chainEps[i].reset();
       }
     }
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kMaxChainSlots; ++i) {
       if (pendingChainSynthReset[i].exchange(false, std::memory_order_acq_rel) &&
           !chainIsSynth[i].load())
         chainSynths[i].reset();
@@ -512,11 +513,11 @@ public:
         chainEps[i].reset();
     }
 
-    if (bypassed.load()) {
+    if (bypassed.load() && !patchRemain.isDraining()) {
       leftPeak.store(0.0f);
       rightPeak.store(0.0f);
       cpuUsage.store(0.0f);
-      for (int i = 0; i < 3; ++i)
+      for (int i = 0; i < kMaxChainSlots; ++i)
         chainCpuUsage[i].store(0.0f);
       {
         juce::SpinLock::ScopedTryLockType sl(injectedMidiLock);
@@ -524,14 +525,14 @@ public:
           injectedMidi.clear();
         }
       }
-      for (int i = 0; i < 3; ++i)
+      for (int i = 0; i < kMaxChainSlots; ++i)
         midiOutChain[i].clear();
       // Preserve panic requests across bypass so un-bypass never resurrects held voices.
       for (const auto metadata : midiMessages) {
         const auto m = metadata.getMessage();
         if (m.isController() && (m.getControllerNumber() == 120 || m.getControllerNumber() == 123)) {
           unbypassPanicPending.store(true);
-          for (int i = 0; i < 3; ++i) {
+          for (int i = 0; i < kMaxChainSlots; ++i) {
             if (chainMidiOut[i].isMidiOut.load() && chainSettings[i].enabled.load()) {
               const int outCh = chainMidiOut[i].channel.load();
               midiOutChain[i].addEvent(juce::MidiMessage::controllerEvent(outCh, 64, 0), 0);
@@ -671,7 +672,7 @@ public:
     // 1. Process VST Chain — instruments are summed in parallel, effects run in series.
     // A chain slot may also be a MIDI OUT target (no plugin); its filtered MIDI
     // is captured into midiOutChain[] for the engine to forward to hardware.
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < kMaxChainSlots; ++i)
       midiOutChain[i].clear();
 
     {
@@ -680,9 +681,9 @@ public:
       // while still allowing channel strip FX and metering below to run.
       juce::SpinLock::ScopedTryLockType pcl(pluginLock);
       if (pcl.isLocked()) {
-        int chainLen = juce::jmax((int)pluginChain.size(), 3);
+        int chainLen = juce::jmax((int)pluginChain.size(), kMaxChainSlots);
       for (int i = 0; i < chainLen; ++i) {
-        if (i < 3 && chainMidiOut[i].isMidiOut.load()) {
+        if (i < kMaxChainSlots && chainMidiOut[i].isMidiOut.load()) {
           if (i == drainSlot.load())
             drainSlot.store(-1); // MIDI-out slots don't fade
           if (chainSettings[i].enabled.load()) {
@@ -727,7 +728,7 @@ public:
           continue; // not a plugin slot
         }
 
-        if (i < 3 && chainIsSynth[i].load()) {
+        if (i < kMaxChainSlots && chainIsSynth[i].load()) {
           if (i == drainSlot.load() && !chainSynths[i].enabled.load())
             drainSlot.store(-1);
           if (chainSynths[i].enabled.load() &&
@@ -787,7 +788,7 @@ public:
           continue;
         }
 
-        if (i < 3 && chainIsFm[i].load()) {
+        if (i < kMaxChainSlots && chainIsFm[i].load()) {
           if (i == drainSlot.load() && !chainFms[i].enabled.load())
             drainSlot.store(-1);
           if (chainFms[i].enabled.load() &&
@@ -847,7 +848,7 @@ public:
           continue;
         }
 
-        if (i < 3 && chainIsB3[i].load()) {
+        if (i < kMaxChainSlots && chainIsB3[i].load()) {
           if (i == drainSlot.load() && !chainB3s[i].enabled.load())
             drainSlot.store(-1);
           if (chainB3s[i].enabled.load() &&
@@ -909,7 +910,7 @@ public:
           continue;
         }
 
-        if (i < 3 && chainIsEp[i].load()) {
+        if (i < kMaxChainSlots && chainIsEp[i].load()) {
           if (i == drainSlot.load() && !chainEps[i].enabled.load())
             drainSlot.store(-1);
           if (chainEps[i].enabled.load() &&
@@ -1230,7 +1231,7 @@ public:
                   juce::AudioBuffer<float> &aux1,
                   juce::AudioBuffer<float> &aux2,
                   int activeSamples = -1) {
-    if (bypassed.load())
+    if (!isAudioActive())
       return;
 
     int numSamples = (activeSamples >= 0)
@@ -1272,7 +1273,7 @@ public:
                        juce::AudioBuffer<float> &aux1,
                        juce::AudioBuffer<float> &aux2,
                        int activeSamples = -1) {
-    if (bypassed.load())
+    if (!isAudioActive())
       return;
 
     int numSamples = (activeSamples >= 0)
@@ -1302,7 +1303,7 @@ public:
   void sumToIemBus(const juce::AudioBuffer<float> &slotBuffer,
                    juce::AudioBuffer<float> &iemBus,
                    int activeSamples = -1) {
-    if (bypassed.load() || !iemEnabled.load())
+    if (!isAudioActive() || !iemEnabled.load())
       return;
 
     int numSamples = (activeSamples >= 0)
@@ -1328,7 +1329,7 @@ public:
                      juce::AudioBuffer<float> &aux1,
                      juce::AudioBuffer<float> &aux2,
                      int activeSamples = -1) {
-    if (bypassed.load())
+    if (!isAudioActive())
       return;
 
     int numSamples = (activeSamples >= 0)
@@ -1428,7 +1429,9 @@ public:
   }
   float getIemOffset() const { return iemOffset.load(); }
 
+  // Manual mute and PANIC: silence the strip immediately.
   void setBypass(bool shouldBypass) {
+    patchRemain.cancelDrain();
     const bool prev = bypassed.exchange(shouldBypass);
     if (prev != shouldBypass) {
       pendingBypassReset.store(true, std::memory_order_release);
@@ -1436,6 +1439,28 @@ public:
     }
   }
   bool isBypassed() const { return bypassed.load(); }
+
+  // Scene recall: the strip stops taking new notes at once, but keeps rendering
+  // what it is already holding until the notes are released and the tail has
+  // decayed. Deliberately does not set pendingBypassReset/unbypassPanicPending,
+  // which would flush exactly the voices Patch Remain is meant to preserve.
+  void setBypassSoft(bool shouldBypass) {
+    if (shouldBypass) {
+      if (!bypassed.load()) {
+        bypassed.store(true);
+        patchRemain.startDrain();
+      }
+    } else {
+      patchRemain.cancelDrain();
+      bypassed.store(false);
+    }
+  }
+  bool isDraining() const noexcept { return patchRemain.isDraining(); }
+  // Audible/must be rendered: either the strip is live, or it is still
+  // finishing the notes it was holding when the scene muted it.
+  bool isAudioActive() const noexcept { return !bypassed.load() || isDraining(); }
+  Fanfare::SlotPatchRemain &getPatchRemain() noexcept { return patchRemain; }
+  const Fanfare::SlotPatchRemain &getPatchRemain() const noexcept { return patchRemain; }
 
   // Solo is a listening tool, not mix state: it is never written to a song and
   // is cleared whenever a song loads. While any non-muted strip is soloed the
@@ -1456,6 +1481,17 @@ public:
   void unmapLevelCC() { levelCC = -1; }
   int getLevelCC() const { return levelCC; }
 
+  // Per-strip sustain sharing: when false (default), only MIDI devices assigned
+  // to this strip can control CC64 sustain. When true, CC64 sustain pedals from
+  // any connected keyboard will hold notes on this strip (notes still remain
+  // isolated to this strip's assigned MIDI devices).
+  void setSharedSustain(bool enabled) noexcept {
+    sharedSustain.store(enabled, std::memory_order_relaxed);
+  }
+  bool isSharedSustainEnabled() const noexcept {
+    return sharedSustain.load(std::memory_order_relaxed);
+  }
+
   // Note range filtering (0-127, inclusive)
   void setNoteRange(int low, int high) {
     int lo = juce::jlimit(0, 127, low);
@@ -1467,8 +1503,13 @@ public:
   int getLowNote() const { return lowNote.load(); }
   int getHighNote() const { return highNote.load(); }
   bool isNoteInRange(int noteNum) const {
+    if (noteNum >= 0 && noteNum < 128 &&
+        sampler.enabled.load(std::memory_order_relaxed) &&
+        sampler.hasActivePadForNote(noteNum)) {
+      return true;
+    }
     bool anyLayerOccupied = false;
-    for (int c = 0; c < 3; ++c) {
+    for (int c = 0; c < kMaxChainSlots; ++c) {
       const bool occ = chainIsInstrument[c].load(std::memory_order_relaxed) ||
                        chainIsSynth[c].load(std::memory_order_relaxed) ||
                        chainIsFm[c].load(std::memory_order_relaxed) ||
@@ -1493,7 +1534,7 @@ public:
     int minLow = 127;
     int maxHigh = 0;
     bool anyActive = false;
-    for (int c = 0; c < 3; ++c) {
+    for (int c = 0; c < kMaxChainSlots; ++c) {
       const bool occ = chainIsInstrument[c].load(std::memory_order_relaxed) ||
                        chainIsSynth[c].load(std::memory_order_relaxed) ||
                        chainIsFm[c].load(std::memory_order_relaxed) ||
@@ -1562,7 +1603,7 @@ public:
   bool isNameAuto() const noexcept { return nameIsAuto.load(std::memory_order_relaxed); }
 
   juce::String getChainLayerShortName(int chainIndex) const {
-    if (chainIndex >= 0 && chainIndex < 3) {
+    if (chainIndex >= 0 && chainIndex < kMaxChainSlots) {
       if (chainIsSynth[chainIndex].load()) return "Hairspray";
       if (chainIsFm[chainIndex].load())    return "Poloshirt FM";
       if (chainIsB3[chainIndex].load())    return "Doo-B Organ";
@@ -1693,19 +1734,17 @@ public:
       }
     }
     for (int i = 0; i < kMaxChainSlots; ++i) {
-      if (i < 3) {
-        clearChainSlotMidiOut(i);
-        clearChainSlotSynth(i);
-        clearChainSlotFm(i);
-        clearChainSlotB3(i);
-        clearChainSlotEp(i);
-      }
+      clearChainSlotMidiOut(i);
+      clearChainSlotSynth(i);
+      clearChainSlotFm(i);
+      clearChainSlotB3(i);
+      clearChainSlotEp(i);
       clearChainSlotPedalboard(i);
       chainPedalboards[i].clearAll();
       chainSettings[i].midiChannel.store(0);
       chainSettings[i].parallel.store(false);
     }
-    visibleChainSlots.store(3, std::memory_order_relaxed);
+    visibleChainSlots.store(kMaxChainSlots, std::memory_order_relaxed);
   }
 
   void clearChainPreserve(
@@ -1745,7 +1784,7 @@ public:
     return !pluginChain.empty();
   }
   bool hasActivePlugins() const {
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kMaxChainSlots; ++i) {
       if ((chainIsSynth[i].load() && chainSynths[i].enabled.load()) ||
           (chainIsFm[i].load() && chainFms[i].enabled.load()) ||
           (chainIsB3[i].load() && chainB3s[i].enabled.load()) ||
@@ -1767,25 +1806,25 @@ public:
   }
 
   juce::String getPluginName(int chainIndex) const {
-    if (chainIndex >= 0 && chainIndex < 3 && chainIsSynth[chainIndex].load()) {
+    if (chainIndex >= 0 && chainIndex < kMaxChainSlots && chainIsSynth[chainIndex].load()) {
       const auto &sy = chainSynths[chainIndex];
       const juce::String pName = sy.getCurrentPresetName();
       return (sy.enabled.load() ? "HAIRSPRAY POLYSYNTH: " : "HAIRSPRAY POLYSYNTH (OFF): ") +
              (pName.isNotEmpty() ? pName : "Init Patch");
     }
-    if (chainIndex >= 0 && chainIndex < 3 && chainIsFm[chainIndex].load()) {
+    if (chainIndex >= 0 && chainIndex < kMaxChainSlots && chainIsFm[chainIndex].load()) {
       const auto &fm = chainFms[chainIndex];
       const juce::String pName = fm.getCurrentPresetName();
       return (fm.enabled.load() ? "POLOSHIRT FM: " : "POLOSHIRT FM (OFF): ") +
              (pName.isNotEmpty() ? pName : "INIT VOICE");
     }
-    if (chainIndex >= 0 && chainIndex < 3 && chainIsB3[chainIndex].load()) {
+    if (chainIndex >= 0 && chainIndex < kMaxChainSlots && chainIsB3[chainIndex].load()) {
       const auto &b3 = chainB3s[chainIndex];
       const juce::String pName = b3.getCurrentPresetName();
       return (b3.enabled.load() ? "DOO-B: " : "DOO-B (OFF): ") +
              (pName.isNotEmpty() ? pName : "INIT");
     }
-    if (chainIndex >= 0 && chainIndex < 3 && chainIsEp[chainIndex].load()) {
+    if (chainIndex >= 0 && chainIndex < kMaxChainSlots && chainIsEp[chainIndex].load()) {
       const auto &ep = chainEps[chainIndex];
       const juce::String pName = ep.getCurrentPresetName();
       return (ep.enabled.load() ? "HOTELBAR: " : "HOTELBAR (OFF): ") +
@@ -1841,9 +1880,9 @@ public:
       sz = (int)pluginChain.size();
     }
     for (int i = 0; i < kMaxChainSlots; ++i) {
-      if (i < 3 && (chainMidiOut[i].isMidiOut.load() || chainIsSynth[i].load() ||
-                    chainIsFm[i].load() || chainIsB3[i].load() ||
-                    chainIsEp[i].load())) {
+      if (chainMidiOut[i].isMidiOut.load() || chainIsSynth[i].load() ||
+          chainIsFm[i].load() || chainIsB3[i].load() ||
+          chainIsEp[i].load()) {
         if (i >= sz) sz = i + 1;
       }
       if (chainIsPedalboard[i].load() && i >= sz)
@@ -2053,7 +2092,7 @@ public:
   }
 
   bool isChainSlotBuiltin(int chainIndex) const noexcept {
-    if (chainIndex < 0 || chainIndex >= 3)
+    if (chainIndex < 0 || chainIndex >= kMaxChainSlots)
       return false;
     return chainIsEp[chainIndex].load(std::memory_order_relaxed) ||
            chainIsB3[chainIndex].load(std::memory_order_relaxed) ||
@@ -2063,7 +2102,7 @@ public:
 
   juce::StringArray getParameterNames(int chainIndex) const {
     juce::StringArray names;
-    if (chainIndex >= 0 && chainIndex < 3) {
+    if (chainIndex >= 0 && chainIndex < kMaxChainSlots) {
       if (chainIsEp[chainIndex].load()) {
         return {"Volume", "Tone", "Bark", "Drive", "Decay", "Vel Curve",
                 "Width", "Trem Rate", "Trem Depth", "Phaser", "Chorus",
@@ -2117,7 +2156,7 @@ public:
 
   // RT-safe lock-free CC -> built-in instrument parameter dispatch (0..1 normalized).
   void applyBuiltinParameter(int chainIndex, int paramIndex, float v) noexcept {
-    if (chainIndex < 0 || chainIndex >= 3 || paramIndex < 0)
+    if (chainIndex < 0 || chainIndex >= kMaxChainSlots || paramIndex < 0)
       return;
     v = juce::jlimit(0.0f, 1.0f, v);
     if (chainIsEp[chainIndex].load(std::memory_order_relaxed)) {
@@ -2405,13 +2444,13 @@ public:
   // all-notes-off panic so stale voices can't ring), fade `victimIdx` out
   // over ~80ms while panicking it, then it stays disabled. Audio thread.
   void beginSwap(int activeIdx, int victimIdx) {
-    if (activeIdx < 0 || activeIdx >= 3)
+    if (activeIdx < 0 || activeIdx >= kMaxChainSlots)
       return;
     if (drainSlot.load() == activeIdx)
       drainSlot.store(-1); // re-enabling a slot that was still fading out
     chainSettings[activeIdx].enabled.store(true);
     enablePanicSlot.store(activeIdx);
-    if (victimIdx >= 0 && victimIdx < 3) {
+    if (victimIdx >= 0 && victimIdx < kMaxChainSlots) {
       drainSlot.store(victimIdx);
       drainGain.store(1.0f);
       drainPanicSent.store(false);
@@ -2575,11 +2614,11 @@ private:
   std::vector<std::unique_ptr<juce::AudioPluginInstance>> pluginChain;
   juce::AudioPlayHead *hostPlayHead = nullptr;
   ChainSlotSettings chainSettings[kMaxChainSlots];
-  std::atomic<int> visibleChainSlots{3};
-  ChainMidiOut chainMidiOut[3];
-  juce::String chainMidiOutIdentifier[3]; // device identifier (message-thread only)
-  juce::String chainMidiOutName[3];       // device display name (message-thread only)
-  juce::MidiBuffer midiOutChain[3];       // per-chain-slot outgoing MIDI (audio thread)
+  std::atomic<int> visibleChainSlots{kMaxChainSlots};
+  ChainMidiOut chainMidiOut[kMaxChainSlots];
+  juce::String chainMidiOutIdentifier[kMaxChainSlots]; // device identifier (message-thread only)
+  juce::String chainMidiOutName[kMaxChainSlots];       // device display name (message-thread only)
+  juce::MidiBuffer midiOutChain[kMaxChainSlots];       // per-chain-slot outgoing MIDI (audio thread)
   juce::AudioBuffer<float> scratchBuffer;
   std::atomic<int> inputChannelIndex{-1}; // -1 means no hardware input (MIDI only)
   std::atomic<bool> inputStereo{false}; // true = stereo pair (inputChannelIndex, inputChannelIndex+1)
@@ -2595,10 +2634,14 @@ private:
   std::atomic<bool> soloCut{false};  // silenced by another strip's solo (engine-owned)
   std::atomic<bool> unbypassPanicPending{false};
   std::atomic<bool> pendingBypassReset{false};
-  std::atomic<bool> pendingChainSynthReset[3]{false, false, false};
-  std::atomic<bool> pendingChainFmReset[3]{false, false, false};
-  std::atomic<bool> pendingChainB3Reset[3]{false, false, false};
-  std::atomic<bool> pendingChainEpReset[3]{false, false, false};
+  // Notes/sustain this strip is holding, and whether a scene recall has put it
+  // into a drain so those notes finish instead of being cut. Declared next to
+  // `bypassed` because the two together decide whether the strip still renders.
+  Fanfare::SlotPatchRemain patchRemain;
+  std::atomic<bool> pendingChainSynthReset[kMaxChainSlots]{};
+  std::atomic<bool> pendingChainFmReset[kMaxChainSlots]{};
+  std::atomic<bool> pendingChainB3Reset[kMaxChainSlots]{};
+  std::atomic<bool> pendingChainEpReset[kMaxChainSlots]{};
   std::atomic<bool> midiTraceLogged{false}; // one-shot MIDI flow trace
   std::atomic<bool> fadersLinked{true}; // Faders move together by default
 
@@ -2629,6 +2672,7 @@ private:
   juce::StringArray midiInputDevices; // empty = All MIDI Inputs
   std::atomic<uint32_t> midiInputDeviceMask{0xFFFFFFFFu}; // bitmask of device indices
 
+  std::atomic<bool> sharedSustain{false};
   std::atomic<int> lowNote{0};    // Note range low (inclusive)
   std::atomic<int> highNote{127}; // Note range high (inclusive)
   std::atomic<int> transposeOctaves{0};
@@ -2703,14 +2747,14 @@ private:
   OctaveHarmonizer harmonizer;
   SamplerProcessor sampler;
   Mp3PlayerProcessor mp3Player;
-  FanfareSynthProcessor chainSynths[3];
-  std::atomic<bool> chainIsSynth[3]{false, false, false};
-  FmSynthProcessor chainFms[3];
-  B3OrganProcessor chainB3s[3];
-  EpPianoProcessor chainEps[3];
-  std::atomic<bool> chainIsFm[3]{false, false, false};
-  std::atomic<bool> chainIsB3[3]{false, false, false};
-  std::atomic<bool> chainIsEp[3]{false, false, false};
+  FanfareSynthProcessor chainSynths[kMaxChainSlots];
+  std::atomic<bool> chainIsSynth[kMaxChainSlots]{};
+  FmSynthProcessor chainFms[kMaxChainSlots];
+  B3OrganProcessor chainB3s[kMaxChainSlots];
+  EpPianoProcessor chainEps[kMaxChainSlots];
+  std::atomic<bool> chainIsFm[kMaxChainSlots]{};
+  std::atomic<bool> chainIsB3[kMaxChainSlots]{};
+  std::atomic<bool> chainIsEp[kMaxChainSlots]{};
   Fanfare::PedalboardProcessor chainPedalboards[kMaxChainSlots];
   std::atomic<bool> chainIsPedalboard[kMaxChainSlots]{};
   juce::MidiBuffer synthMidiScratch; // note-range-filtered MIDI for the synth

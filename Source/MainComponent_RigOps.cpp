@@ -412,6 +412,7 @@ void MainComponent::loadRigAsync(const juce::File &file,
   }
 
   closeAllPluginWindows();
+  closeNoteRangeOverlay();
   Fanfare::SetlistManager::getInstance().prepareForRigLoad(file);
   SaveHistory::snapshotBeforeLoadAsync(file);
   showLoadingOverlay("SWITCHING SONG",
@@ -762,6 +763,7 @@ void MainComponent::resetToNewSong() {
 
   auto performReset = [this] {
     closeAllPluginWindows();
+  closeNoteRangeOverlay();
     engine.clearAllRacks();
     engine.resetScenesToDefault();
     currentRigFile = juce::File{};

@@ -15,10 +15,10 @@ namespace Fanfare {
 //==============================================================================
 // Searchable Plugin Picker Overlay for a Channel Strip Layer Slot:
 // - Instant type-to-filter search (Enter loads top match, Esc closes)
-// - Filter tabs: All / Built-in / VST3 & AU + Manufacturer dropdown
+// - Filter tabs: All / Built-in / External (VST3, VST2, CLAP, LV2, AU) + Manufacturer dropdown
 // - Respects enabled/disabled state from Plugin Manager
 // - Prominent "Remove / Clear Slot" button when a layer is occupied
-// - Direct "Browse .vst3..." file load, "Send MIDI OUT...", and "Plugin Manager..."
+// - Direct "Browse..." plugin file load, "Send MIDI OUT...", and "Plugin Manager..."
 //==============================================================================
 class PluginPickerOverlay : public juce::Component, private juce::ListBoxModel {
 public:
@@ -65,7 +65,7 @@ public:
 
         tabAllBtn.setButtonText("All");
         tabBuiltinBtn.setButtonText("Built-in");
-        tabExternalBtn.setButtonText("VST3 / LV2");
+        tabExternalBtn.setButtonText("Plugins");
         for (auto* b : {&tabAllBtn, &tabBuiltinBtn, &tabExternalBtn}) {
             setButtonRole(*b, ButtonRole::Subtle);
             addAndMakeVisible(b);
@@ -86,7 +86,7 @@ public:
         listBox.setColour(juce::ListBox::outlineColourId, juce::Colours::transparentBlack);
         addAndMakeVisible(listBox);
 
-        browseBtn.setButtonText("Browse .vst3...");
+        browseBtn.setButtonText("Browse...");
         midiOutBtn.setButtonText("Send MIDI OUT...");
         managerBtn.setButtonText("Plugin Manager...");
         setButtonRole(browseBtn, ButtonRole::Standard);
@@ -366,9 +366,13 @@ private:
                         continue;
                 }
                 const juce::String path = engine.getAvailablePluginPath(i);
-                const juce::String tag = FanfareConstants::isAudioUnitIdentifier(path)
-                                             ? "AU"
-                                             : (FanfareConstants::isLv2Identifier(path) ? "LV2" : "VST3");
+                // VST3 / VST2 / CLAP / LV2 / AU badges come from one helper so
+                // the picker never mislabels a hosted format as VST3.
+                juce::String tag = FanfareConstants::pluginFormatTag(path)
+                                       .removeCharacters("()")
+                                       .trim();
+                if (tag.isEmpty())
+                    tag = "VST3";
                 rows.push_back({name, mfg, tag, false, 0, i});
             }
         }
@@ -382,9 +386,9 @@ private:
 
     void browseDirectVst3() {
         fileChooser = std::make_unique<juce::FileChooser>(
-            "Select VST3 Plugin",
+            "Select Plugin",
             FanfareConstants::getVst3Directory(),
-            "*.vst3");
+            "*.vst3;*.clap;*.vst;*.dll");
         juce::Component::SafePointer<PluginPickerOverlay> safe(this);
         fileChooser->launchAsync(
             juce::FileBrowserComponent::openMode |
@@ -393,7 +397,8 @@ private:
             [safe](const juce::FileChooser& fc) {
                 if (safe == nullptr) return;
                 const auto chosen = fc.getResult();
-                if (!chosen.exists() || !chosen.getFileName().endsWithIgnoreCase(".vst3"))
+                if (!chosen.exists() || FanfareConstants::pluginFormatTag(
+                                            chosen.getFullPathName()).isEmpty())
                     return;
                 const int idx = safe->engine.addOrFindPluginByFile(chosen);
                 if (idx >= 0) {

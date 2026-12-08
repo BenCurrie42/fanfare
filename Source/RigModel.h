@@ -167,6 +167,7 @@ struct SongSlot {
     int swapB = -1;
     int midiChannelOverride = -1; // -1 means use global default
     juce::StringArray midiInputDevices; // empty = All MIDI Inputs
+    bool sharedSustain = false;         // true = accept CC64 sustain from any keyboard
     int outputTarget = -1;        // -1 = FOH/IEM buses, 0..N = subgroup, >=100 = direct hardware out
 
     ChannelStripSettings strip;

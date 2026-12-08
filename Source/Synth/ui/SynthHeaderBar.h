@@ -259,13 +259,6 @@ public:
     delBtn.setTooltip("Delete the selected user preset");
     addAndMakeVisible(delBtn);
 
-    keysBtn.setButtonText("KEYS");
-    keysBtn.setClickingTogglesState(true);
-    keysBtn.onTint = ThemeManager::get(Theme::Role::accent);
-    keysBtn.setTooltip(
-        "Toggle onscreen 2-octave keyboard + Pitch Bend / Mod strips");
-    addAndMakeVisible(keysBtn);
-
     midiBtn.setButtonText("MIDI");
     midiBtn.textTint = ThemeManager::get(Theme::Role::accent);
     midiBtn.setTooltip(
@@ -401,8 +394,6 @@ public:
     minBtn.setBounds(b.removeFromRight(28).reduced(1, 3));
     b.removeFromRight(2);
     opacityBtn.setBounds(b.removeFromRight(42).reduced(1, 3));
-    b.removeFromRight(3);
-    keysBtn.setBounds(b.removeFromRight(48).reduced(1, 3));
     b.removeFromRight(4);
     midiBtn.setBounds(b.removeFromRight(48).reduced(1, 3));
     b.removeFromRight(4);
@@ -421,7 +412,7 @@ public:
   SynthKeyButton enableBtn;
   SynthPatchLcd lcd;
   SynthKeyButton prevBtn, nextBtn, compareBtn, initBtn, saveBtn, delBtn,
-      midiBtn, keysBtn, opacityBtn, minBtn, closeBtn;
+      midiBtn, opacityBtn, minBtn, closeBtn;
 
 private:
   FanfareSynthProcessor &proc;

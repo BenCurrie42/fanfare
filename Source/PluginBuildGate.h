@@ -82,6 +82,16 @@ inline void poisonPath(const juce::String &path) {
     buildGateCv().notify_all();
 }
 
+inline void unpoisonPath(const juce::String &path) {
+    if (path.isEmpty())
+        return;
+    {
+        std::lock_guard<std::mutex> lk(buildGateMutex());
+        poisonedBuildPaths().erase(path);
+    }
+    buildGateCv().notify_all();
+}
+
 inline std::set<juce::String> getPoisonedPaths() {
     std::lock_guard<std::mutex> lk(buildGateMutex());
     return poisonedBuildPaths();

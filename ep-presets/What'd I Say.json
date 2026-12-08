@@ -1,0 +1,31 @@
+{
+  "presetName": "What'd I Say",
+  "state": {
+    "version": 1,
+    "enabled": true,
+    "presetName": "Wurli Clean",
+    "presetDirty": true,
+    "mode": 1,
+    "volume": 0.800000011920929,
+    "tone": 0.683000028133392,
+    "bark": 0.312999993562698,
+    "drive": 0.210999995470047,
+    "decay": 0.620000004768372,
+    "tremRate": 0.620000004768372,
+    "tremDepth": 0.150000005960464,
+    "velCurve": 0.5,
+    "width": 0.479999989271164,
+    "phaser": 0.0,
+    "chorus": 0.0,
+    "leslie": 0.0,
+    "delay": 0.0,
+    "room": 0.231000006198883,
+    "ccMap": {
+      "bark": 16,
+      "decay": 75,
+      "tone": 74,
+      "tremDepth": 1,
+      "volume": 7
+    }
+  }
+}

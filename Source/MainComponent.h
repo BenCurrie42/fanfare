@@ -29,6 +29,8 @@
 #include "FeedbackClient.h"
 #include "NoteRangeComponent.h"
 #include "IMidiNoteLearner.h"
+#include "LiveMidiMonitorState.h"
+#include "StageKeyboardDock.h"
 #include "FanfareConstants.h"
 #include "FanfareEngine.h"
 #include "GlitchTelemetry.h"
@@ -62,6 +64,7 @@
     your controls and content.
 */
 class MainComponent : public juce::Component,
+                      public juce::DragAndDropContainer,
                       public juce::MidiInputCallback,
                       public juce::AudioIODeviceCallback,
                       public juce::ChangeListener,
@@ -117,6 +120,8 @@ public:
   bool showToolRail = true;
   bool showSceneBar = true;
   bool showStatusBar = true;
+  bool showStageKeyboard = true;
+  void setStageKeyboardVisible(bool visible);
   void loadPanelVisibility();
   void savePanelVisibility();
   void applyPanelVisibility();
@@ -147,6 +152,8 @@ public:
     activeMidiNoteLearner = learner;
     hasMidiNoteLearner.store(learner != nullptr, std::memory_order_release);
   }
+  void openNoteRangeOverlay(RackSlot *slot, int slotIndex, int initialSocket = -1);
+  void closeNoteRangeOverlay();
   double getCpuUsage() override { return deviceManager.getCpuUsage() * 100.0; }
   int getAudioUnderruns() const override { return glitchTelemetry.getTotalUnderruns(); }
   bool isThermalWarningActive() const override { return thermalMonitor.isWarningActive(); }
@@ -250,6 +257,7 @@ private:
   // Overlays & Windows
   std::unique_ptr<ChannelStripComponent> channelStripOverlay;
   std::unique_ptr<MidiEffectsComponent> midiEffectsOverlay;
+  std::unique_ptr<NoteRangeComponent> noteRangeOverlay;
   std::unique_ptr<SamplerComponent> samplerOverlay;
   std::unique_ptr<Mp3PlayerComponent> mp3Overlay;
   std::unique_ptr<FanfareSynthComponent> synthOverlay;
@@ -281,6 +289,7 @@ private:
   juce::int64 lastAudioRecoveryAttemptMs = 0;
   int audioRecoveryAttemptCount = 0;
   juce::StringArray activeMidiInputIds;
+  juce::String activeMidiSummary{"None"};
   juce::StringArray lastEnumeratedMidiIds;
   std::map<juce::String, int> midiOpenFailCounts;
   std::map<juce::String, juce::int64> midiOpenRetryAfterMs;
@@ -519,6 +528,7 @@ private:
   }
 
   void queuePlayableMidi(juce::MidiInput *source, const juce::MidiMessage &msg) {
+    liveMidiMonitor.handleMessage(msg);
     midiCollector.addMessageToQueue(msg);
     if (source != nullptr) {
       const int devIdx = lookupMidiDeviceIndex(source->getIdentifier());
@@ -550,6 +560,9 @@ private:
   Fanfare::WlanScanGuard wlanScanGuard;
 #endif
   juce::Label midiMonitorLabel{"midiMonitor", "MIDI: --"};
+  Fanfare::LiveMidiMonitorState liveMidiMonitor;
+  std::unique_ptr<Fanfare::StageKeyboardDock> stageKeyboardDock;
+  juce::TextButton stageKeysBtn{"KEYS"};
   juce::TextButton midiMonitorToggle{"MIDI MON"};
   std::unique_ptr<MidiMonitorComponent> midiMonitorPanel;
   bool midiMonitorVisible = false;

@@ -40,6 +40,7 @@ struct SlotState {
   int muteCC = -1;
   int midiChannelOverride = -1;
   juce::StringArray midiInputDevices;
+  bool sharedSustain = false;
 };
 
 struct Scene {

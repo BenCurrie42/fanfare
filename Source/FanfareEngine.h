@@ -2,6 +2,7 @@
 
 #include "Logger.h"
 #include "PluginBuildGate.h"
+#include "PluginQuarantine.h"
 #include "RackSlot.h"
 #include "Scene.h"
 #include "OnLoadMidiAction.h"
@@ -10,6 +11,7 @@
 #include "RigSerializer.h"
 #include "SaveHistory.h"
 #include "IemClickTrack.h"
+#include "MasterOutputLimiter.h"
 #include "MasterWavRecorder.h"
 #include <JuceHeader.h>
 #include "FanfareConstants.h"
@@ -38,7 +40,9 @@ inline void pinDllInMemory(const juce::String &path) {
     return;
   if (path.containsIgnoreCase("Steinberg") || path.containsIgnoreCase("HALion"))
     return;
-  ::LoadLibraryW(path.toWideCharPointer());
+  // "<path>#<id>" identifiers address a sub-plugin inside one binary; only the
+  // file part can be pinned.
+  ::LoadLibraryW(FanfareConstants::pluginFileFromIdentifier(path).toWideCharPointer());
 #endif
 }
 #endif
@@ -68,6 +72,8 @@ public:
     juce::String path;
     juce::String manufacturer;
     bool enabled = true;
+    bool quarantined = false;
+    juce::String quarantineReason;
   };
 FanfareEngine();
 ~FanfareEngine();
@@ -80,6 +86,14 @@ bool isRigTransitioning() const noexcept { return isApplyingRig.load(std::memory
 juce::int64 getLastRigApplyEndTicks() const noexcept { return lastRigApplyEndTicks.load(std::memory_order_acquire); }
   
 bool isParallelProcessingEnabled() const noexcept { return parallelProcessingEnabled.load(std::memory_order_relaxed); }
+
+float getFohLimiterGainReductionDb() const noexcept { return fohLimiter.getGainReductionDb(); }
+float getIemLimiterGainReductionDb() const noexcept { return iemLimiter.getGainReductionDb(); }
+void setMasterLimiterEnabled(bool enabled) noexcept {
+  fohLimiter.setEnabled(enabled);
+  iemLimiter.setEnabled(enabled);
+}
+bool isMasterLimiterEnabled() const noexcept { return fohLimiter.isEnabled(); }
   
 void setParallelProcessingEnabled(bool enabled) noexcept { parallelProcessingEnabled.store(enabled, std::memory_order_release); }
 
@@ -221,6 +235,13 @@ juce::Array<juce::File> getAllPluginSearchDirectories() const;
 bool isPluginEnabled(int index) const;
 void setPluginEnabled(int index, bool enabled);
 void setAllPluginsEnabled(bool enabled);
+bool isPluginQuarantined(int index) const;
+juce::String getPluginQuarantineReason(int index) const;
+bool isPluginPathQuarantined(const juce::String &rawPath) const;
+void quarantinePluginByPath(const juce::String &rawPath,
+                            const juce::String &displayName,
+                            const juce::String &reason);
+std::vector<Fanfare::PluginQuarantine::CrashedPluginRecord> consumeStartupQuarantinedPlugins();
 juce::String getAvailablePluginManufacturer(int index) const;
 int addOrFindPluginByFile(const juce::File &file);
 
@@ -329,6 +350,11 @@ void processAudio(const float *const *inputData, int numInputs,
       }
       for (auto &slot : slots) {
         if (slot) {
+          // PANIC drops Patch Remain too: forget every held note and pedal, and
+          // end any drain now rather than letting a tail ring on.
+          slot->getPatchRemain().clearAll();
+          slot->getPatchRemain().setReleaseRescue(false);
+          slot->getPatchRemain().cancelDrain();
           if (slot->getArpeggiator().enabled.load(std::memory_order_relaxed))
             slot->getArpeggiator().reset();
           if (slot->getHarmonizer().enabled.load(std::memory_order_relaxed))
@@ -388,7 +414,26 @@ void processAudio(const float *const *inputData, int numInputs,
     if (!isSwitching) {
       const int pcMode = programChangeMode.load(std::memory_order_relaxed);
       auto routeMsgToSlot = [&](size_t i, const juce::MidiMessage &msg, int pos,
-                                int msgChannel, bool allowNoteOffRecovery) {
+                                int msgChannel, bool allowNoteOffRecovery,
+                                uint32_t deviceBit, bool sustainOnly = false) {
+        if (sustainOnly) {
+          if (msg.isController() && msg.getControllerNumber() == 64 &&
+              slots[i]->isCCAllowed(64)) {
+            auto &patchRemain = slots[i]->getPatchRemain();
+            if (msg.getControllerValue() >= 64) {
+              if (!slots[i]->isBypassed()) {
+                patchRemain.updateSustainForDevice(deviceBit, true);
+                slotMidiBuffers[i].addEvent(msg, pos);
+              }
+            } else {
+              const bool wasHeld = patchRemain.isSustainHeld();
+              const bool allReleased = patchRemain.updateSustainForDevice(deviceBit, false);
+              if (allReleased && (wasHeld || !slots[i]->isBypassed()))
+                slotMidiBuffers[i].addEvent(msg, pos);
+            }
+          }
+          return;
+        }
         if (msg.isProgramChange()) {
           if (pcMode == PcForwardToPlugins && slotAcceptsChannel(i, msgChannel))
             slotMidiBuffers[i].addEvent(msg, pos);
@@ -397,15 +442,40 @@ void processAudio(const float *const *inputData, int numInputs,
         if (msg.isNoteOn() || msg.isNoteOff()) {
           const int noteNum = msg.getNoteNumber();
           const bool isNoteOnMsg = msg.isNoteOn() && msg.getVelocity() > 0;
-          const bool slotMatches =
-              slotAcceptsChannel(i, msgChannel) && slots[i]->isNoteInRange(noteNum);
+          if (!isNoteOnMsg) {
+            // Patch Remain: a note this strip is already sounding is released at
+            // the pitch it was opened at, even if the new scene changed the
+            // transpose, key range, channel or devices, or muted the strip.
+            int sentPitch = noteNum;
+            if (slots[i]->getPatchRemain().consumeActiveNote(noteNum, sentPitch)) {
+              setSlotNoteActive((int)i, noteNum, false);
+              slotMidiBuffers[i].addEvent(
+                  juce::MidiMessage::noteOff(msg.getChannel(), sentPitch,
+                                             msg.getVelocity()),
+                  pos);
+              return;
+            }
+          }
+          // New notes only reach strips that are actually playing, so a muted or
+          // Patch-Remain draining strip is never opened any further.
+          const bool slotMatches = !slots[i]->isBypassed() &&
+                                   slotAcceptsChannel(i, msgChannel) &&
+                                   slots[i]->isNoteInRange(noteNum);
           const bool wasActive =
               allowNoteOffRecovery && !isNoteOnMsg && isSlotNoteActive((int)i, noteNum);
           if (slotMatches || wasActive) {
             setSlotNoteActive((int)i, noteNum, isNoteOnMsg);
-            int transposeSemis = juce::jlimit(-48, 48, slots[i]->getTransposeSemis());
-            if (transposeSemis != 0) {
-              int transposed = juce::jlimit(0, 127, noteNum + transposeSemis);
+            const int transposeSemis = juce::jlimit(-48, 48, slots[i]->getTransposeSemis());
+            const int transposed = juce::jlimit(0, 127, noteNum + transposeSemis);
+            if (isNoteOnMsg) {
+              const int displacedPitch =
+                  slots[i]->getPatchRemain().recordActiveNote(noteNum, transposed);
+              if (displacedPitch != Fanfare::SlotPatchRemain::kNoPitch) {
+                slotMidiBuffers[i].addEvent(
+                    juce::MidiMessage::noteOff(msg.getChannel(), displacedPitch), pos);
+              }
+            }
+            if (transposed != noteNum) {
               auto transposedMsg = isNoteOnMsg
                   ? juce::MidiMessage::noteOn(msg.getChannel(), transposed,
                                               msg.getVelocity())
@@ -420,8 +490,28 @@ void processAudio(const float *const *inputData, int numInputs,
           if (slotAcceptsChannel(i, msgChannel))
             slotMidiBuffers[i].addEvent(msg, pos);
         } else if (msg.isController()) {
-          if (slotAcceptsChannel(i, msgChannel) &&
-              slots[i]->isCCAllowed(msg.getControllerNumber())) {
+          const int ccNum = msg.getControllerNumber();
+          const bool routed =
+              slotAcceptsChannel(i, msgChannel) && slots[i]->isCCAllowed(ccNum);
+          auto &patchRemain = slots[i]->getPatchRemain();
+          if (ccNum == 64) {
+            // Sustain is tracked per strip with multi-device OR-merging so lifting
+            // one pedal never drops a chord held by another, and pedal-up always
+            // reaches a draining strip whatever the new scene did to routing.
+            // Pedal-down is gated on !isBypassed() so pedaling a new live strip
+            // cannot re-latch sustain onto a muted/draining strip.
+            if (msg.getControllerValue() >= 64) {
+              if (!slots[i]->isBypassed() && routed) {
+                patchRemain.updateSustainForDevice(deviceBit, true);
+                slotMidiBuffers[i].addEvent(msg, pos);
+              }
+            } else {
+              const bool wasHeld = patchRemain.isSustainHeld();
+              const bool allReleased = patchRemain.updateSustainForDevice(deviceBit, false);
+              if (allReleased && (wasHeld || routed))
+                slotMidiBuffers[i].addEvent(msg, pos);
+            }
+          } else if (routed) {
             slotMidiBuffers[i].addEvent(msg, pos);
           }
         }
@@ -430,45 +520,75 @@ void processAudio(const float *const *inputData, int numInputs,
       // Pass 1: merged "All MIDI Inputs" stream -> slots with kAllMidiDevicesMask.
       // Device-filtered slots are handled exclusively in Pass 2 so a NoteOff on
       // Keyboard B never cuts off a held note on Keyboard A (nor duplicates NoteOffs).
+      // The one exception is a rescue: a strip whose input devices a scene just
+      // changed still has to hear the releases for the notes it was holding, and
+      // those now arrive on a stream it no longer listens to. Only releases are
+      // rescued, so note-ons keep the per-device isolation.
+      const bool hasPerDeviceStreams = (perDeviceMidi != nullptr && numDeviceMidi > 0);
       for (const auto metadata : midi) {
         const auto msg = metadata.getMessage();
         const int pos = metadata.samplePosition;
         const int msgChannel = msg.getChannel();
+        const bool isSustainMsg =
+            msg.isController() && msg.getControllerNumber() == 64;
+        const bool isRelease =
+            msg.isNoteOff() || (msg.isNoteOn() && msg.getVelocity() == 0) ||
+            (isSustainMsg && msg.getControllerValue() < 64);
         for (size_t i = 0; i < slots.size(); ++i) {
           if (slots[i]->getMidiInputDeviceMask() == RackSlot::kAllMidiDevicesMask) {
-            routeMsgToSlot(i, msg, pos, msgChannel, true);
+            // When per-device streams exist, route CC64 in Pass 2 so each device
+            // gets its own sustain OR-merge bit; still route everything else here.
+            if (!(hasPerDeviceStreams && isSustainMsg)) {
+              routeMsgToSlot(i, msg, pos, msgChannel, true,
+                             Fanfare::SlotPatchRemain::kMergedDeviceBit, false);
+            }
+          } else if (isRelease && slots[i]->getPatchRemain().isReleaseRescue()) {
+            routeMsgToSlot(i, msg, pos, msgChannel, true,
+                           Fanfare::SlotPatchRemain::kMergedDeviceBit, false);
+          } else if (!hasPerDeviceStreams && isSustainMsg &&
+                     slots[i]->isSharedSustainEnabled()) {
+            routeMsgToSlot(i, msg, pos, msgChannel, false,
+                           Fanfare::SlotPatchRemain::kMergedDeviceBit, true);
           }
         }
       }
 
-      // Pass 2: per-device streams -> slots with that device bit enabled.
-      if (perDeviceMidi != nullptr && numDeviceMidi > 0) {
+      // Pass 2: per-device streams -> slots with that device bit enabled, plus
+      // CC64 sustain for "All MIDI Inputs" slots (per-device OR-merge) and any
+      // device-filtered slot with "Accept sustain from any keyboard" enabled.
+      if (hasPerDeviceStreams) {
         const int devCount = juce::jmin(numDeviceMidi, 31);
         for (int d = 0; d < devCount; ++d) {
           if (perDeviceMidi[d].isEmpty())
             continue;
           const uint32_t devBit = (1u << d);
-          bool anySlot = false;
-          for (size_t i = 0; i < slots.size(); ++i) {
-            const uint32_t mask = slots[i]->getMidiInputDeviceMask();
-            if (mask != RackSlot::kAllMidiDevicesMask && (mask & devBit) != 0u) {
-              anySlot = true;
-              break;
-            }
-          }
-          if (!anySlot)
-            continue;
           for (const auto metadata : perDeviceMidi[d]) {
             const auto msg = metadata.getMessage();
             const int pos = metadata.samplePosition;
             const int msgChannel = msg.getChannel();
+            const bool isSustainMsg =
+                msg.isController() && msg.getControllerNumber() == 64;
             for (size_t i = 0; i < slots.size(); ++i) {
               const uint32_t mask = slots[i]->getMidiInputDeviceMask();
-              if (mask != RackSlot::kAllMidiDevicesMask && (mask & devBit) != 0u)
-                routeMsgToSlot(i, msg, pos, msgChannel, false);
+              if (mask == RackSlot::kAllMidiDevicesMask) {
+                if (isSustainMsg)
+                  routeMsgToSlot(i, msg, pos, msgChannel, false, devBit, false);
+              } else if ((mask & devBit) != 0u) {
+                routeMsgToSlot(i, msg, pos, msgChannel, false, devBit, false);
+              } else if (isSustainMsg && slots[i]->isSharedSustainEnabled()) {
+                routeMsgToSlot(i, msg, pos, msgChannel, false, devBit, true);
+              }
             }
           }
         }
+      }
+
+      // A rescue is only needed while the strip is still holding something.
+      for (auto &slot : slots) {
+        auto &patchRemain = slot->getPatchRemain();
+        if (patchRemain.isReleaseRescue() && !patchRemain.hasActiveNotes() &&
+            !patchRemain.isSustainHeld())
+          patchRemain.setReleaseRescue(false);
       }
     }
 
@@ -524,7 +644,9 @@ void processAudio(const float *const *inputData, int numInputs,
     bool audible[FanfareConstants::kNumSlots] = {};
     if (!anySolo) {
       for (int i = 0; i < numActiveSlots; ++i)
-        audible[i] = !slots[i]->isBypassed(); // no solo anywhere: only mute applies
+        // no solo anywhere: only mute applies, plus any strip still finishing
+        // the notes it was holding when a scene muted it (Patch Remain)
+        audible[i] = slots[i]->isAudioActive();
     } else {
       // A group sits above its members (target > i), so a top-down pass has
       // the group's answer ready before each member asks for it.
@@ -551,7 +673,7 @@ void processAudio(const float *const *inputData, int numInputs,
 
     int numDspCandidates = 0;
     for (int i = 0; i < numActiveSlots; ++i) {
-      if (!isSubgroupTgt[i] && slots[i]->hasActivePlugins() && !slots[i]->isBypassed())
+      if (!isSubgroupTgt[i] && slots[i]->hasActivePlugins() && slots[i]->isAudioActive())
         ++numDspCandidates;
     }
 
@@ -592,7 +714,7 @@ void processAudio(const float *const *inputData, int numInputs,
       int numDspJobs = 0;
       for (int i = 0; i < numActiveSlots; ++i) {
         const bool isTgt = isSubgroupTgt[i];
-        const bool hasDsp = slots[i]->hasActivePlugins() && !slots[i]->isBypassed();
+        const bool hasDsp = slots[i]->hasActivePlugins() && slots[i]->isAudioActive();
         if (hasDsp && !isTgt) {
           dspSlotQueue[numDspJobs++] = i;
         } else {
@@ -717,6 +839,18 @@ void processAudio(const float *const *inputData, int numInputs,
       }
     }
 
+    // Patch Remain: a strip a scene muted keeps rendering until the notes it is
+    // holding are released and its tail has decayed. Both engine paths have
+    // finished writing scratchBuffers at this point, so the block peak of each
+    // draining strip is final. Audio thread only — fixed-size state, no locks.
+    for (int i = 0; i < numActiveSlots; ++i) {
+      if (!slots[i]->isDraining())
+        continue;
+      const float blockPeak = scratchBuffers[i].getMagnitude(0, numSamples);
+      slots[i]->getPatchRemain().updateDrainAfterBlock(blockPeak, numSamples,
+                                                       currentSampleRate);
+    }
+
     // --- Process Aux Returns ---
     // Aux returns should NOT feed back into the aux buses (feedback loop)
     // Use pre-allocated dummy buffers (cleared, not re-constructed)
@@ -749,7 +883,7 @@ void processAudio(const float *const *inputData, int numInputs,
       if (mol.isLocked() && !midiOutputs.empty()) {
         for (int i = 0; i < (int)slots.size(); ++i) {
           auto *s = slots[i].get();
-          for (int c = 0; c < 3; ++c) {
+          for (int c = 0; c < RackSlot::kMaxChainSlots; ++c) {
             if (!s->isChainSlotMidiOut(c))
               continue;
             const auto &buf = s->getMidiOutChainBuffer(c);
@@ -929,48 +1063,19 @@ void processAudio(const float *const *inputData, int numInputs,
       }
     }
 
-    // --- Pre-DAC Hearing & Hardware Protection (per-sample NaN / Inf hold + 0 dBFS soft-knee brickwall limiter) ---
-    auto sanitizeAndPeak = [](float *data, int n, int &nanHold, bool softKneeIem = false) noexcept -> float {
-      if (data == nullptr || n <= 0)
-        return 0.0f;
-      float peak = 0.0f;
-      for (int s = 0; s < n; ++s) {
-        float v = data[s];
-        if (!std::isfinite(v)) {
-          nanHold = 64;
-          v = 0.0f;
-        } else if (nanHold > 0) {
-          --nanHold;
-          v = 0.0f;
-        } else if (softKneeIem) {
-          // Soft-knee saturation above 0.85 (-1.4 dBFS) converging cleanly to +/-1.0f (0 dBFS) for IEM hearing safety
-          const float avRaw = std::abs(v);
-          if (avRaw > 0.85f) {
-            const float excess = avRaw - 0.85f;
-            const float compressed = 0.85f + 0.15f * (excess / (0.15f + excess));
-            v = (v >= 0.0f) ? compressed : -compressed;
-          }
-          v = juce::jlimit(-1.0f, 1.0f, v);
-        } else {
-          // FOH / direct hardware out brickwall ceiling at +/-1.0f (0 dBFS)
-          v = juce::jlimit(-1.0f, 1.0f, v);
-        }
-        data[s] = v;
-        const float av = std::abs(v);
-        if (av > peak)
-          peak = av;
-      }
-      return peak;
-    };
-
-    float fL = sanitizeAndPeak(fohBus.getWritePointer(0), numSamples, fohNanHold[0], false);
-    float fR = (fohBus.getNumChannels() > 1)
-                   ? sanitizeAndPeak(fohBus.getWritePointer(1), numSamples, fohNanHold[1], false)
-                   : fL;
-    float iL = sanitizeAndPeak(iemBus.getWritePointer(0), numSamples, iemNanHold[0], true);
-    float iR = (iemBus.getNumChannels() > 1)
-                   ? sanitizeAndPeak(iemBus.getWritePointer(1), numSamples, iemNanHold[1], true)
-                   : iL;
+    // --- Pre-DAC Hearing & Hardware Protection (NaN/Inf guard + zero-latency stereo-linked brickwall limiter) ---
+    const auto fohPeaks = fohLimiter.processStereo(
+        fohBus.getWritePointer(0),
+        (fohBus.getNumChannels() > 1) ? fohBus.getWritePointer(1) : nullptr,
+        numSamples);
+    const auto iemPeaks = iemLimiter.processStereo(
+        iemBus.getWritePointer(0),
+        (iemBus.getNumChannels() > 1) ? iemBus.getWritePointer(1) : nullptr,
+        numSamples);
+    const float fL = fohPeaks.peakL;
+    const float fR = fohPeaks.peakR;
+    const float iL = iemPeaks.peakL;
+    const float iR = iemPeaks.peakR;
 
     // --- Main Output WAV Recorder tap (post-master FOH, pre-playback mix) ---
     if (!isSwitching) {
@@ -1014,7 +1119,7 @@ void processAudio(const float *const *inputData, int numInputs,
 
       // Route Direct Hardware Outputs from individual slots
       for (size_t i = 0; i < slots.size(); ++i) {
-        if (!slots[i]->isBypassed() && slots[i]->isDirectHardwareOut()) {
+        if (slots[i]->isAudioActive() && slots[i]->isDirectHardwareOut()) {
           int dirCh = slots[i]->getDirectHardwareOutChannel();
           if (dirCh >= 0 && dirCh < numOutputs && outputData[dirCh] != nullptr) {
             float fohBase = slots[i]->getFohLevel();
@@ -1028,7 +1133,7 @@ void processAudio(const float *const *inputData, int numInputs,
                 juce::FloatVectorOperations::addWithMultiply(
                     outputData[dirCh + 1], scratchBuffers[i].getReadPointer(1),
                     fohBase, numSamples);
-                (void)sanitizeAndPeak(outputData[dirCh + 1], numSamples, directOutNanHold, false);
+                Fanfare::MasterOutputLimiter::sanitizeBuffer(outputData[dirCh + 1], numSamples, directOutNanHold);
               }
             } else {
               // Mono direct out: sum L + R * 0.5f if 2 channels, or L if 1 channel
@@ -1046,7 +1151,7 @@ void processAudio(const float *const *inputData, int numInputs,
                     fohBase, numSamples);
               }
             }
-            (void)sanitizeAndPeak(outputData[dirCh], numSamples, directOutNanHold, false);
+            Fanfare::MasterOutputLimiter::sanitizeBuffer(outputData[dirCh], numSamples, directOutNanHold);
           }
         }
       }
@@ -1185,7 +1290,7 @@ void saveRigToFile() {
   
 void loadRigFromFile();
 juce::var getPluginVar(juce::AudioPluginInstance *plugin);
-juce::String normalizePath(const juce::String &path);
+juce::String normalizePath(const juce::String &path) const;
 juce::var songSlotToPluginVar(const Fanfare::PluginState& ps);
 juce::String getMasterPluginPath(bool isFoh, int chainIndex) const;
 void loadPluginFromVarSmart(int slotIdx, int chainIdx, const juce::var &vt,
@@ -1514,6 +1619,7 @@ int currentSceneIndex = 0;
 juce::AudioPluginFormatManager formatManager;
 juce::KnownPluginList knownPluginList;
 std::atomic<bool> panicTriggered{false};
+std::vector<Fanfare::PluginQuarantine::CrashedPluginRecord> startupQuarantinedPlugins;
 bool hasSavedPluginList = false;
 double currentSampleRate = 44100.0;
 int currentBlockSize = 512;
@@ -1581,8 +1687,8 @@ std::atomic<int> fohFxFaultCount[3]{};
 std::atomic<int> iemFxFaultCount[3]{};
 std::atomic<bool> fohFxBypassed[3]{};
 std::atomic<bool> iemFxBypassed[3]{};
-int fohNanHold[2] = {0, 0};
-int iemNanHold[2] = {0, 0};
+Fanfare::MasterOutputLimiter fohLimiter;
+Fanfare::MasterOutputLimiter iemLimiter;
 int directOutNanHold = 0;
 std::atomic<float> fohPeakL{0.0f}
 , fohPeakR{0.0f};

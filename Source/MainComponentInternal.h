@@ -76,6 +76,8 @@ public:
       windowContent = ccBarWrapper;
     }
     setContentOwned(windowContent, true);
+    const int preShowW = windowContent != nullptr ? windowContent->getWidth() : 0;
+    const int preShowH = windowContent != nullptr ? windowContent->getHeight() : 0;
 #if JUCE_MAC
     if (isAudioUnit) {
       const auto &displays = juce::Desktop::getInstance().getDisplays();
@@ -88,6 +90,10 @@ public:
     if (windowContent != nullptr)
       centreWithSize(windowContent->getWidth(), windowContent->getHeight());
     setVisible(true);
+    if (!isAudioUnit && windowContent != nullptr &&
+        (windowContent->getWidth() != preShowW ||
+         windowContent->getHeight() != preShowH))
+      centreWithSize(windowContent->getWidth(), windowContent->getHeight());
     showEditor();
   }
 

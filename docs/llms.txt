@@ -1,0 +1,19 @@
+# Fanfare
+
+> Fanfare is a free, open source (GPL-3.0) live-performance VST3 / VST2 / CLAP / AudioUnit / LV2 host for Windows and macOS, built like a mixing console rather than a patch bay. It is not a DAW: it hosts the plugins players already own plus four built-in instruments (a 91-tonewheel organ with dual Leslies, a modeled electric piano, a DX7-compatible FM synth, an analog and wavetable polysynth), preloads songs and setlists so changes are instant and atomic, gives every strip its own DSP and a 12-pedal neural amp modeling board, and ships separate FOH and in-ear mixes, a tablet web remote, a 24-bit FOH recorder and a dual-deck break music player. No account, no licence key, no telemetry.
+
+## Docs
+
+- [README](https://github.com/openrig-host/fanfare#readme): features, philosophy, tested-with list
+- [Manual](https://openrig-host.github.io/fanfare/manual.html): every screen and setting
+- [Roadmap](https://github.com/openrig-host/fanfare/blob/trunk/ROADMAP.md): what comes next, honestly dated
+- [Privacy](https://openrig-host.github.io/fanfare/privacy.html): Fanfare collects nothing
+
+## Compare
+
+- [MainStage for Windows? Free alternatives that actually gig](https://openrig-host.github.io/fanfare/mainstage-for-windows.html)
+
+## Download
+
+- [GitHub Releases](https://github.com/openrig-host/fanfare/releases): Windows exe, MSI and zip, macOS Universal
+- [Microsoft Store](https://apps.microsoft.com/detail/9mw95413hg69?hl=en-US&gl=CA): signed Windows install

@@ -281,7 +281,24 @@ MainComponent::MainComponent() {
 void MainComponent::onStartupSplashFinished() {
   // Triggered after the startup splash finishes fading out so the Welcome
   // modal (or first-run onboarding) never overlaps the splash screen.
+  const auto quarantinedOnStartup = engine.consumeStartupQuarantinedPlugins();
   const bool reopened = reopenLastSongOnStartup();
+  if (!quarantinedOnStartup.empty()) {
+    juce::String names;
+    for (const auto &rec : quarantinedOnStartup) {
+      const juce::String label = rec.name.isNotEmpty()
+                                     ? rec.name
+                                     : juce::File(rec.path).getFileNameWithoutExtension();
+      names += "  - " + label + " (" + rec.reason + ")\n";
+    }
+    juce::AlertWindow::showMessageBoxAsync(
+        juce::MessageBoxIconType::WarningIcon,
+        "Plugin Quarantined After Previous Crash",
+        "Fanfare detected that the following plugin crashed during loading on the previous run "
+        "and automatically disabled it so your rig can start safely:\n\n" +
+            names +
+            "\nYou can inspect or re-enable it in Setup > Plugin Manager.");
+  }
   if (!reopened &&
       !Fanfare::AppSettings::getInstance().getBool("onboardingCompleted",
                                                    false) &&
@@ -496,6 +513,63 @@ void MainComponent::ensureStripVisibleInRack(RackSlotComponent *target) {
     setRackScrollX(stripLeft);
 }
 
+void MainComponent::setStageKeyboardVisible(bool visible) {
+  showStageKeyboard = visible;
+  stageKeysBtn.setToggleState(showStageKeyboard, juce::dontSendNotification);
+  Fanfare::setButtonRole(stageKeysBtn, showStageKeyboard
+                                           ? Fanfare::ButtonRole::Primary
+                                           : Fanfare::ButtonRole::Standard);
+  if (!showStageKeyboard && stageKeyboardDock != nullptr)
+    stageKeyboardDock->releaseAuditionNotes();
+  applyPanelVisibility();
+}
+
+void MainComponent::openNoteRangeOverlay(RackSlot *slot, int slotIndex,
+                                         int initialSocket) {
+  if (slot == nullptr)
+    return;
+
+  if (slotIndex >= 0 && stageKeyboardDock != nullptr) {
+    stageKeyboardDock->disarmRangeLearn();
+    stageKeyboardDock->setTargetSlotIndex(slotIndex);
+  }
+
+  noteRangeOverlay = std::make_unique<NoteRangeComponent>(
+      *slot, [this] { closeNoteRangeOverlay(); }, &liveMidiMonitor,
+      initialSocket);
+  noteRangeOverlay->onRequestArmLearner = [this](juce::Component *c) {
+    if (c != nullptr && stageKeyboardDock != nullptr)
+      stageKeyboardDock->disarmRangeLearn();
+    setActiveMidiNoteLearner(c);
+  };
+  noteRangeOverlay->onActiveSocketChanged = [this](int sock) {
+    if (stageKeyboardDock != nullptr)
+      stageKeyboardDock->setActiveLayer(sock);
+  };
+
+  if (slotIndex >= 0 && stageKeyboardDock != nullptr)
+    stageKeyboardDock->setActiveLayer(noteRangeOverlay->getActiveSocket());
+
+  setActiveMidiNoteLearner(noteRangeOverlay.get());
+  addAndMakeVisible(noteRangeOverlay.get());
+
+  const int dockReserve =
+      (showStatusBar ? 22 : 0) +
+      (showStageKeyboard ? Fanfare::StageKeyboardDock::kExpandedHeight : 0);
+  auto hostArea = getLocalBounds().withTrimmedBottom(dockReserve);
+  noteRangeOverlay->updateForHostBounds(hostArea);
+  noteRangeOverlay->toFront(false);
+}
+
+void MainComponent::closeNoteRangeOverlay() {
+  if (noteRangeOverlay == nullptr)
+    return;
+  if (activeMidiNoteLearner == noteRangeOverlay.get())
+    setActiveMidiNoteLearner(nullptr);
+  noteRangeOverlay.reset();
+  repaint();
+}
+
 void MainComponent::setFocusedStrip(int slotIdx) {
   if (slotIdx < -1 || slotIdx >= rackSlotComponents.size())
     slotIdx = -1;
@@ -506,6 +580,8 @@ void MainComponent::setFocusedStrip(int slotIdx) {
       c->setCollapsed(false);
     c->setFocused(i == focusedStripIndex);
   }
+  if (stageKeyboardDock != nullptr)
+    stageKeyboardDock->setTargetSlotIndex(focusedStripIndex);
   resized();
   if (focusedStripIndex >= 0 && focusedStripIndex < rackSlotComponents.size())
     ensureStripVisibleInRack(rackSlotComponents[focusedStripIndex]);
@@ -877,6 +953,7 @@ void MainComponent::syncHotplugMidiInputs(bool isInitialSetup) {
   }
   if (anyDisconnected && !isInitialSetup) {
     engine.triggerPanic();
+    liveMidiMonitor.clearNotes();
     if (auto *dev = deviceManager.getCurrentAudioDevice()) {
       if (dev->getCurrentSampleRate() > 0.0) {
         midiCollector.reset(dev->getCurrentSampleRate());
@@ -949,6 +1026,13 @@ void MainComponent::syncHotplugMidiInputs(bool isInitialSetup) {
   }
 
   activeMidiInputIds = nextActiveIds;
+
+  juce::StringArray midiNames;
+  for (const auto &in : currentInputs) {
+    if (nextActiveIds.contains(in.identifier))
+      midiNames.add(in.name);
+  }
+  activeMidiSummary = midiNames.isEmpty() ? "None" : midiNames.joinIntoString(", ");
 
   {
     const juce::SpinLock::ScopedLockType lock(midiDeviceMapLock);
@@ -1073,6 +1157,7 @@ void MainComponent::checkAndRecoverAudioDevice() {
     audioRecoveryAttemptCount = 0;
     lastAudioRecoveryAttemptMs = nowMs - 1300;
     engine.triggerPanic();
+    liveMidiMonitor.clearNotes();
     LOG_WARN("Audio interface disconnected or stopped responding (" +
              juce::String(deviceMissingOrClosed ? "device closed"
                                                 : "callbacks stalled") +
@@ -1973,11 +2058,15 @@ void MainComponent::resized() {
       sb.removeFromRight(12);
 
     midiMonitorLabel.setBounds(
-        sb.removeFromLeft(juce::jmin(150, sb.getWidth() / 5)));
+        sb.removeFromLeft(juce::jmin(140, sb.getWidth() / 6)));
+    if (sb.getWidth() > 12)
+      sb.removeFromLeft(6);
+    stageKeysBtn.setVisible(true);
+    stageKeysBtn.setBounds(sb.removeFromLeft(50).reduced(0, 2));
     if (sb.getWidth() > 12)
       sb.removeFromLeft(6);
     audioDeviceLabel.setBounds(
-        sb.removeFromLeft(juce::jmin(210, sb.getWidth() * 2 / 5)));
+        sb.removeFromLeft(juce::jmin(360, sb.getWidth() * 3 / 5)));
     if (sb.getWidth() > 96) {
       sb.removeFromLeft(4);
       resetAudioBtn.setBounds(sb.removeFromLeft(78).reduced(0, 2));
@@ -1993,8 +2082,22 @@ void MainComponent::resized() {
                              &ramLabel, &cpuLabel, &thermalLabel};
     for (auto *l : labels)
       l->setBounds({});
+    stageKeysBtn.setVisible(false);
+    stageKeysBtn.setBounds({});
     resetAudioBtn.setVisible(false);
     resetAudioBtn.setBounds({});
+  }
+
+  if (stageKeyboardDock != nullptr) {
+    if (showStageKeyboard) {
+      stageKeyboardDock->setVisible(true);
+      stageKeyboardDock->setBounds(
+          r.removeFromBottom(Fanfare::StageKeyboardDock::kExpandedHeight));
+    } else {
+      stageKeyboardDock->releaseAuditionNotes();
+      stageKeyboardDock->setVisible(false);
+      stageKeyboardDock->setBounds({});
+    }
   }
 
   r.removeFromTop(2);
@@ -2234,9 +2337,14 @@ void MainComponent::resized() {
   if (midiEffectsOverlay)
     midiEffectsOverlay->centreWithSize(juce::jmin(getWidth() - 28, 620),
                                        juce::jmin(getHeight() - 28, 545));
+  const int dockReserve =
+      (showStatusBar ? 22 : 0) +
+      (showStageKeyboard ? Fanfare::StageKeyboardDock::kExpandedHeight : 0);
+  const auto dockClearedBounds = getLocalBounds().withTrimmedBottom(dockReserve);
+  if (noteRangeOverlay)
+    noteRangeOverlay->updateForHostBounds(dockClearedBounds);
   if (samplerOverlay)
-    samplerOverlay->centreWithSize(juce::jmin(getWidth() - 28, 720),
-                                   juce::jmin(getHeight() - 28, 600));
+    samplerOverlay->updateForHostBounds(dockClearedBounds);
   if (synthOverlay)
     synthOverlay->updateForHostBounds(getLocalBounds());
   if (fmOverlay)
@@ -2426,6 +2534,9 @@ void MainComponent::timerCallback() {
   if (juce::String midiText = takeMidiStatusText(); midiText.isNotEmpty())
     midiMonitorLabel.setText(midiText, juce::dontSendNotification);
 
+  if (stageKeyboardDock != nullptr && showStageKeyboard)
+    stageKeyboardDock->tickFromTimer();
+
   if (stripWidthSavePending && ++stripWidthSaveTicks >= 10) {
     stripWidthSavePending = false;
     stripWidthSaveTicks = 0;
@@ -2535,7 +2646,8 @@ void MainComponent::timerCallback() {
             : ThemeManager::get(Theme::Role::textDim));
     audioDeviceLabel.setText(dev->getName() + " | " +
                                  juce::String(sr / 1000.0, 1) + " kHz | " +
-                                 juce::String(buf) + " smp",
+                                 juce::String(ms, 1) + " ms | MIDI: " +
+                                 activeMidiSummary,
                              juce::dontSendNotification);
     audioDeviceLabel.setColour(juce::Label::textColourId,
                                ThemeManager::get(Theme::Role::textDim));

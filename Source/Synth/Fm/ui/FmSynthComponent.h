@@ -13,7 +13,6 @@
 #include "../../SynthFaceplatesData.h"
 #include "FmControls.h"
 #include "FmHeaderBar.h"
-#include "FmKeyboardStrip.h"
 #include "FmModeBar.h"
 #include "FmOperatorCard.h"
 #include "FmRightDeck.h"
@@ -75,11 +74,9 @@ public:
                    int chainIdx = 0)
       : slotRef(slot), chainIndex(juce::jlimit(0, 2, chainIdx)),
         proc(slot.getFmSynth(chainIndex)), closeCallback(std::move(onClose)),
-        header(proc), rightDeck(proc, slot, *this, [this] { commitPatchFromUi(); }),
-        keyboard(proc) {
+        header(proc), rightDeck(proc, slot, *this, [this] { commitPatchFromUi(); }) {
     using namespace FanfareFm::Ui;
 
-    setWantsKeyboardFocus(true);
     header.setChainSlotIndex(chainIndex);
     addAndMakeVisible(header);
 
@@ -95,13 +92,6 @@ public:
     header.initBtn.onClick = [this] { loadInitVoice(); };
     header.saveBtn.onClick = [this] { promptSavePreset(); };
     header.delBtn.onClick = [this] { promptDeletePreset(); };
-    header.keysBtn.onClick = [this] {
-      showKeyboard = header.keysBtn.getToggleState();
-      keyboard.setKeyboardEnabled(showKeyboard);
-      keyboard.setVisible(showKeyboard);
-      resized();
-      repaint();
-    };
     header.onOpenMidiDialog = [this] {
       showMidiRoutingDialog();
     };
@@ -146,8 +136,6 @@ public:
     }
 
     addAndMakeVisible(rightDeck);
-    addAndMakeVisible(keyboard);
-    keyboard.setVisible(false);
 
     resizeLimits.setSizeLimits(Metrics::kMinOverlayWidth,
                                Metrics::kMinOverlayHeight,
@@ -192,20 +180,6 @@ public:
     stopTimer();
     if (compareActive && preCompareState.isObject())
       proc.applyState(preCompareState, true);
-    keyboard.releaseAllNotes();
-  }
-
-  void visibilityChanged() override {
-    if (isVisible() && showKeyboard)
-      keyboard.grabKeyboardFocus();
-  }
-
-  bool keyPressed(const juce::KeyPress &key) override {
-    return showKeyboard ? keyboard.handleKeyPressed(key) : false;
-  }
-
-  bool keyStateChanged(bool) override {
-    return showKeyboard ? keyboard.handleKeyStateChange() : false;
   }
 
   void paint(juce::Graphics &g) override {
@@ -243,11 +217,6 @@ public:
 
     modeBar.setBounds(area.removeFromTop(kModeBarHeight));
     area.removeFromTop(kSectionGap);
-
-    if (showKeyboard) {
-      keyboard.setBounds(area.removeFromBottom(kKeyboardStripHeight));
-      area.removeFromBottom(kSectionGap);
-    }
 
     const int rightW = juce::jlimit(
         kRightDeckMinWidth, kRightDeckMaxWidth,
@@ -825,7 +794,6 @@ private:
   FanfareFm::Ui::FmModeBar modeBar;
   std::array<std::unique_ptr<FanfareFm::Ui::FmOperatorCard>, 6> operatorCards;
   FanfareFm::Ui::FmRightDeck rightDeck;
-  FanfareFm::Ui::FmKeyboardStrip keyboard;
 
   juce::ComponentBoundsConstrainer resizeLimits;
   std::unique_ptr<juce::ResizableCornerComponent> resizer;
@@ -833,7 +801,6 @@ private:
   juce::var compareBaselineState;
   juce::var preCompareState;
   bool compareActive = false;
-  bool showKeyboard = false;
   bool userDraggedCorner = false;
   bool applyingHostBounds = false;
   bool minimized = false;

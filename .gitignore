@@ -5,6 +5,7 @@ Release/
 out/
 build/
 build-mac/
+build-win/
 **/Builds/
 *.obj
 *.exe

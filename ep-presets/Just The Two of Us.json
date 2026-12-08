@@ -1,0 +1,31 @@
+{
+  "presetName": "Just The Two of Us",
+  "state": {
+    "version": 1,
+    "enabled": true,
+    "presetName": "Mark II Ballad",
+    "presetDirty": true,
+    "mode": 0,
+    "volume": 0.800000011920929,
+    "tone": 0.705999970436096,
+    "bark": 0.577000021934509,
+    "drive": 0.119999997317791,
+    "decay": 0.680000007152557,
+    "tremRate": 0.233999997377396,
+    "tremDepth": 0.648000001907349,
+    "velCurve": 0.479999989271164,
+    "width": 0.45100000500679,
+    "phaser": 0.568000018596649,
+    "chorus": 0.638999998569489,
+    "leslie": 0.0,
+    "delay": 0.35699999332428,
+    "room": 0.409000009298325,
+    "ccMap": {
+      "bark": 16,
+      "decay": 75,
+      "tone": 74,
+      "tremDepth": 1,
+      "volume": 7
+    }
+  }
+}

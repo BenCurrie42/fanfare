@@ -10,7 +10,7 @@ if(APPLE)
         set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "macOS architectures" FORCE)
     endif()
 endif()
-project(Fanfare VERSION 1.8.80 LANGUAGES C CXX)
+project(Fanfare VERSION 1.8.90 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -40,6 +40,36 @@ target_compile_definitions(nam_core PUBLIC NAM_ENABLE_A2_FAST)
 if(MSVC)
     target_compile_definitions(nam_core PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
+
+# CLAP host headers (MIT). Fetched header-only: Fanfare hosts .clap plugins, it
+# never builds a CLAP plugin, so no vendored sources are compiled.
+option(FANFARE_ENABLE_CLAP "Fetch the MIT CLAP headers and enable .clap hosting" ON)
+set(FANFARE_CLAP_HOSTING 0)
+if(FANFARE_ENABLE_CLAP)
+    FetchContent_Declare(
+        clap_sdk
+        GIT_REPOSITORY https://github.com/free-audio/clap.git
+        GIT_TAG        1.2.2
+        GIT_SHALLOW    TRUE
+    )
+    FetchContent_GetProperties(clap_sdk)
+    if(NOT clap_sdk_POPULATED)
+        FetchContent_Populate(clap_sdk)
+    endif()
+    if(EXISTS "${clap_sdk_SOURCE_DIR}/include/clap/clap.h")
+        set(FANFARE_CLAP_INCLUDE_DIR "${clap_sdk_SOURCE_DIR}/include")
+        set(FANFARE_CLAP_HOSTING 1)
+        message(STATUS "Fanfare: CLAP hosting enabled (${clap_sdk_SOURCE_DIR})")
+    else()
+        message(WARNING "Fanfare: CLAP headers not found - building without .clap hosting")
+    endif()
+endif()
+
+# Clean-room VST 2.x interface headers (Source/Vst2SDK/pluginterfaces/vst2.x).
+# juce_VSTPluginFormat includes <pluginterfaces/vst2.x/aeffect.h>, so this
+# directory has to be on the include path of both targets. No Steinberg SDK
+# files are used or redistributed - see NOTICE.md.
+set(FANFARE_VST2_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Source/Vst2SDK")
 
 # Path to a JUCE checkout (cloned by CI, C:/JUCE on Windows, or ~/JUCE on macOS).
 if(NOT DEFINED JUCE_ROOT)
@@ -98,7 +128,14 @@ set(FANFARE_SHARED_SOURCES
     Source/RigTransitioner.cpp
     Source/AssetLoader.cpp
     Source/FanfareEngine.cpp
+    Source/OutOfProcessPluginScanner.cpp
     Source/NamEngine.cpp
+    Source/ClapHostModule.cpp
+    Source/ClapPluginFormat.cpp
+    Source/ClapPluginInstance.cpp
+    Source/ClapPluginInstanceHost.cpp
+    Source/StageKeyboardDock.cpp
+    $<$<PLATFORM_ID:Darwin>:Source/ClapMacGuiHelper.mm>
     Source/Web/OpenRigWebServer.cpp
     Source/Web/PluginMirrorCapture.cpp
     Source/Web/PluginMirrorInput.cpp
@@ -133,6 +170,7 @@ target_sources(selftest PRIVATE
 
 set(FANFARE_INCLUDE_DIRS
     Source
+    ${FANFARE_VST2_SDK_DIR}
 )
 if(WIN32)
     list(APPEND FANFARE_INCLUDE_DIRS JuceLibraryCode)
@@ -141,17 +179,23 @@ endif()
 target_include_directories(Fanfare PRIVATE ${FANFARE_INCLUDE_DIRS})
 target_include_directories(selftest PRIVATE ${FANFARE_INCLUDE_DIRS})
 
+if(FANFARE_CLAP_HOSTING)
+    target_include_directories(Fanfare PRIVATE ${FANFARE_CLAP_INCLUDE_DIR})
+    target_include_directories(selftest PRIVATE ${FANFARE_CLAP_INCLUDE_DIR})
+endif()
+
 # Module configuration. Mirrors the Projucer AppConfig.h. JUCE 8+ bundles the
 # Steinberg ASIO headers under juce_audio_devices/native/asio, so enable ASIO
 # automatically on Windows when present.
 set(FANFARE_COMPILE_DEFS
     JUCE_PLUGINHOST_VST3=1
     JUCE_PLUGINHOST_LV2=1
-    JUCE_PLUGINHOST_VST=0
+    JUCE_PLUGINHOST_VST=1
     JUCE_STRICT_REFCOUNTEDPOINTER=1
     JUCE_STANDALONE_APPLICATION=1
     JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1
     DONT_SET_USING_JUCE_NAMESPACE=1
+    FANFARE_CLAP_HOSTING=${FANFARE_CLAP_HOSTING}
 )
 
 if(WIN32 AND EXISTS "${JUCE_ROOT}/modules/juce_audio_devices/native/asio")

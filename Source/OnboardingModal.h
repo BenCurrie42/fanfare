@@ -342,7 +342,7 @@ public:
 #if JUCE_MAC
     scanBtn.setButtonText("Scan VST3 / AU plug-ins now...");
 #else
-    scanBtn.setButtonText("Scan VST3 plug-ins now...");
+    scanBtn.setButtonText("Scan plug-ins now...");
 #endif
     setButtonRole(scanBtn, ButtonRole::Primary);
     scanBtn.onClick = [this] {
@@ -474,7 +474,7 @@ public:
         "drawbars map automatically.",
         "You don't need third-party plugins to play - you can use Fanfare's "
         "built-in instruments (Doo-B Organ, HotelBar EP, Poloshirt FM, "
-        "Hairspray) to get started, or scan your VST3 folder now.",
+        "Hairspray) to get started, or scan your plug-in folder now.",
         "This is a simple setlist to show how it works using Fanfare's "
         "built-in instruments (optional):"};
     g.drawFittedText(subtitles[step], right.removeFromTop(54),

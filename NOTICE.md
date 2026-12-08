@@ -51,3 +51,34 @@ Fanfare code under GPL v3.
 - Copyright (c) Niels Lohmann.
 - From [nlohmann/json](https://github.com/nlohmann/json) (bundled under `Dependencies/nlohmann` in `NeuralAmpModelerCore`).
 - Licensed under the **MIT License** (compatible with GPL v3).
+
+## CLAP hosting headers — fetched at build time via `CMakeLists.txt`
+
+- From [free-audio/clap](https://github.com/free-audio/clap) (tag `1.2.2`).
+- Licensed under the **MIT License** (compatible with GPL v3).
+- Only the header-only C ABI (`include/clap/`) is used. Fanfare never compiles
+  or redistributes CLAP sources, and `clap-juce-extensions` is *not* used:
+  Fanfare is a CLAP **host**, not a CLAP plug-in.
+- Hosting implementation (`Source/Clap*.{h,cpp}`) is original Fanfare code
+  under GPL v3.
+
+## VST 2.x interface headers — in-repo, clean-room
+
+`Source/Vst2SDK/pluginterfaces/vst2.x/aeffect.h` and `aeffectx.h` are **not**
+Steinberg SDK files and are not derived from them. They are an independent
+re-implementation of the publicly documented VST 2.4 binary interface,
+written for interoperability so Fanfare can host VST 2.x plug-ins through
+`juce::VSTPluginFormat`:
+
+- Only interface facts are reproduced: the `AEffect` member order and sizes,
+  the callback signatures, the numeric dispatcher / host opcode values, and
+  the string/flag constants. Those values are the wire protocol - any host
+  must match them exactly to talk to a real plug-in.
+- No Steinberg source, comments, documentation text or file headers are
+  copied, and no Steinberg SDK file is stored or redistributed in this
+  repository or in the releases it produces.
+- The files are part of Fanfare and licensed **GPL-3.0-or-later**, same as the
+  rest of the project.
+
+See `docs/VST2_AND_CLAP_HOSTING.md` for how the two back-ends are wired in.
+

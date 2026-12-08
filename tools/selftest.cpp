@@ -16,6 +16,14 @@
 #include "FanfareEngine.h"
 #include "GlitchTelemetry.h"
 #include "HelpLauncher.h"
+#include "LiveMidiMonitorState.h"
+#include "MasterOutputLimiter.h"
+#include "NoteRangeComponent.h"
+#include "PianoKeyGeometry.h"
+#include "SamplerDragPayloads.h"
+#include "StageKeyboardDock.h"
+#include "OutOfProcessPluginScanner.h"
+#include "PluginQuarantine.h"
 #include "RigBuilder.h"
 #include "FanfareConstants.h"
 #include "PluginBuildGate.h"
@@ -40,6 +48,134 @@ namespace {
 
 template <typename CheckFn>
 void runDefectRegressionTests(CheckFn&& check) {
+    // MasterOutputLimiter: brickwall ceiling, NaN safety, stereo linking, unity passthrough
+    {
+        Fanfare::MasterOutputLimiter lim;
+        lim.prepare(48000.0, {-0.3f, 1.2f, 50.0f, 64});
+        const float ceiling = lim.getCeilingLinear();
+
+        // Quiet signal passes through with 0 dB gain reduction
+        std::vector<float> qL(256, 0.1f), qR(256, -0.1f);
+        const auto qPeaks = lim.processStereo(qL.data(), qR.data(), 256);
+        check(std::abs(qPeaks.peakL - 0.1f) < 1e-4f &&
+                  std::abs(qPeaks.peakR - 0.1f) < 1e-4f &&
+                  std::abs(lim.getGainReductionDb()) < 1e-3f,
+              "MasterOutputLimiter: quiet signal passes at unity with zero GR");
+
+        // Hot +12 dBFS signal is capped at ceiling and reports negative gain reduction
+        std::vector<float> hL(512), hR(512);
+        for (int i = 0; i < 512; ++i) {
+            hL[(size_t)i] = 4.0f * std::sin((float)i * 0.1f);
+            hR[(size_t)i] = 0.5f * std::sin((float)i * 0.1f);
+        }
+        const auto hPeaks = lim.processStereo(hL.data(), hR.data(), 512);
+        check(hPeaks.peakL <= ceiling + 1e-5f && hPeaks.peakR <= ceiling + 1e-5f &&
+                  lim.getGainReductionDb() < -6.0f,
+              "MasterOutputLimiter: hot signal is strictly capped below ceiling with GR telemetry");
+
+        // NaN injection mutes 64 samples without poisoning limiter envelope
+        lim.reset();
+        std::vector<float> nL(256, 0.25f), nR(256, 0.25f);
+        nL[0] = std::numeric_limits<float>::quiet_NaN();
+        const auto nPeaks = lim.processStereo(nL.data(), nR.data(), 256);
+        bool allFinite = true;
+        for (float v : nL)
+            if (!std::isfinite(v)) allFinite = false;
+        check(allFinite && nL[0] == 0.0f && nL[32] == 0.0f && nL[128] > 0.2f && nPeaks.peakL > 0.2f,
+              "MasterOutputLimiter: NaN triggers mute hold and recovers cleanly without poisoning envelope");
+    }
+
+    // PluginQuarantine: dead-man's-pedal round-trip + crash recovery + engine quarantine enforcement
+    {
+        const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                       .getChildFile("fanfare_selftest_quarantine_" + juce::Uuid().toString());
+        tempDir.createDirectory();
+        auto& q = Fanfare::PluginQuarantine::getInstance();
+        q.setStorageDirectoryForTesting(tempDir);
+
+        // Clean scoped load writes and then deletes the pedal file
+        {
+            Fanfare::PluginQuarantine::ScopedLoadPedal pedal("C:/Fake/Healthy.vst3", "Healthy");
+            check(q.getPedalFile().existsAsFile(),
+                  "PluginQuarantine: ScopedLoadPedal writes pedal file while load is active");
+        }
+        check(!q.getPedalFile().existsAsFile(),
+              "PluginQuarantine: ScopedLoadPedal deletes pedal file after clean load");
+
+        // Simulated crash leaves pedal on disk; next startup recovers and clears it
+        q.beginLoad("C:/Fake/Crasher.vst3", "Crasher");
+        check(q.getPedalFile().existsAsFile(),
+              "PluginQuarantine: simulated crash leaves pedal file on disk");
+        const auto recovered = q.consumeCrashedLoadPedals();
+        check(recovered.size() == 1 &&
+                  recovered[0].path == "C:/Fake/Crasher.vst3" &&
+                  recovered[0].name == "Crasher" &&
+                  !q.getPedalFile().existsAsFile(),
+              "PluginQuarantine: consumeCrashedLoadPedals recovers crashed plugin and cleans up pedal");
+
+        q.clearTestingDirectory();
+        tempDir.deleteRecursively();
+    }
+
+    // OutOfProcessPluginScanner: XML round-trip + live worker IPC (ok, crash, timeout)
+    {
+        const juce::File tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                       .getChildFile("fanfare_selftest_oop_" + juce::Uuid().toString());
+        tempDir.createDirectory();
+
+        juce::OwnedArray<juce::PluginDescription> srcDescs;
+        auto* d = new juce::PluginDescription();
+        d->name = "TestSynth";
+        d->pluginFormatName = "VST3";
+        d->manufacturerName = "FanfareTest";
+        d->fileOrIdentifier = "C:/Fake/TestSynth.vst3";
+        d->uniqueId = 0x12345678;
+        d->isInstrument = true;
+        srcDescs.add(d);
+
+        const juce::File xmlFile = tempDir.getChildFile("descs.xml");
+        std::vector<juce::PluginDescription> loadedDescs;
+        check(Fanfare::OutOfProcessPluginScanner::writeDescriptionsXml(xmlFile, srcDescs) &&
+                  Fanfare::OutOfProcessPluginScanner::readDescriptionsXml(xmlFile, loadedDescs) &&
+                  loadedDescs.size() == 1 &&
+                  loadedDescs[0].name == "TestSynth" &&
+                  loadedDescs[0].uniqueId == 0x12345678,
+              "OutOfProcessPluginScanner: PluginDescription XML round-trips cleanly");
+
+        const juce::File selfExe = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
+        const auto okScan = Fanfare::OutOfProcessPluginScanner::scanIdentifier(
+            "VST3", tempDir.getChildFile("nonexistent.vst3").getFullPathName(), 5000, nullptr, selfExe);
+        check(okScan.outcome == Fanfare::OutOfProcessPluginScanner::Outcome::Ok &&
+                  okScan.descriptions.empty(),
+              "OutOfProcessPluginScanner: child worker IPC completes cleanly for missing plugin");
+
+        // Simulated worker crash (non-zero exit code)
+        const juce::File crashReq = tempDir.getChildFile("crash_req.json");
+        crashReq.replaceWithText(R"({"format":"VST3","identifier":"x","outputFile":"x","testCrash":true})");
+        juce::ChildProcess crashChild;
+        bool crashStarted = crashChild.start(juce::StringArray{
+            selfExe.getFullPathName(), Fanfare::OutOfProcessPluginScanner::kWorkerFlag,
+            crashReq.getFullPathName()});
+        crashChild.waitForProcessToFinish(5000);
+        check(crashStarted && crashChild.getExitCode() == 139,
+              "OutOfProcessPluginScanner: simulated worker crash exits non-zero without affecting parent");
+
+        // Simulated worker hang killed by timeout
+        const juce::File hangReq = tempDir.getChildFile("hang_req.json");
+        hangReq.replaceWithText(R"({"format":"VST3","identifier":"x","outputFile":"x","testSleepMs":6000})");
+        juce::ChildProcess hangChild;
+        bool hangStarted = hangChild.start(juce::StringArray{
+            selfExe.getFullPathName(), Fanfare::OutOfProcessPluginScanner::kWorkerFlag,
+            hangReq.getFullPathName()});
+        bool finishedEarly = hangChild.waitForProcessToFinish(350);
+        if (!finishedEarly)
+            hangChild.kill();
+        check(hangStarted && !finishedEarly,
+              "OutOfProcessPluginScanner: hung worker is detected and terminated cleanly");
+
+        tempDir.deleteRecursively();
+    }
+
     {
         FanfareEngine eng;
         eng.setSongClickBpm(93.0);
@@ -291,6 +427,328 @@ void runDefectRegressionTests(CheckFn&& check) {
         mp3Slot.getMp3Player().stop();
         mp3Slot.getMp3Player().removeListener(&listener);
         tempWav.deleteFile();
+    }
+
+    // SlotPatchRemain: per-strip scene Patch Remain bookkeeping
+    {
+        using PatchRemain = Fanfare::SlotPatchRemain;
+        constexpr double sr = 48000.0;
+        constexpr int block = 256;
+
+        // A note is released at the pitch it was opened at, even if the scene
+        // changed the strip's transpose while it was held.
+        {
+            PatchRemain pr;
+            pr.recordActiveNote(60, 60);
+            check(pr.hasActiveNotes(), "PatchRemain: a sent note is tracked");
+            pr.recordActiveNote(60, 60); // retrigger must not double-count
+            check(pr.activeNoteCount() == 1,
+                  "PatchRemain: retriggering the same raw note is not double-counted");
+            int sent = -1;
+            check(!pr.consumeActiveNote(61, sent),
+                  "PatchRemain: a note the strip never opened is not released");
+            check(pr.consumeActiveNote(60, sent) && sent == 60,
+                  "PatchRemain: Note-Off returns the pitch the note was opened at");
+            check(!pr.hasActiveNotes(),
+                  "PatchRemain: releasing a note clears the active count");
+            check(!pr.consumeActiveNote(60, sent),
+                  "PatchRemain: a second release of the same note is ignored");
+
+            PatchRemain up;
+            up.recordActiveNote(64, 76); // opened with transpose +12
+            check(up.consumeActiveNote(64, sent) && sent == 76,
+                  "PatchRemain: a transposed note is released at its sent pitch");
+        }
+
+        // A drain keeps running while keys or the pedal are down, then ends
+        // after a short run of silent blocks once everything is released.
+        {
+            PatchRemain pr;
+            pr.recordActiveNote(60, 60);
+            pr.startDrain();
+            bool finished = false;
+            for (int b = 0; b < 100; ++b)
+                finished = pr.updateDrainAfterBlock(0.0f, block, sr);
+            check(pr.isDraining() && !finished,
+                  "PatchRemain: a drain runs on while a note is held, even in silence");
+
+            int sent = -1;
+            pr.consumeActiveNote(60, sent);
+            int silentBlocks = 0;
+            while (pr.isDraining() && silentBlocks < 1000) {
+                ++silentBlocks;
+                pr.updateDrainAfterBlock(0.0f, block, sr);
+            }
+            check(silentBlocks == PatchRemain::kSilenceHoldBlocks,
+                  "PatchRemain: the drain ends after the silence hold once released");
+        }
+
+        {
+            PatchRemain pr;
+            pr.startDrain();
+            pr.setSustain(true);
+            for (int b = 0; b < 100; ++b)
+                pr.updateDrainAfterBlock(0.0f, block, sr);
+            check(pr.isDraining(),
+                  "PatchRemain: CC64 sustain keeps a drain open in silence");
+            pr.setSustain(false);
+            for (int b = 0; b < PatchRemain::kSilenceHoldBlocks; ++b)
+                pr.updateDrainAfterBlock(0.0f, block, sr);
+            check(!pr.isDraining(),
+                  "PatchRemain: releasing the pedal lets the drain finish");
+        }
+
+        // A decaying tail above the silence floor keeps the strip alive.
+        {
+            PatchRemain pr;
+            pr.startDrain();
+            for (int b = 0; b < 40; ++b)
+                pr.updateDrainAfterBlock(0.25f, block, sr);
+            check(pr.isDraining(),
+                  "PatchRemain: an audible tail keeps the drain alive");
+        }
+
+        // Neither a drone nor a stuck note can render forever.
+        {
+            PatchRemain pr;
+            pr.startDrain();
+            int relBlocks = 0;
+            while (pr.isDraining() && relBlocks < 100000) {
+                ++relBlocks;
+                pr.updateDrainAfterBlock(0.5f, block, sr);
+            }
+            const int wantBlocks =
+                (int)(PatchRemain::kMaxDrainSeconds * sr) / block;
+            check(!pr.isDraining() && relBlocks == wantBlocks,
+                  "PatchRemain: a drone that never decays is cut by the drain cap");
+
+            PatchRemain held;
+            held.recordActiveNote(60, 60);
+            held.startDrain();
+            int heldBlocks = 0;
+            while (held.isDraining() && heldBlocks < 100000) {
+                ++heldBlocks;
+                held.updateDrainAfterBlock(0.5f, block, sr);
+            }
+            const int wantHeldBlocks =
+                (int)(PatchRemain::kMaxHeldDrainSeconds * sr) / block;
+            check(!held.isDraining() && heldBlocks == wantHeldBlocks,
+                  "PatchRemain: a note held forever is bounded by the hard drain cap");
+        }
+
+        // cancelDrain ends a drain at once (manual MUTE / PANIC).
+        {
+            PatchRemain pr;
+            pr.recordActiveNote(60, 60);
+            pr.startDrain();
+            pr.cancelDrain();
+            check(!pr.isDraining(),
+                  "PatchRemain: cancelDrain stops a drain immediately");
+            pr.clearAll();
+            check(!pr.hasActiveNotes() && !pr.isSustainHeld(),
+                  "PatchRemain: clearAll forgets notes and the pedal");
+        }
+    }
+}
+
+// Scene Patch Remain, driven through the real processAudio.
+//
+// Strip 0 hosts the built-in synth. Three scenes are saved from the live rack:
+// 0 keeps the strip live, 1 mutes it, 2 transposes it up an octave. Recalling a
+// scene must never cut a held note: a muted strip rings out and drains, and a
+// transpose change no longer panics the whole rack. Manual MUTE keeps its
+// immediate-silence behaviour.
+template <typename CheckFn>
+void runPatchRemainTests(CheckFn&& check) {
+    constexpr int kBlockSize = 512;
+    constexpr double kSampleRate = 44100.0;
+
+    FanfareEngine engine;
+    engine.prepareToPlay(kBlockSize, kSampleRate);
+
+    auto* s0 = engine.getSlot(0);
+    s0->setChainSlotSynth(0, true);
+    s0->getChainSlotSettings(0).enabled.store(true);
+    s0->setBypass(false);
+    s0->setFohEnabled(true);
+    s0->setChannelLevel(0.8f);
+    s0->setMidiChannelOverride(0);
+
+    juce::AudioBuffer<float> inBuf(2, kBlockSize);
+    inBuf.clear();
+    juce::AudioBuffer<float> outBuf(4, kBlockSize);
+    const float* inPtrs[2] = {inBuf.getReadPointer(0), inBuf.getReadPointer(1)};
+    float* outPtrs[4] = {outBuf.getWritePointer(0), outBuf.getWritePointer(1),
+                         outBuf.getWritePointer(2), outBuf.getWritePointer(3)};
+
+    auto render = [&](juce::MidiBuffer& midi) {
+        outBuf.clear();
+        engine.processAudio(inPtrs, 2, outPtrs, 4, kBlockSize, midi);
+        return outBuf.getMagnitude(0, kBlockSize);
+    };
+    auto renderSilent = [&]() {
+        juce::MidiBuffer empty;
+        return render(empty);
+    };
+
+    // Baseline before any scene work: the strip has to make sound at all, so a
+    // later silence means the scene transition did it, not the harness.
+    juce::MidiBuffer baselineOn;
+    baselineOn.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+    render(baselineOn);
+    float baselinePeak = 0.0f;
+    for (int blk = 0; blk < 3; ++blk)
+        baselinePeak = juce::jmax(baselinePeak, renderSilent());
+    std::printf("  patch-remain baseline peak=%.6f slotPeak=%.6f active=%d\n",
+                baselinePeak, s0->getLeftPeak(), (int)s0->hasActivePlugins());
+    check(baselinePeak > 1e-4f,
+          "PatchRemain: the strip plays a held note before any scene work");
+    juce::MidiBuffer baselineOff;
+    baselineOff.addEvent(juce::MidiMessage::noteOff(1, 60), 0);
+    render(baselineOff);
+
+    engine.saveCurrentStateToScene(0); // strip 0 live
+    s0->setBypass(true);
+    engine.saveCurrentStateToScene(1); // strip 0 muted
+    s0->setBypass(false);
+    s0->setTransposeOctaves(1); // +12 semitones
+    engine.saveCurrentStateToScene(2); // strip 0 transposed
+    s0->setTransposeOctaves(0);
+    engine.loadScene(0);
+    check(!s0->isBypassed() && !s0->isDraining(),
+          "PatchRemain: the live scene leaves the strip playing, no drain");
+
+    // Setting up the scenes toggled the strip's mute by hand, which queues an
+    // un-bypass panic for the next block. A running audio callback always
+    // flushes that before anybody plays; flush it here too, otherwise the panic
+    // wipes out the very first note-on of this test.
+    renderSilent();
+    renderSilent();
+
+    juce::MidiBuffer noteOn;
+    noteOn.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+    render(noteOn);
+    float preSwitchPeak = 0.0f;
+    for (int blk = 0; blk < 3; ++blk)
+        preSwitchPeak = juce::jmax(preSwitchPeak, renderSilent());
+    std::printf("  patch-remain held-note peak=%.6f slotPeak=%.6f\n", preSwitchPeak,
+                s0->getLeftPeak());
+    check(preSwitchPeak > 1e-4f,
+          "PatchRemain: the held note is audible before the scene switch");
+
+    // --- Scene mutes the strip while the note is held -----------------------
+    engine.loadScene(1);
+    check(s0->isBypassed() && s0->isDraining(),
+          "PatchRemain: a scene muting a strip with held notes starts a drain");
+
+    float ringingPeak = 0.0f;
+    for (int blk = 0; blk < 4; ++blk)
+        ringingPeak = juce::jmax(ringingPeak, renderSilent());
+    std::printf("  patch-remain muted-strip ringing peak=%.6f\n", ringingPeak);
+    check(ringingPeak > 1e-4f,
+          "PatchRemain: the muted strip keeps ringing while the note is held");
+
+    juce::MidiBuffer lateNoteOn;
+    lateNoteOn.addEvent(juce::MidiMessage::noteOn(1, 64, (juce::uint8)100), 0);
+    render(lateNoteOn);
+    check(!s0->getPatchRemain().isNoteTracked(64),
+          "PatchRemain: new notes are not opened on a muted strip");
+
+    juce::MidiBuffer noteOff;
+    noteOff.addEvent(juce::MidiMessage::noteOff(1, 60), 0);
+    render(noteOff);
+    check(!s0->getPatchRemain().hasActiveNotes(),
+          "PatchRemain: the Note-Off still reaches the muted strip");
+
+    int drainBlocks = 0;
+    while (s0->isDraining() && drainBlocks < 2000) {
+        ++drainBlocks;
+        renderSilent();
+    }
+    check(!s0->isDraining(),
+          "PatchRemain: the drain ends once the released tail has decayed");
+    check(renderSilent() < 1e-6f,
+          "PatchRemain: the drained strip is silent");
+
+    // --- Scene changes transpose while the note is held --------------------
+    engine.loadScene(0);
+    check(!s0->isBypassed(), "PatchRemain: recalling the live scene un-mutes the strip");
+
+    juce::MidiBuffer noteOn2;
+    noteOn2.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+    render(noteOn2);
+    engine.loadScene(2);
+    renderSilent();
+    check(s0->getTransposeOctaves() == 1,
+          "PatchRemain: the transposing scene applied its transpose");
+    check(s0->getPatchRemain().isNoteTracked(60),
+          "PatchRemain: a transpose change does not panic the held note away");
+
+    juce::MidiBuffer noteOff2;
+    noteOff2.addEvent(juce::MidiMessage::noteOff(1, 60), 0);
+    render(noteOff2);
+    check(!s0->getPatchRemain().hasActiveNotes(),
+          "PatchRemain: the Note-Off releases the original pitch after a transpose change");
+
+    // --- Manual MUTE keeps its immediate-silence behaviour ------------------
+    engine.loadScene(0);
+    juce::MidiBuffer noteOn3;
+    noteOn3.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+    render(noteOn3);
+    renderSilent();
+    s0->setBypass(true);
+    check(!s0->isDraining() && !s0->isAudioActive(),
+          "PatchRemain: manual MUTE cuts the strip without starting a drain");
+    float mutePeak = 0.0f;
+    for (int blk = 0; blk < 3; ++blk)
+        mutePeak = juce::jmax(mutePeak, renderSilent());
+    check(mutePeak < 1e-6f, "PatchRemain: manual MUTE silences the strip immediately");
+
+    // --- Multi-device sustain OR-merging + Shared Sustain (CC64) ------------
+    {
+        Fanfare::SlotPatchRemain pr;
+        check(pr.updateSustainForDevice(1u << 0, true) && pr.isSustainHeld(),
+              "SharedSustain: Pedal A down latches sustain");
+        check(pr.updateSustainForDevice(1u << 1, true) && pr.isSustainHeld(),
+              "SharedSustain: Pedal B down while A held keeps sustain active");
+        check(!pr.updateSustainForDevice(1u << 1, false) && pr.isSustainHeld(),
+              "SharedSustain: lifting Pedal B suppresses CC64=0 while Pedal A is still held");
+        check(pr.updateSustainForDevice(1u << 0, false) && !pr.isSustainHeld(),
+              "SharedSustain: lifting Pedal A releases sustain once all pedals are up");
+    }
+
+    {
+        // Strip 0 listens only to Device 1 (bit 1). Device 0 (bit 0) is another keyboard.
+        s0->setBypass(false);
+        s0->setMidiInputDeviceMask(1u << 1);
+        s0->setSharedSustain(false);
+        s0->getPatchRemain().clearAll();
+
+        juce::MidiBuffer mergedEmpty;
+        juce::MidiBuffer devBufs[2];
+        devBufs[0].addEvent(juce::MidiMessage::noteOn(1, 62, (juce::uint8)100), 0);
+        devBufs[0].addEvent(juce::MidiMessage::controllerEvent(1, 64, 127), 0);
+        outBuf.clear();
+        engine.processAudio(inPtrs, 2, outPtrs, 4, kBlockSize, mergedEmpty, devBufs, 2);
+        check(!s0->getPatchRemain().isNoteTracked(62) && !s0->getPatchRemain().isSustainHeld(),
+              "SharedSustain: when OFF, Device 0 notes and sustain stay isolated from Device 1 strip");
+
+        // Turn Shared Sustain ON: Device 0's notes still stay isolated, but its CC64 sustains Strip 0.
+        s0->setSharedSustain(true);
+        outBuf.clear();
+        engine.processAudio(inPtrs, 2, outPtrs, 4, kBlockSize, mergedEmpty, devBufs, 2);
+        check(!s0->getPatchRemain().isNoteTracked(62) && s0->getPatchRemain().isSustainHeld(),
+              "SharedSustain: when ON, Device 0 sustain reaches Device 1 strip without bleeding notes");
+
+        // Serialization round-trip via exportRigToJson / importRigFromJson
+        const auto savedJson = engine.exportRigToJson();
+        s0->setSharedSustain(false);
+        engine.importRigFromJson(savedJson);
+        check(s0->isSharedSustainEnabled(),
+              "SharedSustain: rig export/import round-trips sharedSustain per strip");
+
+        s0->setSharedSustain(false);
+        s0->setMidiInputDeviceMask(RackSlot::kAllMidiDevicesMask);
     }
 }
 
@@ -891,26 +1349,159 @@ void runPhase3Tests(CheckFn&& check) {
             {"DupB", "/Library/Audio/Plug-Ins/VST3/B/Dup.vst3"},
         };
 
+        // The Windows root below is deliberately not a real install folder: the
+        // remap runs on paths that must not already exist on the build machine.
         check(FanfareEngine::resolveWindowsVst3PathFromList(
-                  "C:\\Program Files\\Common Files\\VST3\\Kontakt 8.vst3", macInstalled) ==
+                  "D:\\VST3Library\\Kontakt 8.vst3", macInstalled) ==
                   "/Library/Audio/Plug-Ins/VST3/Kontakt 8.vst3",
               "MacPhase2: remaps exact Windows VST3 filename to macOS VST3");
         check(FanfareEngine::resolveWindowsVst3PathFromList(
-                  "C:\\Program Files\\Common Files\\VST3\\Roland\\JUNO-106\\JUNO-106(VST3 64bit).vst3", macInstalled) ==
+                  "D:\\VST3Library\\Roland\\JUNO-106\\JUNO-106(VST3 64bit).vst3", macInstalled) ==
                   "/Library/Audio/Plug-Ins/VST3/Roland/JUNO-106.vst3",
               "MacPhase2: remaps (VST3 64bit) suffixed Windows VST3 to macOS VST3");
         check(FanfareEngine::resolveWindowsVst3PathFromList(
-                  "C:\\Program Files\\Common Files\\VST3\\UVIWorkstation.vst3\\Contents\\x86_64-win\\UVIWorkstation.vst3", macInstalled) ==
+                  "D:\\VST3Library\\UVIWorkstation.vst3\\Contents\\x86_64-win\\UVIWorkstation.vst3", macInstalled) ==
                   "/Library/Audio/Plug-Ins/VST3/UVIWorkstation.vst3",
               "MacPhase2: unwraps Windows VST3 inner Contents/x86_64-win path");
         check(FanfareEngine::resolveWindowsVst3PathFromList(
-                  "C:\\Program Files\\Common Files\\VST3\\Super 8.vst3", macInstalled) ==
-                  "C:\\Program Files\\Common Files\\VST3\\Super 8.vst3",
+                  "D:\\VST3Library\\Super 8.vst3", macInstalled) ==
+                  "D:\\VST3Library\\Super 8.vst3",
               "MacPhase2: never remaps Windows VST3 path to an AudioUnit identifier");
         check(FanfareEngine::resolveWindowsVst3PathFromList(
-                  "C:\\Program Files\\Common Files\\VST3\\Dup.vst3", macInstalled) ==
-                  "C:\\Program Files\\Common Files\\VST3\\Dup.vst3",
+                  "D:\\VST3Library\\Dup.vst3", macInstalled) ==
+                  "D:\\VST3Library\\Dup.vst3",
               "MacPhase2: refuses ambiguous multiple-match VST3 remapping");
+    }
+
+    // PluginHosts: VST2 / CLAP identifiers, format routing, existence checks and
+    // rig persistence. These run without any plugin installed.
+    {
+        // --- identifier parsing ---
+        const auto clapParts = FanfareConstants::splitPluginIdentifier(
+            "C:\\Program Files\\Common Files\\CLAP\\u-he.clap#com.u-he.Diva");
+        check(clapParts.file == "C:\\Program Files\\Common Files\\CLAP\\u-he.clap" &&
+                  clapParts.id == "com.u-he.Diva",
+              "PluginHosts: splits a CLAP 'path#pluginId' identifier");
+
+        const auto vst2Parts = FanfareConstants::splitPluginIdentifier(
+            "C:\\Program Files\\VstPlugins\\WaveShell1-VST 14.0.dll#4e0a1b2c");
+        check(vst2Parts.file.endsWithIgnoreCase(".dll") && vst2Parts.id == "4e0a1b2c",
+              "PluginHosts: splits a VST2 shell 'path#uniqueId' identifier");
+
+        const auto plainParts =
+            FanfareConstants::splitPluginIdentifier("/Library/Audio/Plug-Ins/VST3/Kontakt 8.vst3");
+        check(plainParts.file == "/Library/Audio/Plug-Ins/VST3/Kontakt 8.vst3" &&
+                  plainParts.id.isEmpty(),
+              "PluginHosts: plain plugin paths have no sub-plugin id");
+
+        check(FanfareConstants::pluginFileFromIdentifier("AudioUnit:Synths/aumu,NiK8,NiMa") ==
+                  "AudioUnit:Synths/aumu,NiK8,NiMa",
+              "PluginHosts: AudioUnit identifiers survive identifier normalization");
+
+        // --- format detection ---
+        check(FanfareConstants::isClapPluginFile("C:/Plugins/u-he.clap#com.u-he.Diva") &&
+                  !FanfareConstants::isClapPluginFile("C:/Plugins/Foo.vst"),
+              "PluginHosts: .clap detection ignores the sub-plugin suffix");
+
+        check(FanfareConstants::isVst2PluginFile("C:/VST/WaveShell1.dll#4e0a1b2c") &&
+                  FanfareConstants::isVst2PluginFile("/Library/Audio/Plug-Ins/VST/Foo.vst") &&
+                  !FanfareConstants::isVst2PluginFile("C:/VST3/Foo.vst3#uid"),
+              "PluginHosts: VST2 detection covers .dll / .vst and skips .vst3");
+
+        check(FanfareConstants::pluginFormatTag("C:/Plugins/u-he.clap#com.u-he.Diva") == "(CLAP)" &&
+                  FanfareConstants::pluginFormatTag("C:/VST/WaveShell1.dll#4e0a1b2c") == "(VST2)" &&
+                  FanfareConstants::pluginFormatTag("C:/VST3/Foo.vst3") == "(VST3)" &&
+                  FanfareConstants::pluginFormatTag("AudioUnit:Synths/aumu,NiK8,NiMa") == "(AU)" &&
+                  FanfareConstants::pluginFormatTag("http://example.com/lv2/foo") == "(LV2)",
+              "PluginHosts: display tags mirror the existing AU / LV2 / VST3 conventions");
+
+        // --- pluginExistsOnDisk with a sub-plugin id ---
+        const auto tempDir = juce::File::getSpecialLocation(juce::File::tempDirectory);
+        const auto tempClap = tempDir.getChildFile("FanfareSelftestHost.clap");
+        const auto tempDll = tempDir.getChildFile("FanfareSelftestHost.dll");
+        tempClap.deleteRecursively();
+        tempDll.deleteFile();
+
+        tempClap.createDirectory(); // macOS-style .clap bundle
+        tempDll.replaceWithText("stub");
+
+        check(FanfareConstants::pluginExistsOnDisk(tempClap.getFullPathName() + "#com.vendor.plugin"),
+              "PluginHosts: .clap bundle with '#pluginId' exists on disk");
+        check(FanfareConstants::pluginExistsOnDisk(tempDll.getFullPathName() + "#4e0a1b2c"),
+              "PluginHosts: VST2 dll with '#uniqueId' exists on disk");
+        check(!FanfareConstants::pluginExistsOnDisk(
+                  tempDir.getChildFile("FanfareSelftestMissing.dll").getFullPathName() + "#4e0a1b2c"),
+              "PluginHosts: missing VST2 dll with '#uniqueId' is reported missing");
+
+        tempClap.deleteRecursively();
+        tempDll.deleteFile();
+
+        // --- format routing ---
+        FanfareEngine eng;
+        if (auto* clapFormat = eng.findFormatForPath("C:/Plugins/u-he.clap#com.u-he.Diva"))
+            check(clapFormat->getName() == "CLAP",
+                  "PluginHosts: findFormatForPath routes a CLAP identifier to the CLAP format");
+        else
+            check(false, "PluginHosts: findFormatForPath returns a format for a CLAP identifier");
+
+        if (auto* vst2Format = eng.findFormatForPath("C:/VST/WaveShell1.dll#4e0a1b2c"))
+            check(vst2Format->getName() == "VST",
+                  "PluginHosts: findFormatForPath routes a VST2 shell identifier to the VST format");
+        else
+            check(false, "PluginHosts: findFormatForPath returns a format for a VST2 identifier");
+
+        if (auto* vst3Format = eng.findFormatForPath("C:/VST3/Foo.vst3"))
+            check(vst3Format->getName() == "VST3",
+                  "PluginHosts: findFormatForPath still routes .vst3 to VST3");
+        else
+            check(false, "PluginHosts: findFormatForPath returns a format for a .vst3 path");
+
+        // --- rig / strip persistence of "#id" identifiers ---
+        Fanfare::SongSlot hostSlot;
+        hostSlot.name = "HostSlot";
+
+        Fanfare::PluginState clapPlugin;
+        clapPlugin.name = "Diva (CLAP)";
+        clapPlugin.path = "C:\\Program Files\\Common Files\\CLAP\\u-he.clap#com.u-he.Diva";
+        clapPlugin.stateBase64 = "AAAA";
+        clapPlugin.uid = 4242;
+        hostSlot.chain.push_back(clapPlugin);
+
+        Fanfare::PluginState vst2Plugin;
+        vst2Plugin.name = "WaveShell (VST2)";
+        vst2Plugin.path = "C:\\Program Files\\VstPlugins\\WaveShell1-VST 14.0.dll#4e0a1b2c";
+        hostSlot.chain.push_back(vst2Plugin);
+
+        const auto hostStripJson = Fanfare::RigSerializer::serializeStrip(hostSlot);
+        const auto tempStripHost = tempDir.getChildFile("fanfare_selftest_pluginhosts_strip.json");
+        tempStripHost.deleteFile();
+        tempStripHost.replaceWithText(hostStripJson);
+
+        Fanfare::SongSlot reloadedHost;
+        const bool hostStripOk =
+            Fanfare::RigSerializer::readStripFromFile(tempStripHost, reloadedHost);
+        tempStripHost.deleteFile();
+
+        check(hostStripOk && reloadedHost.chain.size() == 2 &&
+                  reloadedHost.chain[0].path == clapPlugin.path &&
+                  reloadedHost.chain[0].uid == 4242 &&
+                  reloadedHost.chain[0].stateBase64 == "AAAA" &&
+                  reloadedHost.chain[1].path == vst2Plugin.path,
+              "PluginHosts: strip round-trip preserves CLAP and VST2 '#id' identifiers");
+
+        Fanfare::Song hostSong;
+        hostSong.name = "HostSong";
+        hostSong.slots.push_back(hostSlot);
+
+        Fanfare::Song parsedHostSong;
+        const bool hostSongOk = Fanfare::RigSerializer::varToSong(
+            juce::JSON::parse(Fanfare::RigSerializer::serializeSong(hostSong)), parsedHostSong);
+
+        check(hostSongOk && !parsedHostSong.slots.empty() &&
+                  parsedHostSong.slots[0].chain.size() == 2 &&
+                  parsedHostSong.slots[0].chain[0].path == clapPlugin.path &&
+                  parsedHostSong.slots[0].chain[1].path == vst2Plugin.path,
+              "PluginHosts: rig round-trip preserves CLAP and VST2 '#id' identifiers");
     }
 }
 
@@ -1052,6 +1643,221 @@ void runEvaluationRegressionTests(CheckFn&& check) {
         check(nordNoDup, "Templates: fullName avoids doubled manufacturer prefix");
         check(padGridNoZeroCc, "Templates: note-only controls are not imported as CC 0");
     }
+
+    // LiveMidiMonitorState + StageKeyboardDock range programming
+    {
+        Fanfare::LiveMidiMonitorState mon;
+        mon.handleMessage(juce::MidiMessage::noteOn(1, 36, (juce::uint8)100));
+        mon.handleMessage(juce::MidiMessage::noteOn(1, 96, (juce::uint8)90));
+        mon.handleMessage(juce::MidiMessage::controllerEvent(1, 1, 77));
+        mon.handleMessage(juce::MidiMessage::controllerEvent(1, 64, 127));
+        mon.handleMessage(juce::MidiMessage::pitchWheel(1, 12000));
+
+        uint64_t lo = 0, hi = 0;
+        int pb = 0, mw = 0;
+        bool sus = false;
+        mon.getSnapshot(lo, hi, pb, mw, sus);
+        check(mon.isNoteActive(36) && mon.isNoteActive(96) && !mon.isNoteActive(60) &&
+                  mw == 77 && sus && pb == 12000,
+              "StageKeyboard: LiveMidiMonitorState tracks low/high notes, PB, MW, and Sustain");
+
+        mon.handleMessage(juce::MidiMessage::noteOff(1, 36));
+        check(!mon.isNoteActive(36) && mon.isNoteActive(96),
+              "StageKeyboard: noteOff clears individual note without affecting held notes");
+
+        mon.handleMessage(juce::MidiMessage::controllerEvent(1, 123, 0));
+        check(!mon.isNoteActive(96),
+              "StageKeyboard: CC 123 All Notes Off clears all held notes");
+
+        FanfareEngine eng;
+        if (auto* slot = eng.getSlot(1))
+            slot->setChainSlotSynth(0, true);
+        Fanfare::StageKeyboardDock::Callbacks cbs;
+        Fanfare::StageKeyboardDock dock(eng, mon, std::move(cbs));
+        check(Fanfare::StageKeyboardDock::kMinNote == 0 &&
+                  Fanfare::StageKeyboardDock::kMaxNote == 127,
+              "StageKeyboard: exposes full 128-MIDI-note (C-1..G9) keybed range");
+        dock.setBounds(0, 0, 1700, Fanfare::StageKeyboardDock::kExpandedHeight);
+        dock.setTargetSlotIndex(1);
+        dock.setActiveLayer(0);
+        dock.armRangeLearn();
+        check(dock.isLearning(), "StageKeyboard: armRangeLearn enters MIDI learn mode");
+        dock.handleMidiNote(36);
+        check(dock.isLearning(), "StageKeyboard: first learned key keeps learner armed for high key");
+        dock.handleMidiNote(84);
+        auto* slot = eng.getSlot(1);
+        check(!dock.isLearning() && slot != nullptr &&
+                  slot->getChainSlotSettings(0).lowNote.load() == 36 &&
+                  slot->getChainSlotSettings(0).highNote.load() == 84 &&
+                  slot->getLowNote() == 36 && slot->getHighNote() == 84,
+              "StageKeyboard: two-key learn programs layer 1 and syncs overall strip range");
+
+        // Extended keyswitch + upper octave range learn across 128 notes
+        dock.armRangeLearn();
+        dock.handleMidiNote(12);  // C0 keyswitch
+        dock.handleMidiNote(115); // G8 high note
+        check(!dock.isLearning() && slot != nullptr &&
+                  slot->getChainSlotSettings(0).lowNote.load() == 12 &&
+                  slot->getChainSlotSettings(0).highNote.load() == 115 &&
+                  slot->getLowNote() == 12 && slot->getHighNote() == 115,
+              "StageKeyboard: extended low/high range learn (C0..G8) programs layer and strip");
+
+        // Interop with non-modal NoteRangeComponent
+        if (slot != nullptr) {
+            NoteRangeComponent nr(*slot, {}, &mon, 0);
+            int syncedLayer = -1;
+            nr.onActiveSocketChanged = [&](int sock) {
+                syncedLayer = sock;
+                dock.setActiveLayer(sock);
+            };
+            check(nr.isLearning() && nr.getActiveSocket() == 0,
+                  "NoteRange+StageKeyboard: NoteRangeComponent starts armed on active socket 0");
+            nr.handleMidiNote(48);
+            nr.handleMidiNote(72);
+            check(!nr.isLearning() &&
+                      slot->getChainSlotSettings(0).lowNote.load() == 48 &&
+                      slot->getChainSlotSettings(0).highNote.load() == 72,
+                  "NoteRange+StageKeyboard: two-key learn updates socket 0 and disarms");
+            nr.setActiveSocket(1, true);
+            if (nr.onActiveSocketChanged)
+                nr.onActiveSocketChanged(nr.getActiveSocket());
+            check(syncedLayer == 1 && dock.getActiveLayer() == 1,
+                  "NoteRange+StageKeyboard: active socket syncs to StageKeyboardDock layer");
+
+            // Sampler pad drag payload + StageKeyboard drop assignment + split-strip note gate
+            const auto payloadVar = Fanfare::SamplerPadDragPayload::toVar(1, 2, "snare.wav");
+            Fanfare::SamplerPadDragPayload parsedPayload;
+            Fanfare::SamplerPadDragPayload bogusPayload;
+            check(Fanfare::SamplerPadDragPayload::fromVar(payloadVar, parsedPayload) &&
+                      parsedPayload.slotIndex == 1 && parsedPayload.padIndex == 2 &&
+                      parsedPayload.sampleName == "snare.wav" &&
+                      !Fanfare::SamplerPadDragPayload::fromVar(juce::var("not_a_pad"), bogusPayload),
+                  "SamplerDrag: payload serializes/deserializes and rejects non-pad drags");
+
+            int editedSlot = -1;
+            int editedPad = -1;
+            Fanfare::StageKeyboardDock::Callbacks samplerCbs;
+            samplerCbs.onSamplerEdited = [&](int sIdx, int pIdx) {
+                editedSlot = sIdx;
+                editedPad = pIdx;
+            };
+            Fanfare::StageKeyboardDock samplerDock(eng, mon, std::move(samplerCbs));
+            samplerDock.setBounds(0, 0, 1700, Fanfare::StageKeyboardDock::kExpandedHeight);
+
+            const juce::File tmpWav = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                          .getChildFile("fanfare_sampler_drag_test.wav");
+            tmpWav.deleteFile();
+            {
+                juce::WavAudioFormat wavFmt;
+                if (auto out = tmpWav.createOutputStream()) {
+                    std::unique_ptr<juce::AudioFormatWriter> writer(
+                        wavFmt.createWriterFor(out.release(), 44100.0, 1, 16, {}, 0));
+                    if (writer != nullptr) {
+                        juce::AudioBuffer<float> silence(1, 64);
+                        silence.clear();
+                        writer->writeFromAudioSampleBuffer(silence, 0, 64);
+                    }
+                }
+            }
+
+            {
+                auto padCfg = slot->getSampler().getSlotConfig(2);
+                padCfg.wavPath = tmpWav.getFullPathName();
+                slot->getSampler().setSlotConfig(2, padCfg);
+            }
+
+            const bool singleOk = samplerDock.assignSamplerPadToNote(1, 2, 24, false);
+            const auto singleCfg = slot->getSampler().getSlotConfig(2);
+            check(singleOk && editedSlot == 1 && editedPad == 2 &&
+                      slot->getSampler().enabled.load() &&
+                      singleCfg.keyLow == 24 && singleCfg.keyHigh == 24 && singleCfg.rootNote == 24,
+                  "SamplerDrag: single drop assigns keyLow=keyHigh=rootNote and enables sampler");
+
+            // Layer 1 split to 60..96 while pad 2 lives at C1 (24)
+            slot->getChainSlotSettings(0).lowNote.store(60);
+            slot->getChainSlotSettings(0).highNote.store(96);
+            slot->syncStripNoteRangeFromLayers();
+            check(slot->getSampler().hasActivePadForNote(24) &&
+                      slot->isNoteInRange(24) &&
+                      !slot->isNoteInRange(30) &&
+                      slot->isNoteInRange(64),
+                  "SamplerDrag: active sampler pad bypasses split-layer block on assigned key");
+
+            const bool extendOk = samplerDock.assignSamplerPadToNote(1, 2, 36, true);
+            const auto extCfg = slot->getSampler().getSlotConfig(2);
+            check(extendOk && extCfg.keyLow == 24 && extCfg.keyHigh == 36 &&
+                      slot->isNoteInRange(30),
+                  "SamplerDrag: Shift+drop extends pad key range and updates note gate");
+
+            {
+                auto padCfg = slot->getSampler().getSlotConfig(2);
+                padCfg.wavPath.clear();
+                slot->getSampler().setSlotConfig(2, padCfg);
+            }
+            tmpWav.deleteFile();
+
+            // 4-Layer parity (chainIndex == 3) across RackSlot, NoteRangeComponent, and StageKeyboardDock
+            check(RackSlot::kMaxChainSlots == 4 &&
+                      NoteRangeComponent::kNumSockets == 4 &&
+                      Fanfare::StageKeyboardDock::kNumLayers == 4,
+                  "FourLayerParity: RackSlot, NoteRangeComponent, and StageKeyboardDock expose 4 layers");
+
+            slot->setChainSlotSynth(3, true);
+            const bool layer4SynthOk = slot->isChainSlotSynth(3) &&
+                                       (&slot->getSynth(3) != &slot->getSynth(2));
+            slot->setChainSlotSynth(3, false);
+            slot->setChainSlotEp(3, true);
+            const bool layer4EpOk = slot->isChainSlotEp(3) &&
+                                    (&slot->getEpPiano(3) != &slot->getEpPiano(2));
+            slot->setChainSlotEp(3, false);
+            check(layer4SynthOk && layer4EpOk,
+                  "FourLayerParity: built-in synth and EP engines instantiate distinct slot-4 processors");
+
+            slot->getSampler().enabled.store(false);
+            slot->getChainSlotSettings(0).enabled.store(false);
+            slot->getChainSlotSettings(1).enabled.store(false);
+            slot->getChainSlotSettings(2).enabled.store(false);
+            slot->getChainSlotSettings(3).enabled.store(true);
+            slot->getChainSlotSettings(3).lowNote.store(72);
+            slot->getChainSlotSettings(3).highNote.store(96);
+            slot->syncStripNoteRangeFromLayers();
+            check(slot->getLowNote() == 72 && slot->getHighNote() == 96 &&
+                      slot->isNoteInRange(84) && !slot->isNoteInRange(60),
+                  "FourLayerParity: layer 4 note range syncs strip envelope and gates incoming MIDI");
+
+            nr.setActiveSocket(3, true);
+            if (nr.onActiveSocketChanged)
+                nr.onActiveSocketChanged(nr.getActiveSocket());
+            nr.handleMidiNote(60);
+            nr.handleMidiNote(84);
+            samplerDock.setSelectedSamplerPad(5);
+            check(nr.getActiveSocket() == 3 && dock.getActiveLayer() == 3 &&
+                      slot->getChainSlotSettings(3).lowNote.load() == 60 &&
+                      slot->getChainSlotSettings(3).highNote.load() == 84 &&
+                      samplerDock.getSelectedSamplerPad() == 5,
+                  "FourLayerParity: NoteRangeComponent socket 4 learn syncs with StageKeyboardDock L4 and pad selection");
+
+            // PianoKeyGeometry contiguous keys & 128-note hit-testing
+            const juce::Rectangle<float> geomBed(0.0f, 0.0f, 1500.0f, 70.0f);
+            float c4L = 0.0f, c4R = 0.0f, cs4L = 0.0f, cs4R = 0.0f, d4L = 0.0f, d4R = 0.0f;
+            Fanfare::PianoKeyGeometry::computeNoteXSpan(geomBed, 60, c4L, c4R);
+            Fanfare::PianoKeyGeometry::computeNoteXSpan(geomBed, 61, cs4L, cs4R);
+            Fanfare::PianoKeyGeometry::computeNoteXSpan(geomBed, 62, d4L, d4R);
+            bool all128HitOk = true;
+            for (int n = Fanfare::PianoKeyGeometry::kMinNote; n <= Fanfare::PianoKeyGeometry::kMaxNote; ++n) {
+                float lx = 0.0f, rx = 0.0f;
+                Fanfare::PianoKeyGeometry::computeNoteXSpan(geomBed, n, lx, rx);
+                const float cx = 0.5f * (lx + rx);
+                const float cy = Fanfare::PianoKeyGeometry::isBlackKey(n) ? 10.0f : 60.0f;
+                if (Fanfare::PianoKeyGeometry::hitTestPianoKey(geomBed, {cx, cy}) != n) {
+                    all128HitOk = false;
+                    break;
+                }
+            }
+            check(std::abs(c4R - d4L) < 1.0e-3f && cs4L < c4R && cs4R > d4L && all128HitOk,
+                  "PianoKeyGeometry: contiguous white keys, overlapping black keys, and exact 128-note hit-testing");
+        }
+    }
 }
 
 int runSelftestBody(int argc, char** argv, std::atomic<bool>& run) {
@@ -1114,6 +1920,7 @@ int runSelftestBody(int argc, char** argv, std::atomic<bool>& run) {
               "Click MIDI: only releasing the same CC on the same channel rearms it");
         runDefectRegressionTests(check);
         runOfflineRenderTest(check);
+        runPatchRemainTests(check);
         runSoloRenderTest(check);
         runPhase2Tests(check);
         runPhase3Tests(check);
@@ -1123,6 +1930,7 @@ int runSelftestBody(int argc, char** argv, std::atomic<bool>& run) {
 
     if (juce::String(argv[1]) == "--offline-render") {
         runOfflineRenderTest(check);
+        runPatchRemainTests(check);
         runSoloRenderTest(check);
         return failures ? 1 : 0;
     }
@@ -1220,6 +2028,11 @@ int main(int argc, char** argv) {
     if (argc < 2) {
         std::printf("usage: selftest <song.json> [--parse-only] | --web <port> | --unit | --offline-render\n");
         return 2;
+    }
+
+    if (argc >= 3 && std::strcmp(argv[1], Fanfare::OutOfProcessPluginScanner::kWorkerFlag) == 0) {
+        juce::ScopedJuceInitialiser_GUI gui;
+        return Fanfare::OutOfProcessPluginScanner::runWorkerForRequestFile(juce::File(argv[2]));
     }
 
     std::atomic<bool> run{true};

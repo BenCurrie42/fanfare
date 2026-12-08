@@ -285,6 +285,7 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
             slot.swapB = cv.getProperty("swapB", -1);
             slot.midiChannelOverride = cv.getProperty("midiChannel", -1);
             slot.midiInputDevices = readMidiInputDevices(cv);
+            slot.sharedSustain = (bool)cv.getProperty("sharedSustain", false);
             slot.outputTarget = cv.getProperty("outputTarget", -1);
             slot.visibleChainSlots = juce::jlimit(3, 12, (int)cv.getProperty("visibleChainSlots", 3));
 
@@ -432,6 +433,7 @@ bool RigSerializer::varToSong(const juce::var& rig, Song& out) {
                         st.muteCC = stv.getProperty("muteCC", -1);
                         st.midiChannelOverride = stv.getProperty("midiChannel", -1);
                         st.midiInputDevices = readMidiInputDevices(stv);
+                        st.sharedSustain = (bool)stv.getProperty("sharedSustain", false);
                     }
 
                     sc.slotStates.push_back(st);
@@ -568,6 +570,8 @@ juce::var RigSerializer::songToVar(const Song& song) {
         st->setProperty("swapB", s.swapB);
         st->setProperty("midiChannel", s.midiChannelOverride);
         writeMidiInputDevices(*st, s.midiInputDevices);
+        if (s.sharedSustain)
+            st->setProperty("sharedSustain", true);
         st->setProperty("outputTarget", s.outputTarget);
         if (s.visibleChainSlots != 3)
             st->setProperty("visibleChainSlots", s.visibleChainSlots);
@@ -688,6 +692,8 @@ juce::var RigSerializer::songToVar(const Song& song) {
                 sso->setProperty("muteCC", ss.muteCC);
                 sso->setProperty("midiChannel", ss.midiChannelOverride);
                 writeMidiInputDevices(*sso, ss.midiInputDevices);
+                if (ss.sharedSustain)
+                    sso->setProperty("sharedSustain", true);
             }
 
             states.add(juce::var(sso));
@@ -797,6 +803,8 @@ juce::var RigSerializer::serializeStripVar(const SongSlot& slot) {
     st->setProperty("swapB", slot.swapB);
     st->setProperty("midiChannel", slot.midiChannelOverride);
     writeMidiInputDevices(*st, slot.midiInputDevices);
+    if (slot.sharedSustain)
+        st->setProperty("sharedSustain", true);
     st->setProperty("outputTarget", slot.outputTarget);
     if (slot.visibleChainSlots != 3)
         st->setProperty("visibleChainSlots", slot.visibleChainSlots);
@@ -930,6 +938,7 @@ bool RigSerializer::parseStripVar(const juce::var& cv, SongSlot& outSlot) {
     outSlot.swapB = cv.getProperty("swapB", -1);
     outSlot.midiChannelOverride = cv.getProperty("midiChannel", -1);
     outSlot.midiInputDevices = readMidiInputDevices(cv);
+    outSlot.sharedSustain = (bool)cv.getProperty("sharedSustain", false);
     outSlot.outputTarget = cv.getProperty("outputTarget", -1);
     outSlot.visibleChainSlots = juce::jlimit(3, 12, (int)cv.getProperty("visibleChainSlots", 3));
 

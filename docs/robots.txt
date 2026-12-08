@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://openrig-host.github.io/fanfare/sitemap.xml

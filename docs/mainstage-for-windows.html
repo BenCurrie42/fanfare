@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MainStage for Windows? Free live VST hosts that actually gig (2026)</title>
+<meta name="description" content="Apple MainStage runs only on macOS. A straight comparison of the free Windows options for playing VST plugins live: Fanfare, Cantabile Lite, GigChain Keys and Carla. What each is good at, and which to pick.">
+<link rel="canonical" href="https://openrig-host.github.io/fanfare/mainstage-for-windows.html">
+<link rel="icon" type="image/png" href="Fanfare_Icon.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MainStage for Windows? Free live VST hosts that actually gig">
+<meta property="og:description" content="Four free ways to play VST plugins live on Windows, compared honestly: Fanfare, Cantabile Lite, GigChain Keys and Carla.">
+<meta property="og:url" content="https://openrig-host.github.io/fanfare/mainstage-for-windows.html">
+<meta property="og:image" content="https://openrig-host.github.io/fanfare/fanfare_v1_82_console.jpg">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #131619;
+    --surface: #1b1f22;
+    --surface-alt: #23282d;
+    --raised: #2a3036;
+    --border: #2e343b;
+    --border-strong: #3d454f;
+    --text: #eceef0;
+    --text-dim: #a7afb8;
+    --text-faint: #77808a;
+    --accent: #3fd0c9;
+    --accent-dim: rgba(63, 208, 201, 0.14);
+    --foh: #d9a441;
+    --foh-dim: rgba(217, 164, 65, 0.14);
+    --iem: #53b9d6;
+    --radius: 8px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.68 var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+
+  /* Top navigation bar */
+  .topbar {
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .topbar-inner {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0.9rem 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    color: var(--text);
+    font-weight: 700;
+    font-size: 1.05rem;
+    letter-spacing: 0.02em;
+  }
+  .brand:hover { text-decoration: none; }
+  .brand img {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+  }
+  .topbar-nav {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    font-size: 0.9rem;
+  }
+  .topbar-nav a { color: var(--text-dim); font-weight: 500; }
+  .topbar-nav a:hover { color: var(--text); text-decoration: none; }
+  .topbar-cta {
+    display: inline-block;
+    padding: 0.42rem 0.9rem;
+    border-radius: 6px;
+    background: var(--accent);
+    color: #0e1417 !important;
+    font-weight: 600 !important;
+    font-size: 0.86rem;
+    letter-spacing: 0.01em;
+  }
+  .topbar-cta:hover {
+    filter: brightness(1.08);
+    text-decoration: none;
+  }
+
+  /* Main layout */
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 2.75rem 1.5rem 4rem;
+  }
+
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 0.65rem;
+  }
+
+  h1 {
+    font-size: clamp(2rem, 4.2vw, 2.75rem);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin: 0 0 1rem;
+    color: var(--text);
+  }
+
+  .lead {
+    font-size: 1.12rem;
+    line-height: 1.65;
+    color: var(--text-dim);
+    max-width: 72ch;
+    margin: 0 0 2.25rem;
+  }
+
+  .meta-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.4rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    margin-bottom: 2.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--text-faint);
+  }
+
+  h2 {
+    font-size: 1.45rem;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    margin: 3rem 0 1rem;
+    color: var(--text);
+  }
+
+  h3 {
+    font-size: 1.05rem;
+    line-height: 1.35;
+    margin: 0 0 0.45rem;
+    color: var(--text);
+  }
+
+  p {
+    margin: 0 0 1rem;
+    color: var(--text-dim);
+  }
+
+  /* Comparison table */
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    margin: 1.25rem 0 2.5rem;
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 680px;
+    font-size: 0.9rem;
+  }
+
+  th, td {
+    padding: 0.85rem 1rem;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--border);
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  th {
+    background: var(--surface-alt);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    font-weight: 600;
+  }
+
+  td {
+    color: var(--text-dim);
+  }
+
+  td:first-child {
+    color: var(--text);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  tbody tr:hover {
+    background: rgba(255, 255, 255, 0.02);
+  }
+
+  tbody tr.row-fanfare td:first-child {
+    color: var(--accent);
+  }
+
+  /* Host review cards */
+  .host-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    margin: 1.25rem 0 2.5rem;
+  }
+
+  .host-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.6rem;
+  }
+
+  .host-card.featured {
+    border-color: var(--border-strong);
+    border-top: 3px solid var(--accent);
+  }
+
+  .host-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .host-header h3 {
+    font-size: 1.28rem;
+    margin: 0;
+  }
+
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .badge {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    padding: 0.18rem 0.55rem;
+    border-radius: 4px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .badge.accent {
+    background: var(--accent-dim);
+    border-color: rgba(63, 208, 201, 0.35);
+    color: var(--accent);
+  }
+
+  .badge.gold {
+    background: var(--foh-dim);
+    border-color: rgba(217, 164, 65, 0.35);
+    color: var(--foh);
+  }
+
+  .verdict {
+    background: var(--surface-alt);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 6px 6px 0;
+    padding: 0.85rem 1.1rem;
+    margin: 1rem 0 0;
+    color: var(--text);
+    font-size: 0.94rem;
+  }
+
+  .verdict strong {
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-right: 0.45rem;
+  }
+
+  /* Decision guide */
+  .decision-list {
+    list-style: none;
+    padding: 0;
+    margin: 1.25rem 0 2.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .decision-list li {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    color: var(--text-dim);
+  }
+
+  .decision-list li strong {
+    display: block;
+    color: var(--text);
+    margin-bottom: 0.2rem;
+  }
+
+  /* FAQ section */
+  .faq-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+
+  .faq-item {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 1rem;
+  }
+
+  .faq-item:last-child {
+    border-bottom: none;
+  }
+
+  .faq-item p {
+    margin-bottom: 0;
+  }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-faint);
+    font-size: 0.86rem;
+  }
+
+  .footer-inner {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 1.6rem 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+  }
+
+  @media (max-width: 640px) {
+    .topbar-inner { padding: 0.8rem 1rem; }
+    main { padding: 2rem 1rem 3rem; }
+    .host-card { padding: 1.2rem; }
+    .topbar-nav a:not(.topbar-cta) { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="https://openrig-host.github.io/fanfare/">
+      <img src="Fanfare_Icon.png" alt="Fanfare icon">
+      <span>Fanfare</span>
+    </a>
+    <nav class="topbar-nav" aria-label="Primary">
+      <a href="#comparison">Comparison</a>
+      <a href="#which-one">Which to pick</a>
+      <a href="#faq">FAQ</a>
+      <a class="topbar-cta" href="https://openrig-host.github.io/fanfare/">Get Fanfare</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <p class="eyebrow">Live Rig Guide &middot; Windows &amp; Cross-Platform</p>
+  <h1>MainStage for Windows?</h1>
+  <p class="lead">Apple MainStage runs only on macOS, and there is no PC version and no realistic way to run it on Windows. If your gig machine is a Windows laptop, these are the four free live VST hosts worth knowing, compared honestly as of December 2026.</p>
+
+  <div class="meta-strip">
+    <span>Updated: 2026-12-07</span>
+    <span>4 free hosts compared</span>
+    <span>Written by the Fanfare team, kept straight</span>
+  </div>
+
+  <h2 id="comparison">The short version</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Host</th>
+          <th>Cost</th>
+          <th>Platforms</th>
+          <th>Plugin formats</th>
+          <th>Built for</th>
+          <th>Standout</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="row-fanfare">
+          <td>Fanfare</td>
+          <td>Free, GPL-3.0</td>
+          <td>Windows, macOS</td>
+          <td>VST3, VST2, CLAP, AU, LV2</td>
+          <td>Keyboardists running a live console rig</td>
+          <td>24-strip mixer console with separate FOH and in-ear mixes, four built-in stage instruments, signed Microsoft Store install</td>
+        </tr>
+        <tr>
+          <td>Cantabile Lite</td>
+          <td>Free tier of a paid app</td>
+          <td>Windows</td>
+          <td>VST</td>
+          <td>General live hosting</td>
+          <td>Long-running and battle-tested on Windows; paid tiers unlock full racks and setlists</td>
+        </tr>
+        <tr>
+          <td>GigChain Keys</td>
+          <td>Free, GPL-3.0 (alpha)</td>
+          <td>Windows, macOS, Linux</td>
+          <td>VST3, VST2</td>
+          <td>Chart- and stem-driven workflows</td>
+          <td>Song-following chord &amp; lyric charts, backing stems, practice mode, sandboxed plugin scanning</td>
+        </tr>
+        <tr>
+          <td>Carla</td>
+          <td>Free, GPL</td>
+          <td>Windows, macOS, Linux</td>
+          <td>VST2/3, LV2, LADSPA, SF2 &amp; more</td>
+          <td>Experimenters and patchbay wiring</td>
+          <td>Deep plugin sandboxing and flexible modular patchbay routing</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Closer look at each host</h2>
+  <div class="host-list">
+
+    <article class="host-card featured">
+      <div class="host-header">
+        <h3>Fanfare</h3>
+        <div class="badges">
+          <span class="badge accent">Free &amp; Open Source</span>
+          <span class="badge">Windows / macOS</span>
+          <span class="badge gold">Signed Store Install</span>
+        </div>
+      </div>
+      <p>A live rig built like a mixing console, not a patch bay: 24 strips, each holding a chain of plugins or one of four built-in instruments (a tonewheel organ with dual Leslies, a modeled electric piano, a DX7-compatible FM synth, and an analog/wavetable polysynth). Every strip carries its own EQ, compressor, and effects, plus a 12-pedal neural amp modeling board.</p>
+      <p>Songs preload so transitions are instant, and a failed load rolls back to the current rig rather than dropping the set. Two independent mixes run at once (front of house and your in-ears), with a master output limiter, a one-audio-block MIDI panic button, out-of-process plugin scanning, and automatic crash-on-load quarantine. Tested on stage with Kontakt, Omnisphere, Roland Cloud, Arturia, and IK Multimedia plugins.</p>
+      <p class="verdict"><strong>Best for</strong>Players who want a dedicated stage mixer for keys, with separate FOH/in-ear mixes, built-in instruments, and a safety net under every song change.</p>
+    </article>
+
+    <article class="host-card">
+      <div class="host-header">
+        <h3>Cantabile Lite</h3>
+        <div class="badges">
+          <span class="badge">Free Tier</span>
+          <span class="badge">Windows</span>
+        </div>
+      </div>
+      <p>The free edition of a long-running paid live host from Australia. It is the most mature Windows-native option on this list and a safe choice if you want years of Windows audio edge cases already ironed out. The Lite tier keeps things intentionally simple; full rack routing, setlists, and state switching live in the paid Performer and Studio editions.</p>
+      <p class="verdict"><strong>Best for</strong>Players who prioritize maximum Windows maturity and do not mind upgrading to a paid tier when their rig outgrows Lite.</p>
+    </article>
+
+    <article class="host-card">
+      <div class="host-header">
+        <h3>GigChain Keys</h3>
+        <div class="badges">
+          <span class="badge">Free &amp; Open Source</span>
+          <span class="badge">Windows / macOS / Linux</span>
+          <span class="badge">Alpha</span>
+        </div>
+      </div>
+      <p>An ambitious open-source MainStage alternative that is doing a lot of things right. It ships fast, hosts VST3 and VST2, preloads setlists, runs on Linux alongside Windows and macOS, and scans plugins in a separate process so a bad plugin cannot bring down the host. Where it really carves out its own lane is on-screen performance tools: built-in chord and lyric charts that follow the song, multi-track backing stems, and a dedicated practice mode.</p>
+      <p>Because it puts charts, lyrics, and stems right at the center of the workspace, GigChain Keys naturally caters to a different stage workflow than Fanfare&rsquo;s console-first rig. It is still early alpha, so expect rough edges and no signed installer yet, but the direction is genuinely impressive and worth watching closely.</p>
+      <p class="verdict"><strong>Best for</strong>Players whose gig revolves around chord charts, lyrics, backing stems, or Linux support, and who are comfortable riding along with an ambitious alpha project.</p>
+    </article>
+
+    <article class="host-card">
+      <div class="host-header">
+        <h3>Carla</h3>
+        <div class="badges">
+          <span class="badge">Free &amp; Open Source</span>
+          <span class="badge">Windows / macOS / Linux</span>
+        </div>
+      </div>
+      <p>A modular plugin host from the KXStudio line. It hosts almost every plugin format in existence, wires everything in a freeform patchbay, and sandboxes plugins well. It is a tinkerer&rsquo;s tool: deep and flexible, though it does not offer a setlist, song-switching, or keyboard-forward live workflow out of the box.</p>
+      <p class="verdict"><strong>Best for</strong>Experimenters who enjoy wiring their own signal graph from scratch and want the widest possible format support across every OS.</p>
+    </article>
+
+  </div>
+
+  <h2 id="which-one">So which one should you pick?</h2>
+  <ul class="decision-list">
+    <li>
+      <strong>Gigging keyboardist on Windows or Mac</strong>
+      Start with Fanfare or Cantabile. Fanfare if you want the console workflow, separate FOH/in-ear mixes, and built-in instruments; Cantabile if you value long-standing Windows maturity above all.
+    </li>
+    <li>
+      <strong>Playing from chord charts, lyrics, and stems (or running Linux)</strong>
+      GigChain Keys is purpose-built for that workflow and is doing impressive work there.
+    </li>
+    <li>
+      <strong>Already on a Mac with $30 to spend</strong>
+      MainStage is still a bargain on macOS. This page is for everyone else, or Mac players who want a mixer-console workflow with separate IEM routing.
+    </li>
+    <li>
+      <strong>Want to wire every cable yourself</strong>
+      Carla (free) or Gig Performer (paid, outside this free list).
+    </li>
+  </ul>
+
+  <h2 id="faq">Questions people ask</h2>
+  <div class="faq-list">
+    <div class="faq-item">
+      <h3>Can MainStage run on Windows at all?</h3>
+      <p>No. MainStage is macOS only, and Apple sells no Windows version. Trying to emulate macOS on gig hardware is neither reliable nor permitted under Apple&rsquo;s licensing.</p>
+    </div>
+    <div class="faq-item">
+      <h3>Is there a genuinely free MainStage alternative?</h3>
+      <p>Yes. Fanfare, GigChain Keys, and Carla are free and open source, and Cantabile has a free Lite tier. All four host third-party VST plugins live.</p>
+    </div>
+    <div class="faq-item">
+      <h3>Will these run my commercial plugins?</h3>
+      <p>Fanfare is tested on stage with Kontakt 8, Omnisphere, Roland Cloud, Arturia, and IK Multimedia titles, and hosts VST3, VST2, CLAP, AudioUnit (macOS), and LV2. GigChain Keys hosts VST3 and VST2. Cantabile hosts VST plugins on Windows.</p>
+    </div>
+    <div class="faq-item">
+      <h3>Which one is safest on stage?</h3>
+      <p>Each takes a serious approach to stage safety: Fanfare pairs atomic song rollback and a one-audio-block panic button with a master output limiter, out-of-process plugin scanning, and automatic load quarantine; GigChain Keys also isolates plugin scans in a separate process and disables plugins that crash on load; Cantabile brings years of Windows field hardening. Whichever you choose, rehearse a full set on it before taking it to a gig.</p>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <span>Part of the <a href="https://openrig-host.github.io/fanfare/">Fanfare documentation</a> &middot; Free &amp; open source (GPL-3.0).</span>
+    <span>Comparisons checked 2026-12-07. Rivals described fairly by what they do today.</span>
+  </div>
+</footer>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {"@type": "Question", "name": "Can MainStage run on Windows at all?", "acceptedAnswer": {"@type": "Answer", "text": "No. MainStage is macOS only and Apple sells no Windows version."}},
+    {"@type": "Question", "name": "Is there a genuinely free MainStage alternative for Windows?", "acceptedAnswer": {"@type": "Answer", "text": "Yes: Fanfare, GigChain Keys and Carla are free and open source, and Cantabile has a free Lite tier. All host VST plugins live."}},
+    {"@type": "Question", "name": "Will these run commercial plugins like Kontakt or Omnisphere?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Fanfare is tested live with Kontakt 8, Omnisphere, Roland Cloud, Arturia and IK Multimedia titles and hosts VST3, VST2, CLAP, AudioUnit and LV2. GigChain Keys hosts VST3 and VST2. Cantabile hosts VST plugins on Windows."}},
+    {"@type": "Question", "name": "Which free live VST host is safest on stage?", "acceptedAnswer": {"@type": "Answer", "text": "Fanfare pairs atomic song rollback and a one-audio-block panic button with a master output limiter, out-of-process plugin scanning, and automatic load quarantine. GigChain Keys also scans plugins in a separate process and disables plugins that crash on load. Cantabile brings years of Windows field hardening. Rehearse with whichever you pick."}}
+  ]
+}
+</script>
+
+</body>
+</html>

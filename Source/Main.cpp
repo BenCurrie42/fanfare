@@ -1,9 +1,11 @@
 #include "AppSettings.h"
 #include "FanfareSplashScreen.h"
 #include "MainComponent.h"
+#include "OutOfProcessPluginScanner.h"
 #include "Version.h"
 #include <JuceHeader.h>
 #include <chrono>
+#include <cstdlib>
 #include <thread>
 
 #ifdef _WIN32
@@ -25,10 +27,17 @@ public:
 
   const juce::String getApplicationName() override { return "Fanfare"; }
   const juce::String getApplicationVersion() override { return OPENRIG_VERSION_STRING; }
-  bool moreThanOneInstanceAllowed() override { return false; }
+  bool moreThanOneInstanceAllowed() override {
+    return Fanfare::OutOfProcessPluginScanner::isWorkerCommandLine(getCommandLineParameters());
+  }
 
   void initialise(const juce::String &commandLine) override {
-    juce::ignoreUnused(commandLine);
+    if (Fanfare::OutOfProcessPluginScanner::isWorkerCommandLine(commandLine)) {
+      const int exitCode =
+          Fanfare::OutOfProcessPluginScanner::runWorkerFromCommandLine(commandLine);
+      setApplicationReturnValue(exitCode);
+      std::_Exit(exitCode);
+    }
 
 #ifdef _WIN32
     timeBeginPeriod(1);

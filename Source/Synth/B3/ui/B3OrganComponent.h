@@ -1006,379 +1006,6 @@ private:
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LeslieRotorDisplay)
 };
 
-// 61-key Waterfall Organ Keyboard (C2..C7) with palm-smear glissando & QWERTY
-class B3WaterfallKeyboard : public juce::Component, private juce::Timer {
-public:
-  explicit B3WaterfallKeyboard(B3OrganProcessor &processor) : proc(processor) {
-    setWantsKeyboardFocus(true);
-
-    int offset = 0;
-    for (const char *row : {kRowLower, kRowUpper}) {
-      for (int i = 0; row[i] != 0; ++i) {
-        keyMap.push_back(
-            {static_cast<int>(std::toupper(static_cast<unsigned char>(row[i]))),
-             offset + i});
-      }
-      offset += 12;
-    }
-
-    octDownBtn.setButtonText("OCT -");
-    octDownBtn.setTooltip("Shift QWERTY keyboard down an octave");
-    octDownBtn.onClick = [this] { shiftOctave(-12); };
-    addAndMakeVisible(octDownBtn);
-
-    octUpBtn.setButtonText("OCT +");
-    octUpBtn.setTooltip("Shift QWERTY keyboard up an octave");
-    octUpBtn.onClick = [this] { shiftOctave(12); };
-    addAndMakeVisible(octUpBtn);
-
-    panicBtn.setButtonText("ALL OFF");
-    Fanfare::setButtonRole(panicBtn, Fanfare::ButtonRole::Danger);
-    panicBtn.setTooltip("Silence all held organ notes");
-    panicBtn.onClick = [this] {
-      releaseAll();
-      proc.requestPanic();
-      repaint();
-    };
-    addAndMakeVisible(panicBtn);
-  }
-
-  ~B3WaterfallKeyboard() override {
-    stopTimer();
-    releaseAll();
-  }
-
-  void setKeyboardEnabled(bool enabled) {
-    keyboardActive = enabled;
-    if (enabled) {
-      startTimerHz(20);
-    } else {
-      stopTimer();
-      releaseAll();
-    }
-  }
-
-  void shiftOctave(int semis) {
-    releaseAll();
-    qwertyBase = juce::jlimit(36, 72, qwertyBase + semis);
-    repaint();
-  }
-
-  void releaseAllNotes() { releaseAll(); }
-
-  bool handleKeyPressed(const juce::KeyPress &key) {
-    if (!keyboardActive || isTextEditorFocused())
-      return false;
-    if (key.isKeyCode(juce::KeyPress::leftKey)) {
-      shiftOctave(-12);
-      return true;
-    }
-    if (key.isKeyCode(juce::KeyPress::rightKey)) {
-      shiftOctave(12);
-      return true;
-    }
-    const int code = normalizeCode(key.getKeyCode());
-    for (const auto &km : keyMap) {
-      if (km.first != code)
-        continue;
-      if (keyHeldByCode.find(km.first) == keyHeldByCode.end()) {
-        const int n = juce::jlimit(kMinNote, kMaxNote, qwertyBase + km.second);
-        keyHeldByCode[km.first] = n;
-        proc.injectNote(n, true, 0.90f);
-        repaint();
-      }
-      return true;
-    }
-    return false;
-  }
-
-  bool handleKeyStateChange() {
-    if (!keyboardActive || isTextEditorFocused())
-      return false;
-    for (const auto &km : keyMap) {
-      const bool down = juce::KeyPress::isKeyCurrentlyDown(km.first);
-      auto it = keyHeldByCode.find(km.first);
-      if (down && it == keyHeldByCode.end()) {
-        const int n = juce::jlimit(kMinNote, kMaxNote, qwertyBase + km.second);
-        keyHeldByCode[km.first] = n;
-        proc.injectNote(n, true, 0.90f);
-        repaint();
-      } else if (!down && it != keyHeldByCode.end()) {
-        proc.injectNote(it->second, false, 0.0f);
-        keyHeldByCode.erase(it);
-        repaint();
-      }
-    }
-    return !keyHeldByCode.empty();
-  }
-
-  void paint(juce::Graphics &g) override {
-    const auto b = getLocalBounds().toFloat();
-    g.setColour(ThemeManager::get(Theme::Role::panel));
-    g.fillRoundedRectangle(b, 4.0f);
-    g.setColour(ThemeManager::get(Theme::Role::border));
-    g.drawRoundedRectangle(b.reduced(0.5f), 4.0f, 1.0f);
-
-    const bool showPresets = proc.presetKeysEnabled.load(std::memory_order_relaxed);
-    const int minNote = showPresets ? kPresetMinNote : kMinNote;
-    const int numWhites = showPresets ? 43 : 36; // C1..C7 = 43 whites, C2..C7 = 36 whites
-    const int activeReg = proc.activePresetKey.load(std::memory_order_relaxed);
-
-    g.setColour(ThemeManager::get(Theme::Role::textDim));
-    g.setFont(BoutiqueLookAndFeel::monoFont(10.0f, false));
-    g.drawText((showPresets ? "PRESET KEYS (C1=X, C#1-A#1=Reg, R-Click=Save, B1=Live)  |  QWERTY ["
-                            : "61-KEY WATERFALL MANUAL (C2 - C7)  |  QWERTY [") +
-                   noteName(qwertyBase) + "-" + noteName(qwertyBase + 24) +
-                   "]  |  Drag to Glissando",
-               headerRect, juce::Justification::centredLeft, true);
-
-    const auto keys = keysRect.toFloat();
-    if (keys.isEmpty())
-      return;
-
-    const float wW = keys.getWidth() / (float)numWhites;
-
-    // Natural keys (inverted ebony on C1-B1 when preset keys enabled)
-    for (int n = minNote; n <= kMaxNote; ++n) {
-      if (isBlackPc(n % 12))
-        continue;
-      const int wi = whiteIndexOf(n - minNote);
-      const auto r = juce::Rectangle<float>(
-          keys.getX() + (float)wi * wW, keys.getY(), wW - 0.8f, keys.getHeight());
-      const bool isPresetKey = showPresets && (n < kMinNote);
-      const bool latched = isPresetKey && (activeReg == (n - kPresetMinNote));
-      const bool on = latched || isNoteOn(n);
-      if (isPresetKey) {
-        g.setColour(on ? ThemeManager::get(Theme::Role::accent)
-                       : juce::Colour(0xFF1D1E22));
-      } else {
-        g.setColour(on ? ThemeManager::get(Theme::Role::accent)
-                       : juce::Colour(0xFFEBE5D8));
-      }
-      g.fillRoundedRectangle(r, 1.8f);
-      g.setColour(ThemeManager::get(Theme::Role::borderStrong));
-      g.drawRoundedRectangle(r, 1.8f, 0.7f);
-
-      if (isPresetKey) {
-        const int pc = n % 12;
-        if (pc == 0 || pc == 11) {
-          g.setColour(on ? ThemeManager::get(Theme::Role::textOnAccent)
-                         : juce::Colour(0xFFD8C9AE));
-          g.setFont(BoutiqueLookAndFeel::monoFont(8.0f, true));
-          g.drawText(pc == 0 ? "X" : "B", r.toNearestInt().removeFromBottom(12),
-                     juce::Justification::centred, false);
-        }
-      } else {
-        if (n % 12 == 0) {
-          g.setColour(on ? ThemeManager::get(Theme::Role::textOnAccent)
-                         : juce::Colour(0xFF5A5448));
-          g.setFont(BoutiqueLookAndFeel::monoFont(8.5f, true));
-          g.drawText(noteName(n), r.toNearestInt().removeFromBottom(12),
-                     juce::Justification::centred, false);
-        }
-        const char ch = charForOffset(n - qwertyBase);
-        if (ch != 0) {
-          g.setColour(on ? ThemeManager::get(Theme::Role::textOnAccent)
-                         : juce::Colour(0xFF8A7A60));
-          g.setFont(BoutiqueLookAndFeel::monoFont(8.5f, false));
-          g.drawText(juce::String::charToString((juce::juce_wchar)std::toupper((unsigned char)ch)),
-                     r.toNearestInt().removeFromBottom(23).removeFromTop(11),
-                     juce::Justification::centred, false);
-        }
-      }
-    }
-
-    // Sharp/flat keys (inverted ivory on C1-B1 when preset keys enabled)
-    for (int n = minNote; n <= kMaxNote; ++n) {
-      if (!isBlackPc(n % 12))
-        continue;
-      const int wi = whiteIndexOf(n - minNote);
-      const float bx = keys.getX() + (float)wi * wW - wW * 0.30f;
-      const auto r = juce::Rectangle<float>(bx, keys.getY(), wW * 0.60f,
-                                            keys.getHeight() * 0.58f);
-      const bool isPresetKey = showPresets && (n < kMinNote);
-      const bool latched = isPresetKey && (activeReg == (n - kPresetMinNote));
-      const bool on = latched || isNoteOn(n);
-      if (isPresetKey) {
-        g.setColour(on ? ThemeManager::get(Theme::Role::warn)
-                       : juce::Colour(0xFFE5DCCB));
-        g.fillRoundedRectangle(r, 1.5f);
-        g.setColour(juce::Colour(0xFF2B241C));
-        g.drawRoundedRectangle(r, 1.5f, 0.7f);
-      } else {
-        g.setColour(on ? ThemeManager::get(Theme::Role::warn)
-                       : juce::Colour(0xFF17191C));
-        g.fillRoundedRectangle(r, 1.5f);
-        g.setColour(juce::Colours::black);
-        g.drawRoundedRectangle(r, 1.5f, 0.7f);
-      }
-    }
-  }
-
-  void resized() override {
-    auto b = getLocalBounds().reduced(6, 4);
-    auto topBar = b.removeFromTop(18);
-    panicBtn.setBounds(topBar.removeFromRight(62).reduced(1, 0));
-    topBar.removeFromRight(4);
-    octUpBtn.setBounds(topBar.removeFromRight(48).reduced(1, 0));
-    topBar.removeFromRight(2);
-    octDownBtn.setBounds(topBar.removeFromRight(48).reduced(1, 0));
-    topBar.removeFromRight(6);
-    headerRect = topBar;
-    b.removeFromTop(3);
-    keysRect = b;
-  }
-
-  void focusLost(juce::Component::FocusChangeType) override { releaseAll(); }
-  bool keyPressed(const juce::KeyPress &key) override {
-    return handleKeyPressed(key);
-  }
-  bool keyStateChanged(bool) override { return handleKeyStateChange(); }
-  void timerCallback() override { handleKeyStateChange(); }
-
-  void mouseDown(const juce::MouseEvent &e) override {
-    grabKeyboardFocus();
-    const int n = noteFromPos(e.position);
-    if (n >= kPresetMinNote && n < kMinNote &&
-        proc.presetKeysEnabled.load(std::memory_order_relaxed)) {
-      const int keyIdx = n - kPresetMinNote;
-      if ((e.mods.isRightButtonDown() || e.mods.isShiftDown()) &&
-          keyIdx >= 1 && keyIdx <= 10) {
-        proc.storeCurrentToPresetKey(keyIdx);
-      } else {
-        proc.triggerPresetKey(keyIdx);
-      }
-      mouseNote = -1;
-      repaint();
-      return;
-    }
-    mouseNote = n;
-    if (mouseNote >= 0)
-      proc.injectNote(mouseNote, true, 0.90f);
-    repaint();
-  }
-
-  void mouseDrag(const juce::MouseEvent &e) override {
-    const int n = noteFromPos(e.position);
-    if (n >= kPresetMinNote && n < kMinNote &&
-        proc.presetKeysEnabled.load(std::memory_order_relaxed)) {
-      return;
-    }
-    if (n != mouseNote) {
-      if (mouseNote >= 0)
-        proc.injectNote(mouseNote, false, 0.0f);
-      mouseNote = n;
-      if (n >= 0)
-        proc.injectNote(n, true, 0.90f);
-      repaint();
-    }
-  }
-
-  void mouseUp(const juce::MouseEvent &) override {
-    if (mouseNote >= 0) {
-      proc.injectNote(mouseNote, false, 0.0f);
-      mouseNote = -1;
-      repaint();
-    }
-  }
-
-private:
-  static constexpr int kPresetMinNote = 24; // C1 (inverted B3 registration keys)
-  static constexpr int kMinNote = 36; // C2
-  static constexpr int kMaxNote = 96; // C7
-
-  static bool isTextEditorFocused() {
-    return dynamic_cast<juce::TextEditor *>(
-               juce::Component::getCurrentlyFocusedComponent()) != nullptr;
-  }
-  static bool isBlackPc(int pc) noexcept {
-    return pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10;
-  }
-  static int normalizeCode(int code) noexcept {
-    return (code >= 'a' && code <= 'z') ? code - 32 : code;
-  }
-  static char charForOffset(int s) noexcept {
-    if (s >= 0 && s < 12) return kRowLower[s];
-    if (s >= 12 && s < 24) return kRowUpper[s - 12];
-    return 0;
-  }
-  static int whiteIndexOf(int offset) noexcept {
-    int w = 0;
-    for (int i = 0; i < offset; ++i)
-      if (!isBlackPc(i % 12))
-        ++w;
-    return w;
-  }
-  static juce::String noteName(int midi) {
-    static constexpr const char *kNames[] = {
-        "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-    return juce::String(kNames[(midi % 12 + 12) % 12]) + juce::String(midi / 12 - 1);
-  }
-
-  bool isNoteOn(int n) const {
-    if (n == mouseNote)
-      return true;
-    for (const auto &kv : keyHeldByCode)
-      if (kv.second == n)
-        return true;
-    return false;
-  }
-
-  int noteFromPos(juce::Point<float> p) const {
-    const auto keys = keysRect.toFloat();
-    if (!keys.contains(p))
-      return -1;
-    const bool showPresets = proc.presetKeysEnabled.load(std::memory_order_relaxed);
-    const int minNote = showPresets ? kPresetMinNote : kMinNote;
-    const int numWhites = showPresets ? 43 : 36;
-    const float wW = keys.getWidth() / (float)numWhites;
-    if (p.y < keys.getY() + keys.getHeight() * 0.58f) {
-      for (int n = minNote; n <= kMaxNote; ++n) {
-        if (!isBlackPc(n % 12))
-          continue;
-        const float bx = keys.getX() + (float)whiteIndexOf(n - minNote) * wW - wW * 0.30f;
-        if (p.x >= bx && p.x < bx + wW * 0.60f)
-          return n;
-      }
-    }
-    const int wi = juce::jlimit(0, numWhites - 1, (int)((p.x - keys.getX()) / wW));
-    int w = 0;
-    for (int n = minNote; n <= kMaxNote; ++n) {
-      if (!isBlackPc(n % 12)) {
-        if (w == wi)
-          return n;
-        ++w;
-      }
-    }
-    return -1;
-  }
-
-  void releaseAll() {
-    for (const auto &kv : keyHeldByCode)
-      proc.injectNote(kv.second, false, 0.0f);
-    keyHeldByCode.clear();
-    if (mouseNote >= 0) {
-      proc.injectNote(mouseNote, false, 0.0f);
-      mouseNote = -1;
-    }
-    repaint();
-  }
-
-  static inline constexpr const char *kRowLower = "zsxdcvgbhnjm";
-  static inline constexpr const char *kRowUpper = "q2w3er5t6y7ui";
-
-  B3OrganProcessor &proc;
-  int qwertyBase = 48; // C3
-  int mouseNote = -1;
-  std::vector<std::pair<int, int>> keyMap;
-  std::map<int, int> keyHeldByCode;
-  juce::TextButton octDownBtn, octUpBtn, panicBtn;
-  juce::Rectangle<int> headerRect, keysRect;
-  bool keyboardActive = false;
-
-  JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(B3WaterfallKeyboard)
-};
-
 class B3DrawbarMapDialog : public juce::Component, private juce::Timer {
 public:
   B3DrawbarMapDialog(B3OrganProcessor &p, std::function<void()> onChanged)
@@ -1712,7 +1339,7 @@ public:
                    int chainIdx = 0)
       : slotRef(slot), chainIndex(juce::jlimit(0, 2, chainIdx)),
         proc(slot.getB3Organ(chainIndex)), closeCallback(std::move(onClose)),
-        drawbarStrip(proc), scannerDial(proc), leslieDisplay(proc), waterfallKeys(proc),
+        drawbarStrip(proc), scannerDial(proc), leslieDisplay(proc),
         learnHelper(
             *this, slotRef, "Doo-B",
             [this](const juce::String &id) { return proc.getCCForParam(id); },
@@ -1799,20 +1426,20 @@ public:
     addAndMakeVisible(octaveUpToggle);
 
     presetKeysToggle.setButtonText("P-KEYS");
-    presetKeysToggle.setTooltip("Enable classic B3 inverted-color registration keys on C1-B1 (MIDI 24-35). Off by default.");
+    presetKeysToggle.setTooltip("Enable classic B3 inverted-color registration keys on C1-B1 (MIDI 24-35) on your MIDI controller or the bottom Stage Keyboard. Off by default.");
     presetKeysToggle.onClick = [this] {
       const bool on = presetKeysToggle.getToggleState();
       proc.setPresetKeysEnabled(on);
       storePresetKeyBtn.setEnabled(on);
       storePresetKeyBtn.setToggleState(false, juce::dontSendNotification);
-      waterfallKeys.repaint();
+      repaint();
     };
     addAndMakeVisible(presetKeysToggle);
 
     storePresetKeyBtn.setButtonText("SET");
     storePresetKeyBtn.setClickingTogglesState(true);
     storePresetKeyBtn.setEnabled(false);
-    storePresetKeyBtn.setTooltip("Arm store mode: press any registration key (C#1-A#1) on your MIDI or onscreen keyboard to save the current drawbars to it (saved with the preset)");
+    storePresetKeyBtn.setTooltip("Arm store mode: press any registration key (C#1-A#1) on your MIDI controller or the bottom Stage Keyboard to save the current drawbars to it (saved with the preset)");
     storePresetKeyBtn.onClick = [this] {
       proc.setPresetKeyStoreArmed(storePresetKeyBtn.getToggleState());
     };
@@ -1823,18 +1450,6 @@ public:
     midiBtn.setTooltip("Note ranges, MIDI CC learn & MIDI Transformer");
     midiBtn.onClick = [this] { showMidiRoutingDialog(); };
     addAndMakeVisible(midiBtn);
-
-    keysToggle.setButtonText("KEYS");
-    keysToggle.setToggleState(false, juce::dontSendNotification);
-    keysToggle.setTooltip("Show/hide onscreen 61-key waterfall manual");
-    keysToggle.onClick = [this] {
-      showKeyboard = keysToggle.getToggleState();
-      waterfallKeys.setKeyboardEnabled(showKeyboard);
-      waterfallKeys.setVisible(showKeyboard);
-      resized();
-      repaint();
-    };
-    addAndMakeVisible(keysToggle);
 
     opacityBtn.setButtonText("100%");
     opacityBtn.setTooltip("Cycle window opacity (100% / 82% / 65%)");
@@ -2265,10 +1880,6 @@ public:
       addAndMakeVisible(extBypBtn[e]);
     }
 
-    // ---- Onscreen 61-key manual ----
-    waterfallKeys.setKeyboardEnabled(false);
-    addChildComponent(waterfallKeys);
-
     resizeLimits.setSizeLimits(760, 480, 1400, 900);
     resizer = std::make_unique<juce::ResizableCornerComponent>(this, &resizeLimits);
     addAndMakeVisible(*resizer);
@@ -2283,21 +1894,7 @@ public:
   ~B3OrganComponent() override {
     Fanfare::ControllerProfile::get().removeChangeListener(this);
     stopTimer();
-    waterfallKeys.releaseAllNotes();
     setLookAndFeel(nullptr);
-  }
-
-  void visibilityChanged() override {
-    if (isVisible() && showKeyboard)
-      waterfallKeys.grabKeyboardFocus();
-  }
-
-  bool keyPressed(const juce::KeyPress &key) override {
-    return showKeyboard ? waterfallKeys.handleKeyPressed(key) : false;
-  }
-
-  bool keyStateChanged(bool) override {
-    return showKeyboard ? waterfallKeys.handleKeyStateChange() : false;
   }
 
   void paint(juce::Graphics &g) override {
@@ -2308,11 +1905,9 @@ public:
       return;
 
     if (!cachedBgImage.isValid() || cachedBgImage.getWidth() != w ||
-        cachedBgImage.getHeight() != h || cachedPreampRect != preampCardRect ||
-        cachedShowKb != showKeyboard) {
+        cachedBgImage.getHeight() != h || cachedPreampRect != preampCardRect) {
       cachedBgImage = juce::Image(juce::Image::ARGB, w, h, true);
       cachedPreampRect = preampCardRect;
-      cachedShowKb = showKeyboard;
       juce::Graphics bg(cachedBgImage);
 
       // Custom Doo-B Walnut & Aged Bronze Hardware Faceplate
@@ -2418,7 +2013,6 @@ public:
     minBtn.setBounds(header.removeFromRight(28).reduced(2, 3));
     opacityBtn.setBounds(header.removeFromRight(42).reduced(2, 3));
     meterRect = header.removeFromRight(36).reduced(3, 4);
-    keysToggle.setBounds(header.removeFromRight(48).reduced(2, 3));
     storePresetKeyBtn.setBounds(header.removeFromRight(34).reduced(1, 3));
     presetKeysToggle.setBounds(header.removeFromRight(58).reduced(2, 3));
     midiBtn.setBounds(header.removeFromRight(48).reduced(2, 2));
@@ -2427,12 +2021,6 @@ public:
     ccProfileBox.setBounds(header.removeFromRight(juce::jmin(146, juce::jmax(90, header.getWidth() - 4))).reduced(2, 2));
 
     area.removeFromTop(6);
-
-    // Bottom keyboard if active
-    if (showKeyboard) {
-      waterfallKeys.setBounds(area.removeFromBottom(82));
-      area.removeFromBottom(5);
-    }
 
     // Studio FX + External VST3 bar (72 px)
     auto bottomBar = area.removeFromBottom(72);
@@ -2597,17 +2185,15 @@ private:
   bool minimized = false;
   int opacityStep = 0;
   juce::ComboBox presetBox, ccProfileBox;
-  juce::ToggleButton invertToggle, octaveUpToggle, presetKeysToggle, keysToggle;
+  juce::ToggleButton invertToggle, octaveUpToggle, presetKeysToggle;
   juce::TextButton storePresetKeyBtn;
 
   FanfareB3::Ui::B3VintageLookAndFeel vintageLaf;
   FanfareB3::Ui::HammondDrawbarStrip drawbarStrip;
   FanfareB3::Ui::B3ScannerDial scannerDial;
   FanfareB3::Ui::LeslieRotorDisplay leslieDisplay;
-  FanfareB3::Ui::B3WaterfallKeyboard waterfallKeys;
   juce::Image cachedBgImage;
   juce::Rectangle<int> cachedPreampRect;
-  bool cachedShowKb = false;
 
   juce::ToggleButton percOnToggle, percSoftToggle, percFastToggle, percThirdToggle;
   std::array<std::unique_ptr<juce::ToggleButton>, 7> scannerButtons;
@@ -2635,7 +2221,6 @@ private:
   juce::ComponentBoundsConstrainer resizeLimits;
   std::unique_ptr<juce::ResizableCornerComponent> resizer;
   Fanfare::SynthMidiLearnHelper learnHelper;
-  bool showKeyboard = false;
   bool userDraggedCorner = false;
   bool applyingHostBounds = false;
 

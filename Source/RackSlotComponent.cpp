@@ -316,6 +316,25 @@ public:
     addAndMakeVisible(midiInBtn);
     refreshMidiInButtonText();
 
+    sharedSustainToggle.setButtonText("Accept sustain (CC64) from any keyboard");
+    sharedSustainToggle.setToggleState(slot.isSharedSustainEnabled(),
+                                       juce::dontSendNotification);
+    sharedSustainToggle.setTooltip(
+        "OFF (default): Only sustain pedals plugged into the MIDI keyboard(s) selected above "
+        "will sustain this strip, keeping each keyboard isolated (e.g. pedaling piano on your "
+        "bottom board will not sustain a lead on your top board).\n\n"
+        "ON: Any sustain pedal plugged into any connected keyboard will hold notes on this "
+        "strip, without routing notes from other keyboards here. Useful when you bring one "
+        "sustain pedal on your bottom board and want it to also hold pads or strings on a top "
+        "board.\n\n"
+        "If multiple sustain pedals feed this strip, Fanfare OR-merges them so lifting one "
+        "pedal will not drop a chord held by another.");
+    sharedSustainToggle.onClick = [this] {
+      slot.setSharedSustain(sharedSustainToggle.getToggleState());
+      if (changedCb) changedCb();
+    };
+    addAndMakeVisible(sharedSustainToggle);
+
     if (!isReturn) {
       outputLbl.setText("AUDIO OUT", juce::dontSendNotification);
       outputLbl.setFont(BoutiqueLookAndFeel::condensedFont(10.0f, 0.08f));
@@ -420,7 +439,7 @@ public:
     };
     addAndMakeVisible(doneBtn);
 
-    setSize(336, isReturn ? 314 : 364);
+    setSize(336, isReturn ? 340 : 390);
   }
 
   void paint(juce::Graphics &g) override {
@@ -456,7 +475,9 @@ public:
 
     midiInLbl.setBounds(b.removeFromTop(14));
     midiInBtn.setBounds(b.removeFromTop(24));
-    b.removeFromTop(8);
+    b.removeFromTop(3);
+    sharedSustainToggle.setBounds(b.removeFromTop(22));
+    b.removeFromTop(6);
 
     layersLbl.setBounds(b.removeFromTop(14));
     b.removeFromTop(4);
@@ -499,6 +520,7 @@ private:
   juce::Label titleLbl, sourceLbl, midiInLbl, outputLbl, layersLbl;
   juce::ComboBox sourceCombo, outputCombo;
   juce::TextButton midiInBtn;
+  juce::ToggleButton sharedSustainToggle;
 
   void refreshMidiInButtonText() {
     const auto devs = slot.getMidiInputDevices();

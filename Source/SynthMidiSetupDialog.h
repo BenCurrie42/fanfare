@@ -73,7 +73,7 @@ public:
     };
     addAndMakeVisible(closeBtn);
 
-    setSize(520, 440);
+    setSize(520, 464);
   }
 
   void resized() override {
@@ -194,12 +194,12 @@ private:
     // Description
     g.setColour(ThemeManager::get(Theme::Role::textDim));
     g.setFont(BoutiqueLookAndFeel::uiFont(11.0f, false));
-    g.drawText("Independent key ranges & splits for all 3 rack sockets.", textR.removeFromTop(16.0f), juce::Justification::centredLeft);
+    g.drawText("Independent key ranges & splits for all 4 rack sockets.", textR.removeFromTop(16.0f), juce::Justification::centredLeft);
 
     // Live Readout per socket
     textR.removeFromTop(2.0f);
     g.setFont(BoutiqueLookAndFeel::monoFont(10.0f, true));
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
       const auto &cs = slot.getChainSlotSettings(i);
       juce::String name = slot.getPluginName(i);
       if (name.isEmpty()) {

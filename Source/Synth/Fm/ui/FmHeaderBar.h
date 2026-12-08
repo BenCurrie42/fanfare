@@ -193,13 +193,6 @@ public:
     delBtn.setTooltip("Delete the active user preset");
     addAndMakeVisible(delBtn);
 
-    keysBtn.setButtonText("KEYS");
-    keysBtn.setClickingTogglesState(true);
-    keysBtn.setColour(juce::TextButton::buttonOnColourId,
-                      ThemeManager::get(Theme::Role::accentDim));
-    keysBtn.setTooltip("Toggle 2-octave playable keyboard + Pitch Bend / Mod strips");
-    addAndMakeVisible(keysBtn);
-
     midiBtn.setButtonText("MIDI");
     midiBtn.setColour(juce::TextButton::textColourOffId,
                       ThemeManager::get(Theme::Role::accent));
@@ -301,8 +294,6 @@ public:
     b.removeFromRight(2);
     opacityBtn.setBounds(b.removeFromRight(42).reduced(1, 3));
     b.removeFromRight(3);
-    keysBtn.setBounds(b.removeFromRight(46).reduced(1, 3));
-    b.removeFromRight(3);
     midiBtn.setBounds(b.removeFromRight(46).reduced(1, 3));
     b.removeFromRight(3);
     delBtn.setBounds(b.removeFromRight(36).reduced(1, 3));
@@ -322,7 +313,7 @@ public:
   juce::TextButton enableBtn;
   FmPatchLcd lcd;
   juce::TextButton prevBtn, nextBtn, syxBtn, compareBtn, initBtn, saveBtn,
-      delBtn, midiBtn, keysBtn, opacityBtn, minBtn, closeBtn;
+      delBtn, midiBtn, opacityBtn, minBtn, closeBtn;
 
 private:
   FmSynthProcessor &proc;

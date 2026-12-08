@@ -316,20 +316,9 @@ void MainComponent::setupSlotComponents() {
                 }
               },
               chainIndex));
-          safeThis->b3Overlay->onOpenNoteRange = [safeThis, slot, safeComp] {
-            if (safeThis == nullptr)
-              return;
-            auto *nrComp = new NoteRangeComponent(*slot);
-            nrComp->setSize(860, 358);
-            safeThis->setActiveMidiNoteLearner(nrComp);
-            auto targetArea = safeThis->b3Overlay != nullptr
-                                  ? safeThis->b3Overlay->getMidiButtonScreenBounds()
-                                  : (safeComp != nullptr ? safeComp->getScreenBounds()
-                                                         : safeThis->getScreenBounds());
-            auto &box = juce::CallOutBox::launchAsynchronously(
-                std::unique_ptr<juce::Component>(nrComp), targetArea,
-                safeThis.getComponent());
-            box.setDismissalMouseClicksAreAlwaysConsumed(true);
+          safeThis->b3Overlay->onOpenNoteRange = [safeThis, slot, i, chainIndex] {
+            if (safeThis != nullptr)
+              safeThis->openNoteRangeOverlay(slot, i, chainIndex);
           };
           safeThis->b3Overlay->onOpenCCDialog = [safeThis, slot, safeComp] {
             if (safeThis == nullptr)
@@ -477,16 +466,8 @@ void MainComponent::setupSlotComponents() {
               resized();
             },
             chainIndex));
-        b3Overlay->onOpenNoteRange = [this, slot, comp] {
-          auto *nrComp = new NoteRangeComponent(*slot);
-          nrComp->setSize(860, 358);
-          setActiveMidiNoteLearner(nrComp);
-          auto targetArea = b3Overlay != nullptr
-                                ? b3Overlay->getMidiButtonScreenBounds()
-                                : comp->getScreenBounds();
-          auto &box = juce::CallOutBox::launchAsynchronously(
-              std::unique_ptr<juce::Component>(nrComp), targetArea, this);
-          box.setDismissalMouseClicksAreAlwaysConsumed(true);
+        b3Overlay->onOpenNoteRange = [this, slot, i, chainIndex] {
+          openNoteRangeOverlay(slot, i, chainIndex);
         };
         b3Overlay->onOpenCCDialog = [this, slot, comp] {
           showCCMappingWindow(this, *slot, 0, slot->getName());
@@ -637,16 +618,30 @@ void MainComponent::setupSlotComponents() {
     };
 
     // Sampler Dialog
-    comp->onShowSampler = [this, slot] {
+    comp->onShowSampler = [this, i, slot] {
+      if (stageKeyboardDock != nullptr) {
+        stageKeyboardDock->setTargetSlotIndex(i);
+        stageKeyboardDock->setSelectedSamplerPad(0);
+      }
       samplerOverlay.reset(new SamplerComponent(*slot, [this] {
         samplerOverlayOpen.store(false, std::memory_order_release);
+        if (stageKeyboardDock != nullptr)
+          stageKeyboardDock->setSelectedSamplerPad(-1);
         samplerOverlay.reset();
         resized();
-      }));
+      }, i));
+      samplerOverlay->onPadSelected = [this](int padIdx) {
+        if (stageKeyboardDock != nullptr)
+          stageKeyboardDock->setSelectedSamplerPad(padIdx);
+      };
       samplerOverlayOpen.store(true, std::memory_order_release);
       addAndMakeVisible(samplerOverlay.get());
-      samplerOverlay->centreWithSize(juce::jmin(getWidth() - 28, 720),
-                                     juce::jmin(getHeight() - 28, 600));
+      const int dockReserve =
+          (showStatusBar ? 22 : 0) +
+          (showStageKeyboard ? Fanfare::StageKeyboardDock::kExpandedHeight : 0);
+      samplerOverlay->updateForHostBounds(
+          getLocalBounds().withTrimmedBottom(dockReserve));
+      samplerOverlay->toFront(false);
     };
 
     // MP3 Player Dialog
@@ -662,10 +657,10 @@ void MainComponent::setupSlotComponents() {
 
     // Fanfare Synth Dialog (native instrument — opens active synth slot or
     // binds the first free chain slot so SYN-106 shows up in SLOT 1..3)
-    comp->onShowSynth = [this, slot, comp] {
+    comp->onShowSynth = [this, slot, comp, i] {
       int targetChain = slot->getFirstSynthChainSlot();
       if (targetChain < 0) {
-        for (int c = 0; c < 3; ++c) {
+        for (int c = 0; c < RackSlot::kMaxChainSlots; ++c) {
           if (slot->isChainSlotFm(c) && comp->onShowFm) {
             comp->onShowFm();
             return;
@@ -680,10 +675,11 @@ void MainComponent::setupSlotComponents() {
           }
         }
         targetChain = 0;
-        for (int c = 0; c < 3; ++c) {
+        for (int c = 0; c < RackSlot::kMaxChainSlots; ++c) {
           if (!slot->getPluginInstance(c) && !slot->isChainSlotMidiOut(c) &&
               !slot->isChainSlotSynth(c) && !slot->isChainSlotFm(c) &&
-              !slot->isChainSlotB3(c) && !slot->isChainSlotEp(c)) {
+              !slot->isChainSlotB3(c) && !slot->isChainSlotEp(c) &&
+              !slot->isChainSlotPedalboard(c)) {
             targetChain = c;
             break;
           }
@@ -710,16 +706,8 @@ void MainComponent::setupSlotComponents() {
           },
           targetChain));
 
-      synthOverlay->onOpenNoteRange = [this, slot, comp] {
-        auto *nrComp = new NoteRangeComponent(*slot);
-        nrComp->setSize(860, 358);
-        setActiveMidiNoteLearner(nrComp);
-        auto targetArea = synthOverlay != nullptr
-                              ? synthOverlay->getMidiButtonScreenBounds()
-                              : comp->getScreenBounds();
-        auto &box = juce::CallOutBox::launchAsynchronously(
-            std::unique_ptr<juce::Component>(nrComp), targetArea, this);
-        box.setDismissalMouseClicksAreAlwaysConsumed(true);
+      synthOverlay->onOpenNoteRange = [this, slot, i, targetChain] {
+        openNoteRangeOverlay(slot, i, targetChain);
       };
 
       synthOverlay->onOpenCCDialog = [this, slot, comp] {
@@ -734,19 +722,20 @@ void MainComponent::setupSlotComponents() {
 
     // CoplanDX Dialog (native instrument — opens active FM slot or binds the
     // first free chain slot so CoplanDX shows up in SLOT 1..3)
-    comp->onShowFm = [this, slot, comp] {
+    comp->onShowFm = [this, slot, comp, i] {
       int targetChain = -1;
-      for (int c = 0; c < 3; ++c)
+      for (int c = 0; c < RackSlot::kMaxChainSlots; ++c)
         if (slot->isChainSlotFm(c)) {
           targetChain = c;
           break;
         }
       if (targetChain < 0) {
         targetChain = 0;
-        for (int c = 0; c < 3; ++c) {
+        for (int c = 0; c < RackSlot::kMaxChainSlots; ++c) {
           if (!slot->getPluginInstance(c) && !slot->isChainSlotMidiOut(c) &&
               !slot->isChainSlotSynth(c) && !slot->isChainSlotFm(c) &&
-              !slot->isChainSlotB3(c) && !slot->isChainSlotEp(c)) {
+              !slot->isChainSlotB3(c) && !slot->isChainSlotEp(c) &&
+              !slot->isChainSlotPedalboard(c)) {
             targetChain = c;
             break;
           }
@@ -768,16 +757,8 @@ void MainComponent::setupSlotComponents() {
           },
           targetChain));
 
-      fmOverlay->onOpenNoteRange = [this, slot, comp] {
-        auto *nrComp = new NoteRangeComponent(*slot);
-        nrComp->setSize(860, 358);
-        setActiveMidiNoteLearner(nrComp);
-        auto targetArea = fmOverlay != nullptr
-                              ? fmOverlay->getMidiButtonScreenBounds()
-                              : comp->getScreenBounds();
-        auto &box = juce::CallOutBox::launchAsynchronously(
-            std::unique_ptr<juce::Component>(nrComp), targetArea, this);
-        box.setDismissalMouseClicksAreAlwaysConsumed(true);
+      fmOverlay->onOpenNoteRange = [this, slot, i, targetChain] {
+        openNoteRangeOverlay(slot, i, targetChain);
       };
 
       fmOverlay->onOpenCCDialog = [this, slot, comp] {
@@ -792,19 +773,20 @@ void MainComponent::setupSlotComponents() {
 
     // Fanfare B3 Organ Dialog (native instrument — opens active B3 slot or binds
     // the first free chain slot so B3 shows up in SLOT 1..3)
-    comp->onShowB3 = [this, slot, comp, wireB3Ext] {
+    comp->onShowB3 = [this, slot, comp, i, wireB3Ext] {
       int targetChain = -1;
-      for (int c = 0; c < 3; ++c)
+      for (int c = 0; c < RackSlot::kMaxChainSlots; ++c)
         if (slot->isChainSlotB3(c)) {
           targetChain = c;
           break;
         }
       if (targetChain < 0) {
         targetChain = 0;
-        for (int c = 0; c < 3; ++c) {
+        for (int c = 0; c < RackSlot::kMaxChainSlots; ++c) {
           if (!slot->getPluginInstance(c) && !slot->isChainSlotMidiOut(c) &&
               !slot->isChainSlotSynth(c) && !slot->isChainSlotFm(c) &&
-              !slot->isChainSlotB3(c) && !slot->isChainSlotEp(c)) {
+              !slot->isChainSlotB3(c) && !slot->isChainSlotEp(c) &&
+              !slot->isChainSlotPedalboard(c)) {
             targetChain = c;
             break;
           }
@@ -826,16 +808,8 @@ void MainComponent::setupSlotComponents() {
           },
           targetChain));
 
-      b3Overlay->onOpenNoteRange = [this, slot, comp] {
-        auto *nrComp = new NoteRangeComponent(*slot);
-        nrComp->setSize(860, 358);
-        setActiveMidiNoteLearner(nrComp);
-        auto targetArea = b3Overlay != nullptr
-                              ? b3Overlay->getMidiButtonScreenBounds()
-                              : comp->getScreenBounds();
-        auto &box = juce::CallOutBox::launchAsynchronously(
-            std::unique_ptr<juce::Component>(nrComp), targetArea, this);
-        box.setDismissalMouseClicksAreAlwaysConsumed(true);
+      b3Overlay->onOpenNoteRange = [this, slot, i, targetChain] {
+        openNoteRangeOverlay(slot, i, targetChain);
       };
 
       b3Overlay->onOpenCCDialog = [this, slot, comp] {
@@ -853,17 +827,18 @@ void MainComponent::setupSlotComponents() {
     // the first free chain slot so HotelBar shows up in SLOT 1..3)
     comp->onShowEp = [this, slot, comp] {
       int targetChain = -1;
-      for (int c = 0; c < 3; ++c)
+      for (int c = 0; c < RackSlot::kMaxChainSlots; ++c)
         if (slot->isChainSlotEp(c)) {
           targetChain = c;
           break;
         }
       if (targetChain < 0) {
         targetChain = 0;
-        for (int c = 0; c < 3; ++c) {
+        for (int c = 0; c < RackSlot::kMaxChainSlots; ++c) {
           if (!slot->getPluginInstance(c) && !slot->isChainSlotMidiOut(c) &&
               !slot->isChainSlotSynth(c) && !slot->isChainSlotFm(c) &&
-              !slot->isChainSlotB3(c) && !slot->isChainSlotEp(c)) {
+              !slot->isChainSlotB3(c) && !slot->isChainSlotEp(c) &&
+              !slot->isChainSlotPedalboard(c)) {
             targetChain = c;
             break;
           }
@@ -888,15 +863,9 @@ void MainComponent::setupSlotComponents() {
       epOverlay->updateForHostBounds(getLocalBounds());
     };
 
-    // Note Range Dialog (CallOutBox)
-    comp->onShowNoteRangeDialog = [this, slot, comp] {
-      auto *nrComp = new NoteRangeComponent(*slot);
-      nrComp->setSize(860, 358);
-      setActiveMidiNoteLearner(nrComp);
-      auto &box = juce::CallOutBox::launchAsynchronously(
-          std::unique_ptr<juce::Component>(nrComp),
-          getLocalArea(comp, comp->getNoteRangeButtonBounds()), this);
-      box.setDismissalMouseClicksAreAlwaysConsumed(true);
+    // Note Range Dialog (draggable non-modal overlay synced with Stage Keyboard)
+    comp->onShowNoteRangeDialog = [this, slot, i] {
+      openNoteRangeOverlay(slot, i);
     };
 
     // MIDI CC Dialog Callback (Advanced UI with Learn). autoArmLearn:
@@ -949,11 +918,11 @@ void MainComponent::setupSlotComponents() {
             auto *s = eng.getSlot(sIdx);
             if (!s) continue;
             bool hasAnything = (sIdx == defaultIdx);
-            for (int c = 0; c < 3 && !hasAnything; ++c) {
+            for (int c = 0; c < RackSlot::kMaxChainSlots && !hasAnything; ++c) {
               if (s->getPluginInstance(c) != nullptr ||
                   s->isChainSlotMidiOut(c) || s->isChainSlotSynth(c) ||
                   s->isChainSlotFm(c) || s->isChainSlotB3(c) ||
-                  s->isChainSlotEp(c))
+                  s->isChainSlotEp(c) || s->isChainSlotPedalboard(c))
                 hasAnything = true;
             }
             if (!hasAnything) continue;
@@ -1068,13 +1037,14 @@ void MainComponent::setupSlotComponents() {
       juce::Component::SafePointer<MainComponent> safeThis(this);
       if (selectedFile.existsAsFile()) {
         bool isSlotEmpty = true;
-        for (int chainIdx = 0; chainIdx < 3; ++chainIdx) {
+        for (int chainIdx = 0; chainIdx < RackSlot::kMaxChainSlots; ++chainIdx) {
           if (slot->getPluginInstance(chainIdx) != nullptr ||
               slot->isChainSlotMidiOut(chainIdx) ||
               slot->isChainSlotSynth(chainIdx) ||
               slot->isChainSlotFm(chainIdx) ||
               slot->isChainSlotB3(chainIdx) ||
-              slot->isChainSlotEp(chainIdx)) {
+              slot->isChainSlotEp(chainIdx) ||
+              slot->isChainSlotPedalboard(chainIdx)) {
             isSlotEmpty = false;
             break;
           }
@@ -1385,15 +1355,9 @@ void MainComponent::setupSlotComponents() {
       });
     };
 
-    // Note Range Dialog (CallOutBox)
-    comp->onShowNoteRangeDialog = [this, slot, comp] {
-      auto *nrComp = new NoteRangeComponent(*slot);
-      nrComp->setSize(860, 358);
-      setActiveMidiNoteLearner(nrComp);
-      auto &box = juce::CallOutBox::launchAsynchronously(
-          std::unique_ptr<juce::Component>(nrComp),
-          getLocalArea(comp, comp->getNoteRangeButtonBounds()), this);
-      box.setDismissalMouseClicksAreAlwaysConsumed(true);
+    // Note Range Dialog (draggable non-modal overlay synced with Stage Keyboard)
+    comp->onShowNoteRangeDialog = [this, slot] {
+      openNoteRangeOverlay(slot, -1);
     };
 
     comp->onCollapseChanged = [this](bool) { resized(); };
@@ -1430,6 +1394,9 @@ void MainComponent::setupHeaderButtons() {
                       "stuck MIDI notes & flushes audio buffers.");
   panicBtn.onClick = [this] {
     engine.triggerPanic();
+    liveMidiMonitor.clearNotes();
+    if (stageKeyboardDock != nullptr)
+      stageKeyboardDock->releaseAuditionNotes();
     LOG_INFO("PANIC: All notes silenced and audio buffers flushed.");
   };
 
@@ -2145,6 +2112,66 @@ void MainComponent::setupStudioShell() {
     repaint();
   };
   refreshSnapshotRail();
+
+  addAndMakeVisible(stageKeysBtn);
+  stageKeysBtn.setClickingTogglesState(true);
+  stageKeysBtn.setToggleState(showStageKeyboard, juce::dontSendNotification);
+  Fanfare::setButtonRole(stageKeysBtn, showStageKeyboard
+                                           ? Fanfare::ButtonRole::Primary
+                                           : Fanfare::ButtonRole::Standard);
+  stageKeysBtn.setTooltip("Show/hide 88-key Stage Keyboard monitor & split range editor");
+  stageKeysBtn.onClick = [this] {
+    setStageKeyboardVisible(stageKeysBtn.getToggleState());
+  };
+
+  Fanfare::StageKeyboardDock::Callbacks kbCbs;
+  kbCbs.onAuditionMidi = [this](const juce::MidiMessage &m) {
+    queuePlayableMidi(nullptr, m);
+    if (m.isNoteOn() && m.getVelocity() > 0 && samplerOverlay != nullptr) {
+      samplerOverlay->handleMidiNote(m.getNoteNumber());
+    }
+    if (m.isNoteOn() && m.getVelocity() > 0 &&
+        hasMidiNoteLearner.load(std::memory_order_acquire) &&
+        activeMidiNoteLearner != nullptr) {
+      if (auto *l = dynamic_cast<IMidiNoteLearner *>(
+              activeMidiNoteLearner.getComponent())) {
+        l->handleMidiNote(m.getNoteNumber());
+        for (auto *sc : rackSlotComponents) {
+          if (sc != nullptr)
+            sc->repaint();
+        }
+      }
+    }
+  };
+  kbCbs.onArmNoteLearner = [this](juce::Component *learner) {
+    if (learner != nullptr && noteRangeOverlay != nullptr)
+      noteRangeOverlay->disarmLearn();
+    setActiveMidiNoteLearner(learner);
+  };
+  kbCbs.onCollapseRequested = [this] {
+    setStageKeyboardVisible(false);
+  };
+  kbCbs.onRangeEdited = [this] {
+    for (auto *sc : rackSlotComponents) {
+      if (sc != nullptr)
+        sc->repaint();
+    }
+  };
+  kbCbs.onLayerSelected = [this](int layerIdx) {
+    if (noteRangeOverlay != nullptr)
+      noteRangeOverlay->setActiveSocket(layerIdx);
+  };
+  kbCbs.onSamplerEdited = [this](int, int padIdx) {
+    if (samplerOverlay != nullptr)
+      samplerOverlay->refreshFromModel(padIdx);
+    for (auto *sc : rackSlotComponents) {
+      if (sc != nullptr)
+        sc->repaint();
+    }
+  };
+  stageKeyboardDock = std::make_unique<Fanfare::StageKeyboardDock>(
+      engine, liveMidiMonitor, std::move(kbCbs));
+  addAndMakeVisible(stageKeyboardDock.get());
 
   panicBtn.setButtonText("Panic");
   panicBtn.setTooltip(

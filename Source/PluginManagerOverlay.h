@@ -147,18 +147,24 @@ public:
         // Enabled / Total summary badge
         const int total = engine.getNumAvailablePlugins();
         int enabledCount = 0;
-        for (int i = 0; i < total; ++i)
+        int quarantinedCount = 0;
+        for (int i = 0; i < total; ++i) {
             if (engine.isPluginEnabled(i))
                 ++enabledCount;
-        g.setColour(t.textDim);
+            if (engine.isPluginQuarantined(i))
+                ++quarantinedCount;
+        }
+        juce::String summary = juce::String(enabledCount) + " enabled / " + juce::String(total) + " found";
+        if (quarantinedCount > 0)
+            summary += "  (" + juce::String(quarantinedCount) + " quarantined)";
+        g.setColour(quarantinedCount > 0 ? t.warn : t.textDim);
         g.setFont(BoutiqueLookAndFeel::monoFont(11.5f, false));
-        g.drawText(juce::String(enabledCount) + " enabled / " + juce::String(total) + " found",
-                   padX + 185, topY + 2, 220, 18, juce::Justification::centredLeft, false);
+        g.drawText(summary, padX + 185, topY + 2, 340, 18, juce::Justification::centredLeft, false);
 
         // Section labels & recessed wells
         g.setColour(t.textDim);
         g.setFont(BoutiqueLookAndFeel::condensedFont(11.0f, 0.08f));
-        g.drawText("SCAN FOLDERS (VST3 / LV2)", folderWellBounds.getX(), folderWellBounds.getY() - 18,
+        g.drawText("SCAN FOLDERS (VST3 / VST2 / CLAP / LV2)", folderWellBounds.getX(), folderWellBounds.getY() - 18,
                    260, 16, juce::Justification::centredLeft, false);
 
         g.setColour(t.sunken);
@@ -316,24 +322,32 @@ private:
         void paintPluginCell(juce::Graphics& g, int cellX, int cellW, int h, int idx) {
             const auto& t = ThemeManager::getInstance().active();
             const bool en = owner.engine.isPluginEnabled(idx);
+            const bool quar = owner.engine.isPluginQuarantined(idx);
             const juce::String name = owner.engine.getAvailablePluginName(idx);
             const juce::String mfg = owner.engine.getAvailablePluginManufacturer(idx);
             const juce::String path = owner.engine.getAvailablePluginPath(idx);
-            const juce::String fmt = FanfareConstants::isAudioUnitIdentifier(path)
-                                         ? "AU"
-                                         : (FanfareConstants::isLv2Identifier(path) ? "LV2" : "VST3");
+            juce::String fmt = FanfareConstants::pluginFormatTag(path)
+                                   .removeCharacters("()")
+                                   .trim();
+            if (fmt.isEmpty())
+                fmt = "VST3";
 
             // Checkbox
             const juce::Rectangle<float> cb((float)cellX + 8.0f, (h - 15.0f) * 0.5f, 15.0f, 15.0f);
-            g.setColour(en ? t.accent.withAlpha(0.22f) : t.panelAlt);
+            g.setColour(en ? t.accent.withAlpha(0.22f)
+                           : (quar ? t.danger.withAlpha(0.18f) : t.panelAlt));
             g.fillRoundedRectangle(cb, 3.0f);
-            g.setColour(en ? t.accent : t.borderStrong);
+            g.setColour(en ? t.accent : (quar ? t.danger : t.borderStrong));
             g.drawRoundedRectangle(cb, 3.0f, 1.0f);
             if (en) {
                 g.setColour(t.accent);
                 g.setFont(BoutiqueLookAndFeel::uiFont(11.0f, true));
                 g.drawText(juce::String::fromUTF8("\xe2\x9c\x93"), cb.toNearestInt(),
                            juce::Justification::centred, false);
+            } else if (quar) {
+                g.setColour(t.danger);
+                g.setFont(BoutiqueLookAndFeel::monoFont(10.5f, true));
+                g.drawText("!", cb.toNearestInt(), juce::Justification::centred, false);
             }
 
             // Format pill on cell right
@@ -345,17 +359,33 @@ private:
             g.setFont(BoutiqueLookAndFeel::monoFont(9.0f, false));
             g.drawText(fmt, fmtRect, juce::Justification::centred, false);
 
-            // Manufacturer column (compact in 2-col layout)
-            const int mfgW = juce::jmin(95, cellW / 4);
-            const juce::Rectangle<int> mfgRect(fmtRect.getX() - mfgW - 6, 0, mfgW, h);
-            g.setColour(t.textDim);
-            g.setFont(BoutiqueLookAndFeel::uiFont(10.5f, false));
-            g.drawFittedText(mfg, mfgRect, juce::Justification::centredRight, 1, 0.85f);
+            int rightEdge = fmtRect.getX();
+
+            // Quarantine badge (replaces manufacturer column when quarantined)
+            if (quar) {
+                const int qW = 74;
+                const juce::Rectangle<int> qRect(rightEdge - qW - 6, (h - 16) / 2, qW, 16);
+                g.setColour(t.danger.withAlpha(0.20f));
+                g.fillRoundedRectangle(qRect.toFloat(), 3.0f);
+                g.setColour(t.danger);
+                g.drawRoundedRectangle(qRect.toFloat().reduced(0.5f), 3.0f, 1.0f);
+                g.setFont(BoutiqueLookAndFeel::monoFont(8.5f, true));
+                g.drawText("QUARANTINED", qRect, juce::Justification::centred, false);
+                rightEdge = qRect.getX();
+            } else {
+                // Manufacturer column (compact in 2-col layout)
+                const int mfgW = juce::jmin(95, cellW / 4);
+                const juce::Rectangle<int> mfgRect(rightEdge - mfgW - 6, 0, mfgW, h);
+                g.setColour(t.textDim);
+                g.setFont(BoutiqueLookAndFeel::uiFont(10.5f, false));
+                g.drawFittedText(mfg, mfgRect, juce::Justification::centredRight, 1, 0.85f);
+                rightEdge = mfgRect.getX();
+            }
 
             // Plugin name
             const int nameX = cellX + 30;
-            const int nameW = juce::jmax(40, mfgRect.getX() - nameX - 6);
-            g.setColour(en ? t.text : t.textFaint);
+            const int nameW = juce::jmax(40, rightEdge - nameX - 6);
+            g.setColour(en ? t.text : (quar ? t.danger.interpolatedWith(t.textDim, 0.45f) : t.textFaint));
             g.setFont(BoutiqueLookAndFeel::uiFont(12.0f, en));
             g.drawFittedText(name, nameX, 0, nameW, h, juce::Justification::centredLeft, 1, 0.85f);
 

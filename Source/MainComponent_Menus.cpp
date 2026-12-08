@@ -167,18 +167,18 @@ void MainComponent::showQuickStartDialog(bool isFirstRunPrompt) {
   if (isFirstRunPrompt) {
     body << "It looks like this is your first time running Fanfare on this "
             "computer.\n\n"
-         << "Would you like Fanfare to scan your main VST3 folder now?\n"
+         << "Would you like Fanfare to scan your plug-in folders now?\n"
          << "(" << FanfareConstants::getVst3Directory().getFullPathName()
          << ")\n\n";
   }
 
   body << "GETTING SOUND IN TWO STEPS:\n\n"
-       << "1. Scan for VST3s\n"
-       << "   Open Rig -> Scan for plugins (or click 'Scan VST3 Folder Now' "
+       << "1. Scan for plug-ins\n"
+       << "   Open Rig -> Scan for plugins (or click 'Scan Plug-ins Now' "
           "below) so Fanfare registers your installed instruments & effects. "
           "Choose your ASIO audio driver & MIDI keyboard in Rig -> Audio & "
           "MIDI settings.\n\n"
-       << "2. Add a VST to a Strip Slot\n"
+       << "2. Add a plugin to a Strip Slot\n"
        << "   On any channel strip (start with Strip 2: Keyboard), click one "
           "of the 3 plugin slots (Slot 1, 2, or 3) to load an instrument, and "
           "click [E] to open its editor window.\n\n"
@@ -187,7 +187,7 @@ void MainComponent::showQuickStartDialog(bool isFirstRunPrompt) {
 
   auto *w =
       new juce::AlertWindow(title, body, juce::MessageBoxIconType::InfoIcon);
-  w->addButton("Scan VST3 Folder Now", 1,
+  w->addButton("Scan Plug-ins Now", 1,
                juce::KeyPress(juce::KeyPress::returnKey));
   w->addButton("Audio & MIDI Settings", 2);
   w->addButton("Close", 0, juce::KeyPress(juce::KeyPress::escapeKey));
@@ -664,6 +664,7 @@ enum MenuIds {
   miShowToolRail,
   miShowSceneBar,
   miShowStatusBar,
+  miShowStageKeyboard,
   miWidthBase = 130, // + preset index
   miThemeBase = 150, // + theme index
   miAudio = 200,
@@ -824,6 +825,7 @@ juce::PopupMenu MainComponent::getMenuForIndex(int topLevelMenuIndex,
                        showToolRail && !liveMode));
     m.addItem(menuItem(miShowSceneBar, "Show scene bar", {}, showSceneBar));
     m.addItem(menuItem(miShowStatusBar, "Show status bar", {}, showStatusBar));
+    m.addItem(menuItem(miShowStageKeyboard, "Show stage keyboard", {}, showStageKeyboard));
     m.addItem(menuItem(miCleanSlate, "Clean slate for this song", {},
                        freshBuildToggle.getToggleState()));
     juce::PopupMenu widths;
@@ -922,6 +924,7 @@ void MainComponent::loadPanelVisibility() {
   showToolRail = s.getBool("uiShowToolRail", true);
   showSceneBar = s.getBool("uiShowSceneBar", true);
   showStatusBar = s.getBool("uiShowStatusBar", true);
+  showStageKeyboard = s.getBool("uiShowStageKeyboard", true);
 }
 
 void MainComponent::savePanelVisibility() {
@@ -929,6 +932,7 @@ void MainComponent::savePanelVisibility() {
   s.setBool("uiShowToolRail", showToolRail);
   s.setBool("uiShowSceneBar", showSceneBar);
   s.setBool("uiShowStatusBar", showStatusBar);
+  s.setBool("uiShowStageKeyboard", showStageKeyboard);
 }
 
 void MainComponent::applyPanelVisibility() {
@@ -1007,6 +1011,9 @@ void MainComponent::menuItemSelected(int id, int) {
   case miShowStatusBar:
     showStatusBar = !showStatusBar;
     applyPanelVisibility();
+    break;
+  case miShowStageKeyboard:
+    setStageKeyboardVisible(!showStageKeyboard);
     break;
   case miAudio:
     click(audioSettingsBtn);

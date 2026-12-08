@@ -633,6 +633,10 @@
 													<td><strong><code>Swap: [Plugin A] [Plugin B]</code></strong></td>
 													<td>Assigns one CC button to alternate which of two loaded plugins on the strip receives MIDI notes, while keeping both warm so held notes decay naturally without getting cut off.</td>
 												</tr>
+												<tr>
+													<td><strong>Per-Strip MIDI Input &amp; <code>Accept sustain (CC64) from any keyboard</code></strong></td>
+													<td>Open a strip's <strong>Channel Setup</strong> drawer (<code>...</code> &rarr; <code>Channel Setup</code>) to choose whether the strip listens to <code>All MIDI Inputs</code> or only specific keyboards. By default, sustain (CC 64) follows the strip's assigned keyboard(s) so pedaling piano on a bottom board will not smear a synth lead on a top board. Tick <strong><code>Accept sustain (CC64) from any keyboard</code></strong> on a top-board pad or strings strip if you only plug one sustain pedal into your bottom board and want it to hold notes on the top board too (notes stay strictly isolated per keyboard). Whenever multiple sustain pedals feed the same strip, Fanfare OR-merges them so lifting one pedal never drops a chord held by another.</td>
+												</tr>
 											</tbody>
 										</table>
 									</div>

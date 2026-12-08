@@ -62,11 +62,29 @@ Output: `build\Fanfare_artefacts\Release\Fanfare.exe`.
 `modules/juce_audio_devices/native/asio` in the JUCE checkout; otherwise it
 uses WASAPI/DirectSound.
 
+## Plugin hosting
+
+Fanfare hosts **VST3**, **LV2**, **VST 2.4** and **CLAP** on both platforms, plus
+**AudioUnit** on macOS. Two of those need a word in a build context:
+
+- **VST 2.4** is hosted through JUCE's `VSTPluginFormat`, compiled against
+  Fanfare's own clean-room interface headers in
+  `Source/Vst2SDK/pluginterfaces/vst2.x/`. That directory is added to the
+  include path automatically and `JUCE_PLUGINHOST_VST=1` is defined for you. No
+  Steinberg SDK files are needed, and none are shipped — see `NOTICE.md`.
+- **CLAP** needs only the MIT header-only ABI, which CMake fetches with
+  `FetchContent` at configure time (tag `1.2.2`). Configure with
+  `-DFANFARE_ENABLE_CLAP=OFF` to skip the download; the build then leaves
+  `.clap` hosting out and everything else works unchanged.
+
+Details of both back-ends are in [docs/VST2_AND_CLAP_HOSTING.md](docs/VST2_AND_CLAP_HOSTING.md).
+
 ## First launch
 
 Open **Settings** (gear icon) → Audio Settings, pick your ASIO/WASAPI device,
-set sample rate and buffer size, then scan your VST3 plugin folder
-(`C:\Program Files\Common Files\VST3`). User data lives under
+set sample rate and buffer size, then scan your plugin folders
+(`C:\Program Files\Common Files\VST3`, `C:\Program Files\Common Files\VST2`,
+`C:\Program Files\Common Files\CLAP`). User data lives under
 `%APPDATA%\Fanfare\`.
 
 ## Troubleshooting

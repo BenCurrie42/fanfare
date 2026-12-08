@@ -187,7 +187,7 @@ public:
 #if JUCE_MAC
         scanPluginsBtn.setButtonText("Scan VST3 / AU plug-ins...");
 #else
-        scanPluginsBtn.setButtonText("Scan VST3 plug-ins...");
+        scanPluginsBtn.setButtonText("Scan plug-ins...");
 #endif
 
         for (auto* b : {&newSongBtn, &openSongBtn, &buildSongBtn}) {
@@ -284,11 +284,11 @@ public:
         const juce::String dot = juce::String::charToString(0x00B7);
         juce::String sub = "Version " OPENRIG_VERSION_STRING "  " + dot + "  Stage Engine  " + dot + "  ";
 #if JUCE_MAC
-        sub += (numPlugins > 0) ? (juce::String(numPlugins) + " VST3 / AU plug-ins")
-                                : juce::String("VST3 & AU Host");
+        sub += (numPlugins > 0) ? (juce::String(numPlugins) + " plug-ins")
+                                : juce::String("VST3 / VST2 / CLAP / AU Host");
 #else
-        sub += (numPlugins > 0) ? (juce::String(numPlugins) + " VST3 plug-ins")
-                                : juce::String("VST3 Host");
+        sub += (numPlugins > 0) ? (juce::String(numPlugins) + " plug-ins")
+                                : juce::String("VST3 / VST2 / CLAP / LV2 Host");
 #endif
         g.setColour(t.textDim);
         g.setFont(BoutiqueLookAndFeel::monoFont(11.5f, false));
