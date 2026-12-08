@@ -805,7 +805,7 @@ RackSlotComponent::RackSlotComponent(RackSlot &s, int index, juce::LookAndFeel &
   collapseBtn.setTooltip("Collapse Channel Strip");
   collapseBtn.onClick = [this] { setCollapsed(true); };
 
-  for (int i = 0; i < 3; ++i) {
+  for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
     addAndMakeVisible(slotBtns[i]);
     Fanfare::setButtonRole(slotBtns[i], Fanfare::ButtonRole::PluginSlot);
     slotBtns[i].getProperties().set("isPluginSlot", true);
@@ -1028,7 +1028,7 @@ bool RackSlotComponent::isUnusedEmptyStrip() const {
     return false;
   if (kMp3DecksEnabled && slot.getMp3Player().hasAnyTracks())
     return false;
-  for (int i = 0; i < 3; ++i) {
+  for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
     if (slot.getPluginInstance(i) != nullptr || slot.isChainSlotMidiOut(i) ||
         slot.isChainSlotSynth(i) || slot.isChainSlotFm(i) || slot.isChainSlotB3(i) ||
         slot.isChainSlotEp(i))
@@ -1216,7 +1216,7 @@ void RackSlotComponent::timerCallback() {
   }
 
   bool stateChanged = false;
-  int numBtns = isReturn ? 2 : 3;
+  int numBtns = isReturn ? 2 : RackSlot::kMaxChainSlots;
   bool anyPlugin = false;
   const juce::Colour categoryCol =
       resolveStripCategoryColor(slot, slotIndex, isMonitorIn, isAccordion, isReturn);
@@ -1226,7 +1226,7 @@ void RackSlotComponent::timerCallback() {
   const juce::Colour slotAccentCol =
       hasDistinctCat ? categoryCol : ThemeManager::get(Theme::Role::accent);
 
-  for (int i = 0; i < 3; ++i) {
+  for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
     if (i >= numBtns) {
       slotBtns[i].setVisible(false);
       editGuiBtns[i].setVisible(false);
@@ -1514,7 +1514,7 @@ void RackSlotComponent::paint(juce::Graphics &g) {
       // Leave room for collapseBtn + midiLed on the right (already positioned in resized)
       auto badgeArea = sh.withTrimmedRight(34);
       juce::StringArray activeNames;
-      for (int i = 0; i < 3; ++i) {
+      for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
         juce::String nm = getLayerDisplayName(i);
         if (nm.isNotEmpty())
           activeNames.add(nm);
@@ -1632,7 +1632,7 @@ void RackSlotComponent::paint(juce::Graphics &g) {
           float tx = rb.getX() + (n / 127.0f) * rb.getWidth();
           g.fillRect(tx, rb.getY(), 1.0f, rb.getHeight());
         }
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
           if (getLayerDisplayName(i).isEmpty()) continue;
           const auto &cs = slot.getChainSlotSettings(i);
           if (!cs.enabled.load()) continue;
@@ -1868,7 +1868,7 @@ void RackSlotComponent::drawVerticalMeter(juce::Graphics &g, juce::Rectangle<int
 
 void RackSlotComponent::resized() {
   if (isCollapsed) {
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
       slotBtns[i].setVisible(false);
       editGuiBtns[i].setVisible(false);
     }
@@ -1955,7 +1955,7 @@ void RackSlotComponent::resized() {
   collapsedSoloBtn.setVisible(false);
 
   const bool studio = ThemeManager::isStudio();
-  for (int i = 0; i < (isReturn ? 2 : 3); ++i) {
+  for (int i = 0; i < (isReturn ? 2 : RackSlot::kMaxChainSlots); ++i) {
     slotBtns[i].setVisible(!studio);
     editGuiBtns[i].setVisible(!studio);
   }
@@ -2176,9 +2176,11 @@ void RackSlotComponent::resized() {
   }
 
   // --- FRONT PANEL (ORIGINAL) LAYOUT ---
-  // Top area: 3 plugin rows + input selector + output selector (y = 5..105)
-  auto topArea = bounds.removeFromTop(100);
-  for (int i = 0; i < 3; ++i) {
+  // Top area: plugin rows + input selector + output selector
+  // Aux Returns keep three rows: two buttons plus the AUX RETURN vacancy.
+  const int slotRows = isReturn ? 3 : RackSlot::kMaxChainSlots;
+  auto topArea = bounds.removeFromTop(20 * (slotRows + 2));
+  for (int i = 0; i < slotRows; ++i) {
     auto row = topArea.removeFromTop(20).reduced(3, 1);
     if (i == 0) {
       auto collapseBounds = row.removeFromRight(19);
@@ -2202,9 +2204,9 @@ void RackSlotComponent::resized() {
   auto outputRow = topArea.removeFromTop(20).reduced(3, 1);
   outputSelector.setBounds(outputRow);
 
-  // Reserve Strip Nameplate well (y = 107..139)
-  bounds.removeFromTop(36);
-  noteRangeLabel.setBounds(4, 123, getWidth() - 8, 14);
+  // Reserve Strip Nameplate well
+  const auto nameplateWell = bounds.removeFromTop(36);
+  noteRangeLabel.setBounds(4, nameplateWell.getY() + 18, getWidth() - 8, 14);
 
   // Bottom area: MUTE / FOH / IEM caps
   auto buttonArea = bounds.removeFromBottom(64);
@@ -2829,7 +2831,7 @@ void RackSlotComponent::SlotBtnMouseListener::mouseDown(const juce::MouseEvent &
   if (!owner || !e.mods.isRightButtonDown())
     return;
   auto *src = e.originalComponent != nullptr ? e.originalComponent : e.eventComponent;
-  for (int i = 0; i < 3; ++i) {
+  for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
     for (auto *c = src; c != nullptr; c = c->getParentComponent()) {
       if (c == &owner->slotBtns[i]) {
         owner->showPluginConfigMenu(i);
@@ -2923,7 +2925,7 @@ juce::String RackSlotComponent::getActiveNoteRangeString() const {
   int stackHigh = 0;
   bool hasInstruments = false;
 
-  for (int i = 0; i < 3; ++i) {
+  for (int i = 0; i < RackSlot::kMaxChainSlots; ++i) {
     bool isInst = slot.isChainSlotMidiOut(i) || slot.isChainSlotSynth(i) ||
                   slot.isChainSlotFm(i) || slot.isChainSlotB3(i) ||
                   slot.isChainSlotEp(i);

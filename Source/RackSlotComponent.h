@@ -141,8 +141,8 @@ private:
   void longPressLearnArmed(int armTarget);
 
   RackSlot &slot;
-  juce::TextButton slotBtns[3];
-  juce::TextButton editGuiBtns[3];
+  juce::TextButton slotBtns[RackSlot::kMaxChainSlots];
+  juce::TextButton editGuiBtns[RackSlot::kMaxChainSlots];
   juce::TextButton bypassButton;
   juce::TextButton soloButton{"S"};
   juce::TextButton ccButton;
