@@ -11,7 +11,7 @@ Items marked **[CONFIRM]** were inferred from the repo, not verified against the
 | 1 | Standalone `Fanfare.exe` | Local Windows build | Yes |
 | 2 | `Fanfare-<X.Y.Z>-x64.msi` | `tools/build_installers.ps1` | Yes |
 | 3 | `Fanfare-<X.Y.Z>-x64.msix` | `tools/build_installers.ps1` | **No.** Microsoft Store only |
-| 4 | Manual and site updates | Hand-edit `docs/` | Published via GitHub Pages |
+| 4 | Manual and site updates (`docs/manual.html` → also uploaded as `Fanfare-v<X.Y>-Manual.html`) | Hand-edit `docs/` | **Yes** (Pages + Release) |
 | 5 | Portable zip `Fanfare-v<X.Y>-win64-full.zip` | `tools/build_installers.ps1` | Yes |
 | 6 | Release notes | Hand-written | Body of the GitHub Release |
 | 7 | `Fanfare-v<X.Y>-macOS-Universal.zip` | GitHub Actions (`.github/workflows/build.yml`) | Yes, copied in after CI finishes |
@@ -138,6 +138,7 @@ Create the release (web UI at https://github.com/openrig-host/fanfare/releases/n
 1. `Fanfare.exe`
 2. `installer\output\Fanfare-1.88.0-x64.msi`
 3. `installer\output\Fanfare-v1.88-win64-full.zip`
+4. `Fanfare-v1.88-Manual.html` (copy of `docs\manual.html`)
 
 Do **not** attach the `.msix`, `.msixupload`, `.appxsym` or `.pdb`.
 
@@ -151,7 +152,7 @@ Caveat: the CI mac build is signed ad hoc or unsigned. No Apple notarization ste
 
 ## 10. Post-release checklist
 
-- [ ] Release page shows 4 assets (exe, msi, source zip, mac zip) and no msix.
+- [ ] Release page shows 5 assets (exe, msi, portable zip, manual html, mac zip) and no msix.
 - [ ] MSI download URL on GitHub Pages returns 200 with no redirect.
 - [ ] Fresh install of the MSI launches and shows the right version.
 - [ ] MSIX submitted in Partner Center.
