@@ -5,7 +5,7 @@ are honest and dated. **Done** means it shipped in a release. **In flight**
 means the code exists but is not on trunk. **Planned** means decided and
 not started. **Open** questions get answered when the work starts.
 
-Audited against trunk v1.88 (`e696b22`) on 2026-12-07.
+Audited against trunk v1.89 (`1.8.90`) on 2026-12-07.
 
 ## 0. Reliability first
 
@@ -16,9 +16,9 @@ the extras. The reliability package comes before the new features below.
 |---|---|---|
 | A failed load never stops the current rig | **Done** | Song changes are atomic with automatic rollback; setlists preload; a failed transition leaves the current rig playing |
 | A panic button that works | **Done** | All held MIDI off within one audio block |
-| A plugin scan that cannot hang | **In flight** | Out-of-process `--scan-plugin` worker with watchdog timeout and auto-quarantine, layered on top of the persistent plugin description cache. |
-| A crashing plugin cannot take the show down | **Partly** | Load-time dead-man's-pedal quarantine and out-of-process scan are in flight. Mid-set runtime sandboxing is a separate future architecture project. |
-| The speakers are safe no matter what happens | **In flight** | Zero-latency stereo-linked brickwall `MasterOutputLimiter` on FOH (`-0.3 dBFS`) and IEM (`-0.5 dBFS`) with pre-limiter NaN/Inf guard. |
+| A plugin scan that cannot hang | **Done** | Out-of-process `--scan-plugin` worker with watchdog timeout and auto-quarantine, layered on top of the persistent plugin description cache (v1.89). |
+| A crashing plugin cannot take the show down | **Partly** | Load-time dead-man's-pedal quarantine and out-of-process scan shipped in v1.89. Mid-set runtime sandboxing is a separate future architecture project. |
+| The speakers are safe no matter what happens | **Done** | Zero-latency stereo-linked brickwall `MasterOutputLimiter` on FOH (`-0.3 dBFS`) and IEM (`-0.5 dBFS`) with pre-limiter NaN/Inf guard (v1.89). |
 | A slow load never opens a silent gap | **Partly** | Loading overlays paint instantly, but NAM and IR loads still hold the audio lock (2026-12-03 evaluation) |
 
 ## 1. Out-of-process plugin scanning, load quarantine, and master limiter
@@ -28,15 +28,15 @@ crashes stay in a disposable worker process, load-time crashes are
 quarantined automatically on next start, and a brickwall limiter protects
 FOH and IEM outputs.
 
-- **In flight:** out-of-process plugin scanning (`Fanfare.exe --scan-plugin`)
+- **Done (v1.89):** out-of-process plugin scanning (`Fanfare.exe --scan-plugin`)
   with a per-plugin watchdog timeout and automatic quarantine on crash or
   hang (`OutOfProcessPluginScanner`).
-- **In flight:** dead-man's-pedal crash-on-load quarantine
+- **Done (v1.89):** dead-man's-pedal crash-on-load quarantine
   (`PluginQuarantine` + `loading_plugin_pedal.json`). A plugin that crashes
   while loading is automatically disabled and marked `QUARANTINED` in the
   Plugin Manager on the next start, skipped by `Enable All`, and never
   loaded again until explicitly re-enabled.
-- **In flight:** zero-latency stereo-linked brickwall `MasterOutputLimiter`
+- **Done (v1.89):** zero-latency stereo-linked brickwall `MasterOutputLimiter`
   on FOH and IEM with pre-limiter NaN/Inf protection.
 - **Planned (separate architecture project):** true mid-set runtime crash
   isolation (out-of-process live audio hosting with shared-memory IPC and

@@ -12,7 +12,7 @@ Items marked **[CONFIRM]** were inferred from the repo, not verified against the
 | 2 | `Fanfare-<X.Y.Z>-x64.msi` | `tools/build_installers.ps1` | Yes |
 | 3 | `Fanfare-<X.Y.Z>-x64.msix` | `tools/build_installers.ps1` | **No.** Microsoft Store only |
 | 4 | Manual and site updates | Hand-edit `docs/` | Published via GitHub Pages |
-| 5 | Full source zip `Fanfare-v<X.Y>-win64-full.zip` | Manual zip **[CONFIRM contents]** | Yes |
+| 5 | Portable zip `Fanfare-v<X.Y>-win64-full.zip` | `tools/build_installers.ps1` | Yes |
 | 6 | Release notes | Hand-written | Body of the GitHub Release |
 | 7 | `Fanfare-v<X.Y>-macOS-Universal.zip` | GitHub Actions (`.github/workflows/build.yml`) | Yes, copied in after CI finishes |
 
@@ -92,17 +92,9 @@ Edit under `docs/`. GitHub Pages serves this folder.
 - `docs/blog/`: optional post, named `YYYY-MM-DD-slug.html`, plus an entry in `docs/blog/index.html`.
 - `GETTING_STARTED.md`: touch only if install steps changed.
 
-## 6. Full source zip
+## 6. Portable distribution zip
 
-Name: `Fanfare-v1.88-win64-full.zip`, written to `installer\output\`.
-
-**[CONFIRM contents.]** Best inference, from the folder layout: the repo as tracked by git, minus build output. Simplest correct method:
-
-```powershell
-git archive --format=zip --prefix=Fanfare-v1.88/ -o installer\output\Fanfare-v1.88-win64-full.zip HEAD
-```
-
-This respects git tracking, so `build*/`, `installer/output/`, and secrets are excluded automatically. If the "full" zip is also meant to include `Fanfare.exe` and the MSI, add them to the zip afterward. Verify the zip contains no `FeedbackSecret_local.h` and no `.pfx`.
+`tools/build_installers.ps1` automatically builds `installer\output\Fanfare-v<X.Y>-win64-full.zip` in step 3 (containing `Fanfare.exe` plus the bundled presets, sysex banks, and demo strips). No manual zip step is needed. GitHub automatically generates source tarballs/zips from the git tag.
 
 ## 7. Release notes
 
