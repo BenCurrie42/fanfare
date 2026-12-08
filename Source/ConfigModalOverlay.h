@@ -18,6 +18,8 @@ public:
     std::function<bool()> isStressTestActive;
     std::function<bool()> isConfirmOverwriteOnSave;
     std::function<void(bool)> onSetConfirmOverwriteOnSave;
+    std::function<bool()> isReopenLastSongOnStartup;
+    std::function<void(bool)> onSetReopenLastSongOnStartup;
   };
 
   explicit ConfigModalOverlay(Actions a);
@@ -46,6 +48,7 @@ private:
   juce::TextButton audioSettingsBtn, engineTuningBtn, scanPluginsBtn, busRoutingBtn,
       resetAudioBtn, aboutBtn, stressTestBtn;
   juce::ToggleButton confirmOverwriteToggle{"CONFIRM OVERWRITE ON SAVE"};
+  juce::ToggleButton reopenLastSongToggle{"REOPEN LAST SONG ON STARTUP"};
   juce::TextButton closeBtn{"X"};
   juce::TextButton helpBtn{"Help"};
 

@@ -185,6 +185,20 @@ ConfigModalOverlay::ConfigModalOverlay(Actions a) : actions(std::move(a)) {
   };
   addAndMakeVisible(confirmOverwriteToggle);
 
+  reopenLastSongToggle.setTooltip(
+      "ON (default): Fanfare opens the song you had loaded last time it ran, so you are "
+      "gig-ready straight away.\\n\\n"
+      "OFF: Fanfare starts with an empty rig. Useful when you rebuild your strips between "
+      "shows, or when the last song is a heavy one you do not want loading on startup.");
+  reopenLastSongToggle.setToggleState(
+      actions.isReopenLastSongOnStartup ? actions.isReopenLastSongOnStartup() : true,
+      juce::dontSendNotification);
+  reopenLastSongToggle.onClick = [this] {
+    if (actions.onSetReopenLastSongOnStartup)
+      actions.onSetReopenLastSongOnStartup(reopenLastSongToggle.getToggleState());
+  };
+  addAndMakeVisible(reopenLastSongToggle);
+
   closeBtn.setButtonText("CLOSE");
   Fanfare::setButtonRole(closeBtn, Fanfare::ButtonRole::Subtle);
   closeBtn.onClick = [this] {
@@ -270,6 +284,7 @@ void ConfigModalOverlay::resized() {
   aboutBtn.setBounds(area.removeFromTop(rowH).reduced(0, 2));
   area.removeFromTop(4);
   confirmOverwriteToggle.setBounds(area.removeFromTop(26));
+  reopenLastSongToggle.setBounds(area.removeFromTop(26));
 }
 
 void ConfigModalOverlay::addSettingButton(juce::TextButton &b, const juce::String &text) {

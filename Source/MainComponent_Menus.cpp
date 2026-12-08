@@ -237,6 +237,12 @@ void MainComponent::showConfigOverlay() {
     confirmOverwriteOnSave = enabled;
     saveConfirmOverwritePreference();
   };
+  a.isReopenLastSongOnStartup = [] {
+    return Fanfare::AppSettings::getInstance().getBool("reopenLastSong", true);
+  };
+  a.onSetReopenLastSongOnStartup = [](bool enabled) {
+    Fanfare::AppSettings::getInstance().setBool("reopenLastSong", enabled);
+  };
   a.getInfo = [this] {
     juce::String s;
     s << "Fanfare v" << OPENRIG_VERSION_STRING

@@ -35,7 +35,7 @@ Fixes-only releases use a third number, for example `1.8.41`. See the Releases s
 - JUCE **8.0.12** (not 9) at `C:\JUCE`. ASIO headers must exist in `C:\JUCE\modules\juce_audio_devices\native\asio\`. CMake enables ASIO automatically when they are present.
 - Windows SDK (for `makeappx.exe`, and `signtool.exe` if signing).
 - Internet on first run: the installer script downloads portable WiX 3.14 into `installer/.tools/wix314`, and CMake fetches the CLAP headers.
-- Optional: `Source/FeedbackSecret_local.h` (gitignored). Without it the release binary has the feedback client disabled. **[CONFIRM that official releases include it]**
+- Official Windows release builds include `Source/FeedbackSecret_local.h` (gitignored). Without it, the release binary has the feedback client disabled.
 - Optional: an Authenticode cert for signing (see step 3).
 - Always close any running `Fanfare.exe` before building. The linker fails otherwise (LNK1104).
 
@@ -72,7 +72,7 @@ powershell -ExecutionPolicy Bypass -File tools\build_installers.ps1 `
 - `-PublishToDocs` also copies the MSI to `docs\downloads\`. Never overwrite an existing versioned file there.
 - The defaults already carry the Store identity (`Opencore-Fanfare.FanfareLive`). To change it, pass `-StoreIdentityName`, `-StorePublisher` and `-StorePublisherDisplayName`.
 - `-Format Msi` or `-Format Msix` builds just one of them.
-- Signing: pass `-CertThumbprint <sha1>` or `-PfxPath ... -PfxPassword ...`. Direct-download MSI and EXE need signing for Partner Center "EXE or MSI" slots. An MSIX uploaded to Partner Center does not, because Microsoft signs it. **[CONFIRM whether GitHub release builds are signed]**
+- Signing: GitHub Release `.exe` and `.msi` builds are unsigned. If you ever need to sign them, pass `-CertThumbprint <sha1>` or `-PfxPath ... -PfxPassword ...` (required by Partner Center for external "EXE or MSI" slots). An MSIX uploaded to Partner Center does not need local signing because Microsoft signs it.
 - The MSI uses a fixed UpgradeCode (`9B4E73D1-...`) for in-place upgrades. Never change it.
 
 Verify: install the MSI over the previous version and check it upgrades cleanly (no duplicate Add/Remove entry).
