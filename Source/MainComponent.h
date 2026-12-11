@@ -290,7 +290,8 @@ private:
   int audioRecoveryAttemptCount = 0;
   // Millisecond counter when the current device session started; 0 before the first.
   std::atomic<juce::int64> audioDeviceStartMs{0};
-  // Set when the device opened but never called back: reopen it without its input device.
+  // Set when a CoreAudio device never called back and its input device has no
+  // active channels: reopen it without that input device.
   bool shouldRecoverWithoutInputDevice = false;
   // Session start time already reported as silent, so the warning is logged once.
   juce::int64 silentAudioStartReportedMs = 0;

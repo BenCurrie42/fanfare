@@ -1651,10 +1651,11 @@ void runEvaluationRegressionTests(CheckFn&& check) {
         check(padGridNoZeroCc, "Templates: note-only controls are not imported as CC 0");
     }
 
-    // AudioSettingsXml: an input device with no active channels is not reopened
+    // AudioSettingsXml: a CoreAudio input device with no active channels is not reopened
     {
-        auto setupXml = [](const char* inChans) {
+        auto setupXml = [](const char* inChans, const char* deviceType = "CoreAudio") {
             juce::XmlElement xml("DEVICESETUP");
+            xml.setAttribute("deviceType", deviceType);
             xml.setAttribute("audioOutputDeviceName", "Roland Digital Piano");
             xml.setAttribute("audioInputDeviceName", "Roland Digital Piano");
             if (inChans != nullptr)
@@ -1677,6 +1678,11 @@ void runEvaluationRegressionTests(CheckFn&& check) {
         Fanfare::AudioSettingsXml::dropInputDeviceWithoutChannels(activeChannels);
         check(activeChannels.getStringAttribute("audioInputDeviceName") == "Roland Digital Piano",
               "AudioSettingsXml: input with active channels is kept");
+
+        auto asioNoChannels = setupXml("0", "ASIO");
+        Fanfare::AudioSettingsXml::dropInputDeviceWithoutChannels(asioNoChannels);
+        check(asioNoChannels.getStringAttribute("audioInputDeviceName") == "Roland Digital Piano",
+              "AudioSettingsXml: non-CoreAudio setups are left alone");
     }
 
     // LiveMidiMonitorState + StageKeyboardDock range programming

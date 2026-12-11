@@ -1134,8 +1134,7 @@ void MainComponent::checkAndRecoverAudioDevice() {
                                      dev->getActiveOutputChannels().isZero();
   const juce::int64 nowMs = (juce::int64)juce::Time::getMillisecondCounter();
 
-  // A device can open and report itself playing without ever calling back,
-  // e.g. when JUCE pairs a separate input device that never delivers audio.
+  // A device can open and report itself playing without ever calling back.
   // lastCbTicks stays 0 for the whole session, so the stall check below never
   // fires; time it from the session start instead.
   const juce::int64 deviceStartMs =
@@ -1143,22 +1142,28 @@ void MainComponent::checkAndRecoverAudioDevice() {
   const bool callbackNeverStarted =
       dev != nullptr && dev->isOpen() && lastCbTicks == 0 && deviceStartMs > 0 &&
       nowMs - deviceStartMs > FanfareConstants::kFirstAudioCallbackTimeoutMs;
-  // Reopening only helps when there is an input device to leave out;
-  // reopening the same output-only setup would just loop.
-  const bool hasInputDevice =
-      deviceManager.getAudioDeviceSetup().inputDeviceName.isNotEmpty();
-  if (callbackNeverStarted && !hasInputDevice &&
+  // The one case reopening is known to fix: CoreAudio pairs a separate input
+  // device with the output and runs the callback only from the input side.
+  // An input with no active channels feeds the engine nothing, so leaving it
+  // out costs nothing. Anything else (a slow driver, an input in use) is only
+  // reported, so recovery never takes away an input someone relies on.
+  const bool hasUnusedCoreAudioInput =
+      deviceManager.getCurrentAudioDeviceType() == "CoreAudio" &&
+      deviceManager.getAudioDeviceSetup().inputDeviceName.isNotEmpty() &&
+      dev != nullptr && dev->getActiveInputChannels().isZero();
+  const bool shouldDropUnusedInput = callbackNeverStarted && hasUnusedCoreAudioInput;
+  if (callbackNeverStarted && !shouldDropUnusedInput &&
       silentAudioStartReportedMs != deviceStartMs) {
     silentAudioStartReportedMs = deviceStartMs;
-    LOG_WARN("Audio device '" + dev->getName() +
-             "' is open but has not called back since it started; "
-             "Fanfare is silent until the device is restarted.");
+    LOG_WARN("Audio device '" + dev->getName() + "' has not called back " +
+             juce::String(FanfareConstants::kFirstAudioCallbackTimeoutMs) +
+             " ms after starting; Fanfare is silent until it does.");
   }
 
   const bool callbackStalled =
       (dev != nullptr && dev->isOpen() && lastCbTicks > 0 &&
        msSinceLastCallback > 1500.0) ||
-      (callbackNeverStarted && hasInputDevice);
+      shouldDropUnusedInput;
 
   if (!deviceMissingOrClosed && !callbackStalled) {
     if (inAudioRecoveryMode) {
@@ -1181,13 +1186,13 @@ void MainComponent::checkAndRecoverAudioDevice() {
     inAudioRecoveryMode = true;
     audioRecoveryAttemptCount = 0;
     lastAudioRecoveryAttemptMs = nowMs - 1300;
-    shouldRecoverWithoutInputDevice = !deviceMissingOrClosed && callbackNeverStarted;
+    shouldRecoverWithoutInputDevice = !deviceMissingOrClosed && shouldDropUnusedInput;
     engine.triggerPanic();
     liveMidiMonitor.clearNotes();
     const juce::String reason =
         deviceMissingOrClosed ? "device closed"
         : shouldRecoverWithoutInputDevice
-            ? "no callback since start; reopening without input device"
+            ? "no callback since start; reopening without its unused input device"
             : "callbacks stalled";
     LOG_WARN("Audio interface disconnected or stopped responding (" + reason +
              ") - entering USB auto-recovery mode for '" +
