@@ -90,6 +90,7 @@ constexpr double kHeavyCallbackLoad = 0.7;      // callback used >70% of its blo
 constexpr int kJitterReportIntervalMs = 30000;
 constexpr int kMidiScratchBytes = 4096;
 constexpr int kMidiHotplugProbeWindowMs = 8000; // keep polling WinMM briefly after a USB event
+constexpr int kFirstAudioCallbackTimeoutMs = 3000; // an open device with no callback by now is silent
 
 // --- CK88 (Roland) Default CCs ---
 constexpr int kCk88SlotIndex = 1;

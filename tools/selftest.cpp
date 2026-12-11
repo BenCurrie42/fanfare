@@ -11,6 +11,7 @@
 
 #include <JuceHeader.h>
 #include "AppSettings.h"
+#include "AudioSettingsXml.h"
 #include "ControllerTemplateLibrary.h"
 #include "CpuTopology.h"
 #include "FanfareEngine.h"
@@ -1648,6 +1649,34 @@ void runEvaluationRegressionTests(CheckFn&& check) {
         check(foundCk, "Templates: Yamaha CK61/73/88 drawbar row matches 77-83,85-86");
         check(nordNoDup, "Templates: fullName avoids doubled manufacturer prefix");
         check(padGridNoZeroCc, "Templates: note-only controls are not imported as CC 0");
+    }
+
+    // AudioSettingsXml: an input device with no active channels is not reopened
+    {
+        auto setupXml = [](const char* inChans) {
+            juce::XmlElement xml("DEVICESETUP");
+            xml.setAttribute("audioOutputDeviceName", "Roland Digital Piano");
+            xml.setAttribute("audioInputDeviceName", "Roland Digital Piano");
+            if (inChans != nullptr)
+                xml.setAttribute("audioDeviceInChans", inChans);
+            return xml;
+        };
+
+        auto noChannels = setupXml("0");
+        Fanfare::AudioSettingsXml::dropInputDeviceWithoutChannels(noChannels);
+        check(!noChannels.hasAttribute("audioInputDeviceName") &&
+                  noChannels.getStringAttribute("audioOutputDeviceName") == "Roland Digital Piano",
+              "AudioSettingsXml: input with zero channels is dropped, output kept");
+
+        auto defaultChannels = setupXml(nullptr);
+        Fanfare::AudioSettingsXml::dropInputDeviceWithoutChannels(defaultChannels);
+        check(!defaultChannels.hasAttribute("audioInputDeviceName"),
+              "AudioSettingsXml: input with no saved channel list is dropped");
+
+        auto activeChannels = setupXml("11");
+        Fanfare::AudioSettingsXml::dropInputDeviceWithoutChannels(activeChannels);
+        check(activeChannels.getStringAttribute("audioInputDeviceName") == "Roland Digital Piano",
+              "AudioSettingsXml: input with active channels is kept");
     }
 
     // LiveMidiMonitorState + StageKeyboardDock range programming
